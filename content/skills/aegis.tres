@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/protection_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Support"]
+script = ExtResource("3")
+duration = 6.0
+reduction = 6
+
+[resource]
+script = ExtResource("1")
+id = &"aegis"
+profession = "Cleric"
+title = "Aegis"
+targets_ally = true
+timing = 1
+cast_time = 0.55
+cooldown = 9.0
+energy_cost = 10
+aftercast = 0.3
+effects = Array[ExtResource("2")]([SubResource("Support")])
+scaling = {"0.reduction":{"Protection":1}}

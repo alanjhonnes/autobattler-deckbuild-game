@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("3")
+amount = 14
+
+
+[resource]
+script = ExtResource("1")
+id = &"quick_strike"
+title = "Quick Strike"
+weapon_speed = 2
+cooldown = 3.0
+energy_cost = 6
+effects = Array[ExtResource("2")]([SubResource("Hit")])
+scaling = {"0.amount":{"Strength":0.5,"Marksmanship":0.5}}

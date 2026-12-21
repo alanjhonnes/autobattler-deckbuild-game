@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/guard_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+reduction = 12
+
+[resource]
+script = ExtResource("1")
+id = &"brace"
+profession = "Warrior"
+title = "Brace"
+targets_ally = true
+pattern = 3
+timing = 2
+energy_cost = 4
+cooldown = 3.0
+effects = Array[ExtResource("2")]([SubResource("Effect")])
+scaling = {"0.reduction":{"Tactics":1}}

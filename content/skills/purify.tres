@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/cleanse_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Support"]
+script = ExtResource("3")
+stacks = 2
+
+[resource]
+script = ExtResource("1")
+id = &"purify"
+profession = "Cleric"
+title = "Purify"
+targets_ally = true
+timing = 1
+cast_time = 0.35
+cooldown = 4.0
+energy_cost = 6
+aftercast = 0.3
+effects = Array[ExtResource("2")]([SubResource("Support")])
+scaling = {"0.stacks":{"Protection":1}}

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="primary"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
+[ext_resource type="Resource" path="res://content/skills/execute.tres" id="execute"]
+
+[sub_resource type="Resource" id="rule_execute"]
+script = ExtResource("2")
+skill = ExtResource("execute")
+
+
+[resource]
+script = ExtResource("1")
+title = "Warrior"
+primary = ExtResource("primary")
+max_health = 190
+weapon_time = 1.6
+priorities = Array[ExtResource("2")]([SubResource("rule_execute")])
+basic_attack = ExtResource("3")

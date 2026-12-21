@@ -1,0 +1,210 @@
+extends SceneTree
+
+var failed := false
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, reason: String) -> void:
+	if not ok:
+		failed = true
+		printerr("FAIL ",reason)
+
+
+func capture(id: String) -> void:
+	await process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/" + id + ".png")
+
+
+func test_route(scene,view) -> void:
+	var setup := preload("res://party/party_setup.gd").new(load("res://content/encounters/mark_and_execute.tres"))
+	scene.route = setup.route(3,true)
+	scene.restart()
+	scene.orders.select_hero(2)
+	scene._process(19.0)
+	check(scene.stage == 0 and scene.recap_left > 0 and scene.can_resume(),"win enters recap")
+	var cleared: BattleState = view.state
+	await capture("route_clear")
+	scene.pause_button.pressed.emit()
+	scene._process(10)
+	check(scene.stage == 0,"recap paused")
+	scene.pause_button.pressed.emit()
+	scene._process(2.5)
+	check(scene.stage == 1 and view.walking and view.state.tick == 0,"advancing to raid")
+	check(scene.orders.hero.id == 2 and view.cards.size() == 6,"party selection and enemy spawn")
+	check(view.get_node("Performance").metrics.team.damage == 0,"fresh encounter metrics")
+	check(cleared.units[0].health < 190 and cleared.units[2].energy < 65,"fight spent resources")
+	for i in cleared.party_size:
+		var before := cleared.units[i]
+		var after: CombatantState = view.state.units[i]
+		check(after.health == before.health and after.energy == before.energy and after.adrenaline == before.adrenaline,"resources carry through walk")
+		for j in before.loadout.slots.size():
+			check(after.loadout.slots[j].remaining == before.loadout.slots[j].remaining,"cooldowns carry through walk")
+		check(after.action == null and after.pending == null and after.ailments.is_empty(),"clear encounter effects")
+	var remaining: float = scene.walk_left
+	scene._pause()
+	scene._process(5)
+	check(scene.walk_left == remaining,"walk paused")
+	scene._pause()
+	await capture("route_walk")
+	scene._focus(4)
+	scene._request(2,0,0)
+	scene._process(2.0)
+	check(view.state.focus_id == 4 and view.state.tick == roundi((2.0-remaining)*BattleState.HZ) and not view.walking,"travel time excluded")
+	check(view.state.units[2].action.skill.id == &"heal","travel order enters combat")
+	await capture("route_raid")
+	scene._process(90.0)
+	check(scene.stage == 2 and not view.state.outcome.is_empty() and not scene.can_resume(),"complete all fights")
+	check(view.state.title == "Burrower swarm" and view.state.focus_id == -1,"last wave")
+	await capture("route_finish")
+	scene.restart()
+	scene.set_speed(2)
+	scene._process(10.75)
+	check(view.walking and scene.stage == 1,"accelerated transition")
+	scene.restart()
+	check(not view.walking and scene.stage == 0 and view.cards.size() == 4,"restart from walk")
+	for i in view.state.party_size:
+		var member: CombatantState = view.state.units[i]
+		check(member.health == member.definition.max_health and member.energy == member.definition.max_energy and member.adrenaline == 0,"restart restores party")
+		for slot in member.loadout.slots:
+			check(slot.is_ready(),"restart clears cooldowns")
+	# Finish with the front hero down and a rear hero holding partial resources.
+	view.state.units[0].health = 0
+	view.state.units[1].energy = 3.25
+	view.state.units[1].adrenaline = 2
+	view.state.units[1].loadout.slots[0].remaining = 700
+	view.state.units[3].health = 1
+	scene._process(2.5)
+	check(scene.stage == 1 and view.walking and view.state.units[0].health == 0,"defeated hero stays down")
+	check(scene.orders.hero == view.state.units[1],"select first living hero from new stage")
+	check(view.state.units[1].adrenaline == 3 and view.state.units[1].energy < 10 and view.state.units[1].loadout.slots[0].remaining > 0,"partial pools and timers persist")
+	scene.restart()
+	scene._process(90)
+	check(scene.stage == 2 and view.state.outcome == "Victory","default auto party completes the route")
+	setup.equip("Warrior",&"brace",0)
+	setup.equip("Warrior",&"sweep",1)
+	scene.route = setup.route(3,true)
+	scene.restart()
+	scene._process(90)
+	check(scene.stage == 2 and view.state.outcome == "Victory" and not scene.can_resume(),"prepared party completes route with carried resources")
+	setup.reset()
+	setup.encounter_index = 2
+	setup.opening_focus = 1
+	setup.toggle_manual(&"mark")
+	scene.route = setup.route(3,true)
+	check(scene.route[0].title == "Burrower swarm" and scene.route[1].title == "Hollow Crossing","rotate route")
+	check(scene.route[1].opening_focus == -1 and scene.route[1].party[1].priorities[0].manual_only,"preserve build and clear focus")
+	scene.restart()
+	for i in 3:
+		view.state.units[i].health = 1
+	scene._process(90)
+	check(view.state.outcome == "Defeat" and scene.stage == 0 and not scene.can_resume(),"defeat stops travel")
+
+
+func run() -> void:
+	var scene = load("res://app/battle.tscn").instantiate()
+	root.add_child(scene)
+	scene.set_process(false)
+	var view = scene.get_node("BattleView")
+	for tick in [30, 60, 145, 182, 280, 475, 1500]:
+		scene._process(tick/60.0)
+		await process_frame
+		check(view.cursor == scene.battle.events.size(), "events received")
+		var panel = view.get_node("Performance")
+		var damage: int = panel.metrics.team.damage
+		check(damage == 460 - view.state.units[3].health,"effective team damage")
+		var count: int = view.history.size()
+		view.refresh(scene.battle.events)
+		check(view.history.size() == count and panel.metrics.team.damage == damage,"no duplicates")
+		if tick == 60:
+			check(scene.battle.state.units[3].statuses.has(&"Mark"), "mark visible")
+		if tick == 145:
+			check(scene.battle.state.units[3].loadout.get_slot(0).remaining > 0, "enemy charge interrupted")
+		if tick == 182:
+			check(not scene.battle.state.units[3].statuses.has(&"Mark"), "Mark consumed")
+		if tick == 1500:
+			check(scene.battle.state.outcome == "Victory", "completed")
+			check(is_equal_approx(panel.summary().dps,460.0*60/view.state.tick),"final DPS")
+			check(panel.metrics.team.taken - panel.metrics.team.healing == 190 - view.state.units[0].health,"damage and healing reconcile")
+			check(panel.metrics.heroes[1].interrupts > 0 and panel.metrics.heroes[2].cleansed > 0,"support stats")
+		if "--capture" in OS.get_cmdline_user_args():
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://.godot/battle%d.png" % tick)
+		if tick == 475:
+			panel.toggle.pressed.emit()
+			check(panel.showing_log,"access battle log")
+			if "--capture" in OS.get_cmdline_user_args():
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("res://.godot/meter_log.png")
+		scene.get_node("Controls/Restart").pressed.emit()
+		check(not panel.showing_log and panel.metrics.team.damage == 0,"meter reset")
+		check(view.cards.size() == 4 and view.history.is_empty() and scene.battle.state.tick == 0, "clean restart")
+		for unit in scene.battle.state.units:
+			check(unit.ailments.is_empty() and unit.protection_ticks == 0 and unit.statuses.is_empty() and unit.action == null and unit.delays.is_empty() and unit.health == unit.definition.max_health, "fresh unit")
+	check(view.previous.outcome == "Victory","previous attempt saved")
+	scene.pause_button.pressed.emit()
+	scene._process(1.0)
+	check(scene.battle.state.tick == 0,"pause")
+	scene.pause_button.pressed.emit()
+	scene.speed_button.pressed.emit()
+	scene._process(1.0)
+	check(scene.battle.state.tick == 120,"resume and speed")
+	scene._process(15.0)
+	check(is_equal_approx(view.previous.dps,view.get_node("Performance").summary().dps),"playback speed independent")
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/recap.png")
+	for fight in ["bombardier","burrowers"]:
+		scene.encounter = load("res://content/encounters/" + fight + ".tres")
+		scene.restart()
+		scene.set_speed(1)
+		check(view.previous.is_empty(),"separate encounter results")
+		check(view.cards.size() == 6 and view.state.focus_id == -1,"new lineup")
+		scene._focus(4)
+		scene._process(1.0)
+		check(view.cards[4].focused,"focus indicator")
+		if fight == "bombardier":
+			check(view.cards[1].warning and view.cards[2].warning and not view.cards[0].warning,"rear warnings")
+		else:
+			scene._process(0.6)
+			check(view.state.units[0].ailments.size() == 3,"stacked bites")
+			var front = view.cards[0]
+			check(front.popups.size() == 3,"three simultaneous hits have separate numbers")
+			view.refresh(scene.battle.events)
+			check(front.popups.size() == 3,"refresh does not repeat hits")
+		if "--capture" in OS.get_cmdline_user_args():
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://.godot/" + fight + ".png")
+		if fight == "burrowers":
+			var card = view.cards[0]
+			var heal := BattleEvent.new(view.state.tick,2,0,"Heal",&"heal")
+			heal.amount = 12
+			card.react(heal)
+			var poison := BattleEvent.new(view.state.tick,3,0,"Poison",&"poison_tick")
+			poison.amount = 3
+			card.react(poison)
+			card.refresh(view.state)
+			check(card.popups.size() == 5 and card.popups[3].text == "+12 HP" and card.popups[4].text == "−3 Poison","mixed effects coexist")
+			await capture("effect_numbers")
+			scene._pause()
+			scene._process(1.0)
+			check(card.popups.size() == 5,"paused numbers remain")
+			scene._pause()
+			scene._process(0.6)
+			check(card.popups.size() == 2,"only older hits expire")
+			scene._process(0.25)
+			for popup in card.popups:
+				check(popup.born > heal.tick,"only newer effects remain")
+		scene._focus(4)
+		check(view.state.focus_id == -1,"clear focus")
+		scene._process(90.0)
+		check(not view.state.outcome.is_empty(),"group encounter completes")
+	await test_route(scene,view)
+	scene.queue_free()
+	await process_frame
+	print("Scene checks finished. Failed = ",failed)
+	quit(1 if failed else 0)

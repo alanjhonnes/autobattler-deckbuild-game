@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
+[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
+[ext_resource type="Resource" path="res://content/units/burrower.tres" id="burrower"]
+
+[resource]
+script = ExtResource("1")
+title = "Burrower swarm"
+scouting = "Three burrowers bite the front\nevery 1.3s and stack Poison.\nTry Sweep, Brace and Purify."
+party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
+enemies = Array[ExtResource("2")]([ExtResource("burrower"), ExtResource("burrower"), ExtResource("burrower")])

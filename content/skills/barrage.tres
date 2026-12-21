@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+amount = 48
+
+[resource]
+script = ExtResource("1")
+id = &"barrage"
+title = "Barrage"
+pattern = 1
+timing = 1
+cast_time = 4.0
+cooldown = 9.0
+aftercast = 1.0
+effects = Array[ExtResource("2")]([SubResource("Effect")])

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+
+[sub_resource type="Resource" id="damage"]
+script = ExtResource("damage")
+amount = 25
+
+[resource]
+script = ExtResource("1")
+id = &"fireball"
+title = "Fireball"
+profession = "Sorcerer"
+timing = 1
+cast_time = 1.25
+cooldown = 6
+energy_cost = 12
+aftercast = 0.35
+pattern = 2
+effects = Array[ExtResource("2")]([SubResource("damage")])
+scaling = {"0.amount":{"Fire Mastery":1},"cast_time":{"Channeling":1}}

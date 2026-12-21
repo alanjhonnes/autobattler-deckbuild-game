@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/skills/raid.tres" id="2"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="3"]
+[ext_resource type="Resource" path="res://content/skills/barrage.tres" id="4"]
+
+[sub_resource type="Resource" id="Charge"]
+script = ExtResource("3")
+skill = ExtResource("4")
+
+[resource]
+script = ExtResource("1")
+title = "Bombardier"
+max_health = 245
+attack = 19
+weapon_time = 2.1
+basic_attack = ExtResource("2")
+priorities = Array[ExtResource("3")]([SubResource("Charge")])

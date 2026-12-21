@@ -1,0 +1,99 @@
+extends "res://app/screen.gd"
+
+signal configure
+signal play
+signal resume
+signal speed_changed(value: int)
+
+var can_resume := false
+
+var speed := 1
+var save_error := false
+var settings := false
+var time := 0.0
+
+
+func _ready() -> void:
+	$Cleric.kind = "Cleric"
+	$Ranger.kind = "Ranger"
+	$Warrior.kind = "Warrior"
+	$Art.draw.connect(_paint)
+	_buttons()
+
+
+func _buttons() -> void:
+	for child in $Buttons.get_children():
+		$Buttons.remove_child(child)
+		child.queue_free()
+	if settings:
+		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,360,54),_toggle_speed)
+		button($Buttons,"Back","Back to menu",Rect2(92,605,360,54),_toggle_settings,true)
+		$Buttons/Back.grab_focus()
+	else:
+		var entries := [
+			["Party", "Configure party", configure.emit],
+			["Play", "Quick start", play.emit],
+			["Settings", "Settings & controls", _toggle_settings],
+			["Quit", "Quit game", get_tree().quit]
+		]
+		if can_resume:
+			entries[1] = entries[0]
+			entries[0] = ["Resume","Resume battle",resume.emit]
+		for i in entries.size():
+			var entry: Array = entries[i]
+			var item := button($Buttons,entry[0],entry[1],Rect2(92,348+75*i,358,58),entry[2],i==0)
+			item.add_theme_font_size_override("font_size",19)
+			if i == 0:
+				item.grab_focus()
+	$Art.queue_redraw()
+
+
+func _toggle_settings() -> void:
+	settings = not settings
+	_buttons()
+
+
+func _toggle_speed() -> void:
+	speed = 3 - speed
+	$Buttons/Speed.text = "Starting speed     %d×" % speed
+	speed_changed.emit(speed)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if settings and event.is_action_pressed("ui_cancel"):
+		_toggle_settings()
+
+
+func _process(delta: float) -> void:
+	time += delta
+	for actor in [$Warrior,$Ranger,$Cleric]:
+		actor.clock = time * 0.65
+		actor.queue_redraw()
+	$Art.queue_redraw()
+
+
+func _paint() -> void:
+	var art = $Art
+	for x in range(0,900,4):
+		var alpha := 0.96 * (1.0 - smoothstep(185.0,865.0,x))
+		art.box(x,0,4,800,Color(0.032,0.054,0.11,alpha))
+	for i in 40:
+		var p := Vector2(545 + fmod(i*143.7,735.0)+sin(time+i)*11,780-fmod(i*32.7+time*13,490.0))
+		art.draw_circle(p,1.8,Color(1,0.81,0.46,0.5+0.42*sin(time*2+i)))
+	art.diamond(105,116,14,GOLD)
+	art.diamond(105,116,9,DEEP)
+	art.diamond(105,116,4,GOLD)
+	art.label(134,122,"P A R T Y   A U T O B A T T L E R",15,GOLD)
+	if settings:
+		art.label(89,220,"Settings",60,IVORY,true)
+		art.label(92,298,"PRACTICE BATTLES",15,GOLD)
+		for i in 7:
+			art.label(94,420+26*i,["Pause or resume","Select hero","Use equipped skill","Cancel aim / main menu","Restart route","DPS meter / battle log","Review the log"][i],16,IVORY)
+			art.label(308,420+26*i,["Space","F1 – F3","1 – 5","Esc","R","M","Mouse wheel"][i],16,GOLD,false,142,HORIZONTAL_ALIGNMENT_RIGHT)
+	else:
+		art.label(87,218,"Hollow",76,IVORY,true)
+		art.label(86,296,"Crossing",76,IVORY,true)
+		var hint := "Starting a new adventure replaces your current run." if can_resume else "%d fights   ·   Shared XP   ·   Rest at camp every 10 fights." % preload("res://content/progression.tres").length
+		art.label(92,706,hint,16,MUTED)
+	if save_error:
+		art.label(92,755,"Could not save. Changes last for this session.",16,ROSE)

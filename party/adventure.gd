@@ -1,0 +1,137 @@
+extends RefCounted
+
+const Setup = preload("res://party/party_setup.gd")
+const TABLE = preload("res://content/progression.tres")
+var initial: Dictionary
+var party: Setup
+var fights: Array[EncounterDefinition]
+var completed := 0
+var xp := 0
+var at_camp := false
+var finished := false
+var resources := {}
+var reward := 0
+
+func _init(setup: Setup) -> void:
+	assert(TABLE.valid())
+	initial = setup.serialize()
+	party = Setup.new(setup.source)
+	restart()
+
+
+func restart() -> void:
+	party.restore(initial)
+	fights = party.route()
+	xp = TABLE.thresholds[party.level-1]
+	completed = 0
+	reward = 0
+	at_camp = false
+	finished = false
+	resources.clear()
+
+
+func current() -> EncounterDefinition:
+	var fight := fights[completed]
+	fight.party.assign(party.snapshot().party)
+	return fight
+
+
+func apply_resources(state: BattleState) -> void:
+	if resources.is_empty():
+		return
+	for i in state.party_size:
+		var unit := state.units[i]
+		var saved: Dictionary = resources[unit.definition.title]
+		unit.health = int(saved.hp)
+		unit.energy = saved.energy
+		unit.adrenaline = int(saved.adrenaline)
+		for slot in unit.loadout.slots:
+			slot.remaining = int(saved.cooldowns[slot.definition.id])
+
+
+func resolve(stage: int, state: BattleState) -> void:
+	if finished or at_camp or completed != stage or not state.outcome:
+		return
+	if state.outcome != "Victory":
+		finished = true
+		return
+	reward = TABLE.reward(initial.level, completed)
+	xp += reward
+	var old := party.level
+	party.set_level(TABLE.level(xp))
+	completed += 1
+	finished = completed == fights.size()
+	at_camp = TABLE.camp(completed)
+	resources.clear()
+	# Fresh combat states already start fully recovered, including at camp.
+	if at_camp or finished:
+		return
+	for i in state.party_size:
+		var unit := state.units[i]
+		var timers := {}
+		for slot in unit.loadout.slots:
+			timers[String(slot.definition.id)] = slot.remaining
+		var gain: int = TABLE.health_gain * (party.level - old) if unit.health else 0
+		resources[unit.definition.title] = {"hp": unit.health + gain, "energy": unit.energy,
+			"adrenaline": unit.adrenaline, "cooldowns": timers}
+
+
+func serialize() -> Dictionary:
+	if finished:
+		return {"version":1, "finished":true}
+	return {"version":1, "initial":initial, "party":party.serialize(), "completed":completed,
+		"xp":xp, "camp":at_camp, "resources":resources.duplicate(true)}
+
+
+static func _integer(value: Variant, maximum: int) -> bool:
+	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and value >= 0 and value <= maximum and int(value) == value
+
+
+func restore(data: Dictionary) -> bool:
+	if data.get("version") != 1 or not _integer(data.get("completed"), TABLE.length - 1):
+		return false
+	var start := Setup.new(party.source)
+	var saved := Setup.new(party.source)
+	if not start.restore(data.get("initial")) or not saved.restore(data.get("party")):
+		return false
+	var count := int(data.completed)
+	var expected: int = TABLE.thresholds[start.level-1]
+	for i in count:
+		expected += TABLE.reward(start.level, i)
+	if data.get("xp") != expected or saved.level != TABLE.level(expected):
+		return false
+	if not data.get("camp") is bool or (data.camp and not TABLE.camp(count)):
+		return false
+	if not data.get("resources") is Dictionary or start.formation != saved.formation:
+		return false
+	var carry: Dictionary = data.resources
+	if count == 0 or TABLE.camp(count):
+		if not carry.is_empty():
+			return false
+	else:
+		if carry.size() != saved.formation.size():
+			return false
+		var alive := false
+		for unit in saved.snapshot().party:
+			var hero = carry.get(unit.title)
+			if not hero is Dictionary or not _integer(hero.get("hp"),unit.max_health) or not _integer(hero.get("adrenaline"),unit.max_adrenaline):
+				return false
+			alive = alive or hero.hp > 0
+			if typeof(hero.get("energy")) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(hero.energy) or hero.energy < 0 or hero.energy > unit.max_energy:
+				return false
+			if not hero.get("cooldowns") is Dictionary:
+				return false
+			for slot in CombatantState.new(unit,0,false).loadout.slots:
+				if not _integer(hero.cooldowns.get(slot.definition.id), BattleState.ticks(slot.definition.cooldown)):
+					return false
+		if not alive:
+			return false
+	initial = start.serialize()
+	party = saved
+	fights = start.route()
+	completed = count
+	xp = expected
+	resources = carry.duplicate(true)
+	at_camp = data.camp
+	finished = false
+	return true

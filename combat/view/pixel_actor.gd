@@ -1,0 +1,278 @@
+extends Node2D
+
+## Original silhouettes, drawn in local pixel coordinates facing right.
+const OUT := Color("090e1e")
+const STEEL := Color("798dae")
+const LIGHT := Color("d4e1ed")
+const DARK := Color("374566")
+const GOLD := Color("e6ad56")
+const RED := Color("ba4151")
+const MINT := Color("60dab9")
+
+var enemy := false
+var kind := ""
+var weapon := ""
+var lunge := 0.0
+var clock := 0.0
+var stride := 0.0
+var walking := false
+var alive := true
+
+
+func block(x: int, y: int, w: int, h: int, color: Color) -> void:
+	draw_rect(Rect2(x,y,w,h),color)
+
+
+func armor(x: int, y: int, w: int, h: int, color: Color) -> void:
+	block(x-1,y-1,w+2,h+2,OUT)
+	block(x,y,w,h,color)
+	block(x,y,w,1,color.lightened(0.38))
+	block(x,y+h-2,w,2,color.darkened(0.35))
+
+
+func _draw() -> void:
+	if not alive:
+		return
+	draw_set_transform(Vector2.ZERO,0,Vector2(1,0.24))
+	draw_circle(Vector2.ZERO,53,Color("080c19be"))
+	var boss := kind == "Hollow Warden"
+	var scale_px := 5 if boss else 4
+	var direction := -1 if enemy or boss else 1
+	draw_set_transform(Vector2(direction*lunge,0),0,Vector2(direction*scale_px,scale_px))
+	for side in [-1,1]:
+		var step_x := roundi(side * 4.0 * sin(stride)) if walking else 0
+		var step_y := roundi(2 * maxf(0, side * cos(stride))) if walking else 0
+		var foot: int = side*4-3+step_x
+		armor(foot,-9-step_y,5,7,DARK)
+		block(foot,-3-step_y,7,3,OUT)
+		block(foot+1,-3-step_y,5,1,STEEL)
+	var lift := -roundi(absf(sin(stride))) if walking else roundi(sin(clock*3 + position.x))
+	draw_set_transform(Vector2(direction*lunge,lift*scale_px),0,Vector2(direction*scale_px,scale_px))
+	if kind == "Bombardier":
+		_bombardier()
+	elif kind == "Burrower":
+		_burrower()
+	elif kind == "Escort":
+		_escort()
+	elif kind == "Ranger":
+		_ranger()
+	elif kind == "Cleric":
+		_cleric()
+	elif boss:
+		_warden()
+	else:
+		_warrior()
+
+
+func _cleric() -> void:
+	var silk := Color("fff3d5")
+	var blue := Color("4c88c5")
+	for i in 16:
+		var w := 5+i/3
+		block(-w-1,-20+i,2*w+2,1,OUT)
+		block(-w,-20+i,2*w,1,silk if i < 14 else GOLD)
+		block(-w,-20+i,w-3,1,blue)
+		block(1,-20+i,3,1,blue)
+		block(2,-20+i,1,1,GOLD)
+	armor(-8,-22,16,5,blue)
+	armor(-7,-29,14,8,silk)
+	block(-5,-32,10,3,LIGHT)
+	block(-3,-33,7,2,silk)
+	block(-3,-28,10,6,OUT)
+	block(-1,-26,2,2,MINT)
+	block(4,-26,2,2,MINT)
+	block(1,-32,2,5,GOLD)
+	block(-1,-31,6,1,GOLD)
+	armor(-9,-17,5,6,silk)
+	armor(6,-17,7,4,silk)
+	_held_weapon("Scepter")
+
+
+func _held_weapon(default_type: String) -> void:
+	match weapon if weapon else default_type:
+		"Two-handed sword":
+			_sword()
+		"Bow":
+			_bow()
+		"Scepter":
+			_scepter()
+		"Two-handed hammer":
+			armor(12,-29,3,24,Color("925135"))
+			armor(5,-31,17,8,STEEL)
+			armor(4,-32,4,10,LIGHT)
+			armor(19,-32,4,10,LIGHT)
+			block(12,-31,3,8,GOLD)
+			armor(11,-17,5,4,DARK)
+		"Staff":
+			armor(12,-30,3,27,Color("934431"))
+			for x in [8,16]:
+				armor(x,-31,3,7,GOLD)
+			armor(11,-33,5,7,Color("ff6936"))
+			block(12,-32,2,4,Color("fff3aa"))
+			armor(11,-17,5,4,DARK)
+		"Wand":
+			for i in 11:
+				block(10+i,-15-i,4,3,OUT)
+				block(11+i,-15-i,2,2,GOLD)
+			armor(18,-28,5,5,Color("ba6aff"))
+			block(20,-27,2,2,LIGHT)
+			armor(10,-17,4,4,DARK)
+
+
+func _scepter() -> void:
+	block(12,-26,3,23,OUT)
+	block(13,-26,1,22,GOLD)
+	armor(10,-25,7,3,GOLD)
+	for dx in [9,16]:
+		block(dx,-30,2,6,GOLD)
+	armor(12,-30,3,4,Color("6de7ff"))
+	block(13,-29,1,2,Color.WHITE)
+	armor(11,-17,4,4,GOLD)
+
+
+func _warrior() -> void:
+	for j in 15:
+		block(-7-j/2,-21+j,9,1,Color("762843"))
+		block(-7-j/2,-21+j,2,1,RED)
+	armor(-6,-21,12,13,STEEL)
+	block(-5,-13,11,3,OUT)
+	block(1,-13,3,3,GOLD)
+	armor(-5,-29,11,9,STEEL)
+	block(-3,-31,7,2,LIGHT)
+	block(-1,-29,2,9,LIGHT)
+	block(0,-26,7,3,OUT)
+	block(3,-26,3,1,Color("88ebff"))
+	block(4,-23,1,3,OUT)
+	block(-2,-34,4,5,RED)
+	block(-8,-35,9,3,RED)
+	block(-11,-34,5,4,RED)
+	block(-12,-31,3,4,Color("802342"))
+	block(-7,-21,13,2,RED)
+	armor(-9,-21,8,6,LIGHT)
+	armor(5,-18,6,4,STEEL)
+	_held_weapon("Two-handed sword")
+	armor(-9,-16,6,7,DARK)
+	block(-9,-14,6,1,GOLD)
+
+
+func _sword() -> void:
+	for i in 15:
+		var x := 11+i/2
+		block(x-1,-19-i,5,1,OUT)
+		block(x,-19-i,3,1,STEEL)
+		block(x,-19-i,1,1,LIGHT)
+	block(19,-35,1,3,LIGHT)
+	block(8,-19,10,2,GOLD)
+	armor(9,-17,4,4,DARK)
+
+
+func _ranger() -> void:
+	for i in 4:
+		block(-10-i,-25+i*2,2,13,Color("bc8558"))
+		block(-10-i,-26+i*2,2,3,LIGHT)
+	for j in 18:
+		block(-6-j/2,-22+j,10,1,Color("164251"))
+		block(-6-j/2,-22+j,2,1,Color("33847d"))
+	armor(-6,-20,12,11,Color("29746a"))
+	block(-5,-13,11,2,Color("69412e"))
+	block(2,-13,2,2,GOLD)
+	armor(-6,-29,12,10,Color("268276"))
+	block(-4,-31,7,2,MINT)
+	block(-9,-30,6,3,Color("256365"))
+	block(-2,-27,9,6,OUT)
+	block(0,-25,2,1,MINT)
+	block(4,-25,2,1,MINT)
+	block(-6,-21,12,3,MINT)
+	armor(4,-19,9,4,Color("357475"))
+	armor(-7,-18,5,6,Color("754736"))
+	_held_weapon("Bow")
+
+
+func _bow() -> void:
+	for j in 23:
+		var x := 16 - roundi(pow(absf(j-11)/11.0,2)*6)
+		block(x-1,-28+j,3,2,OUT)
+		block(x,-28+j,1,1,GOLD)
+		block(10-absi(11-absi(j-11))/2,-28+j,1,1,STEEL)
+	block(4,-17,16,1,LIGHT)
+	block(19,-18,2,3,MINT)
+
+
+func _warden() -> void:
+	var violet := Color("9456c6")
+	for i in 18:
+		block(-9-i/3,-22+i,17+i/3,1,Color("301e4d"))
+		block(-9-i/3,-22+i,2,1,violet)
+	armor(-8,-23,16,14,DARK)
+	for i in 4:
+		block(-6+i,-20+i*2,12-i*2,1,STEEL)
+	block(-1,-20,4,5,Color("d275ff"))
+	block(0,-19,2,3,LIGHT)
+	armor(-6,-31,12,10,DARK)
+	block(-4,-29,10,6,OUT)
+	block(-2,-27,3,1,Color("fc83ff"))
+	block(4,-27,2,1,Color("fc83ff"))
+	block(2,-32,1,10,GOLD)
+	for side in [-1,1]:
+		for i in 10:
+			block(side*(4+i/2)-1,-29-i,3 if i<7 else 2,1,GOLD if i>5 else STEEL)
+		armor(side*9-4,-24,8,6,DARK)
+		block(side*9-3,-24,6,1,GOLD)
+		armor(side*10-3,-17,6,8,Color("3d3861"))
+	block(14,-33,3,33,OUT)
+	block(15,-33,1,31,GOLD)
+	block(12,-17,6,4,STEEL)
+	for i in 9:
+		block(10-i/3,-34+i,12+i/2,1,DARK)
+		block(20+i/3,-34+i,2,1,LIGHT)
+		block(10-i/3,-34+i,1,1,violet)
+	block(14,-34,3,10,GOLD)
+	block(14,-31,3,4,Color("de86ff"))
+
+
+func _escort() -> void:
+	armor(-7,-22,14,15,Color("773c7a"))
+	armor(-6,-30,12,10,DARK)
+	block(-3,-28,10,5,OUT)
+	block(0,-26,6,1,RED)
+	armor(-9,-20,6,9,STEEL)
+	armor(2,-20,12,15,DARK)
+	block(3,-19,10,12,Color("773c7a"))
+	block(7,-19,2,12,GOLD)
+	block(3,-14,10,2,GOLD)
+	block(16,-29,2,28,OUT)
+	block(16,-32,2,7,LIGHT)
+	block(15,-30,4,4,STEEL)
+
+
+func _bombardier() -> void:
+	armor(-12,-24,9,18,Color("904060"))
+	armor(-8,-21,16,14,Color("ac503d"))
+	armor(-7,-30,15,10,Color("734368"))
+	armor(-4,-33,9,4,GOLD)
+	block(-4,-28,12,6,OUT)
+	for x in [-3,3]:
+		block(x,-27,4,4,GOLD)
+		block(x+1,-26,2,2,RED)
+	armor(-10,-18,7,9,DARK)
+	armor(2,-17,14,10,STEEL)
+	armor(11,-19,8,14,DARK)
+	block(16,-17,3,10,GOLD)
+	block(12,-15,3,6,OUT)
+	block(-10,-28,2,5,GOLD)
+	block(-11,-30,4,3,RED)
+
+
+func _burrower() -> void:
+	for i in 4:
+		armor(-14+i*5,-13-i*2,7,10+i*2,Color("37755d"))
+		block(-13+i*5,-14-i*2,4,2,MINT)
+	armor(2,-20,12,14,Color("6a497e"))
+	block(4,-16,11,8,OUT)
+	block(6,-15,3,2,Color("ceff58"))
+	block(12,-15,2,2,Color("ceff58"))
+	for x in [6,11]:
+		block(x,-10,2,6,LIGHT)
+	for x in [-10,-3,4]:
+		armor(x,-6,5,5,DARK)
+		block(x+4,-4,3,2,GOLD)

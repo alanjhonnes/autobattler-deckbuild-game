@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="poison"]
+
+[sub_resource type="Resource" id="damage"]
+script = ExtResource("damage")
+amount = 12
+
+[sub_resource type="Resource" id="poison"]
+script = ExtResource("poison")
+damage_per_second = 3
+seconds = 4
+
+[resource]
+script = ExtResource("1")
+id = &"venom_dart"
+title = "Venom Dart"
+profession = "Ranger"
+timing = 1
+cast_time = 0.5
+cooldown = 5
+energy_cost = 6
+aftercast = 0.35
+
+effects = Array[ExtResource("2")]([SubResource("damage"), SubResource("poison")])
+scaling = {"0.amount":{"Marksmanship":1},"1.damage_per_second":{"Wilderness Survival":1}}

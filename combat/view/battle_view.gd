@@ -1,0 +1,266 @@
+extends "res://combat/view/ink.gd"
+
+const CARD := preload("res://combat/view/combatant_view.tscn")
+signal focus_requested(id: int)
+
+const PARTY_PLACES := [Vector2(538,414),Vector2(123,378),Vector2(329,422)]
+var tints: Array[Color] = []
+var cards: Array[Control] = []
+var history: Array[BattleEvent] = []
+var cursor := 0
+var state: BattleState
+var scroll := 0
+var previous: Dictionary
+const Adventure = preload("res://party/adventure.gd")
+var adventure: Adventure
+var reward_text := ""
+var save_error := false
+var stage_index := 0
+var stage_count := 0
+var next_title := ""
+var walking := false
+
+
+func _ready() -> void:
+	$Performance.mode_changed.connect(queue_redraw)
+	$Result.draw.connect(_result)
+	$Orders.focus_requested.connect(focus_requested.emit)
+	$Orders.selection_changed.connect($Result.queue_redraw)
+
+
+func set_stage(index: int, route: Array[EncounterDefinition]) -> void:
+	stage_index = index
+	stage_count = route.size()
+	next_title = route[index+1].title if index+1 < stage_count else ""
+	walking = false
+	$Crossing.advance_to(index)
+
+
+func travel(progress: float) -> void:
+	walking = progress < 1.0
+	var distance := smoothstep(0.0,1.0,progress)
+	$Crossing.advance_to(stage_index-1+distance)
+	for card in cards:
+		card.travel(distance)
+	$Result.queue_redraw()
+
+
+func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
+	previous = last_result
+	for card in cards:
+		$Units.remove_child(card)
+		card.queue_free()
+	cards.clear()
+	tints.clear()
+	state = battle
+	$Orders.bind(state)
+	history.clear()
+	cursor = 0
+	scroll = 0
+	for unit in state.units:
+		var card := CARD.instantiate()
+		$Units.add_child(card)
+		var enemies := state.units.size() - state.party_size
+		var place: Vector2
+		if unit.hostile:
+			var i := unit.id - state.party_size
+			var spacing := 570.0/enemies
+			place = Vector2(685 + spacing*(i+0.5), 410 - (i%2)*32) if enemies > 1 else Vector2(1050,405)
+			card.position = Vector2(961,479+i*48)
+			card.compact = enemies > 1
+		else:
+			place = PARTY_PLACES[unit.id]
+			card.position = Vector2(25+312*(2 if unit.id == 0 else unit.id-1),479)
+		var color := PURPLE if unit.hostile else (GOLD if unit.display_name == "Warrior" else (BLUE if unit.display_name == "Cleric" else MINT))
+		tints.append(color)
+		card.bind(unit,place-card.position,color)
+		cards.append(card)
+	$Performance.bind(state,tints)
+	queue_redraw()
+	$Result.queue_redraw()
+
+
+func refresh(events: Array[BattleEvent]) -> void:
+	while cursor < events.size():
+		var event := events[cursor]
+		cursor += 1
+		$Performance.metrics.record(event)
+		for card in cards:
+			card.react(event)
+		if event.kind == &"dropped":
+			$Orders.feedback(state.units[event.actor_id].display_name + "   ·   " + event.skill + "   ·   " + event.detail, true)
+		if event.kind == &"start" and not event.manual and not event.detail and event.energy == 0 and event.adrenaline == 0:
+			continue
+		history.append(event)
+		if scroll > 0:
+			scroll += 1
+	$Performance.queue_redraw()
+	$Orders.refresh()
+	for card in cards:
+		card.refresh(state)
+	queue_redraw()
+	$Result.queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if state.focus_id >= 0 and Rect2(383,18,230,40).has_point(event.position):
+			focus_requested.emit(-1)
+			return
+		for card in cards:
+			if card.is_unit_at(event.position):
+				$Orders.click_unit(card.unit.id)
+				return
+	if $Performance.showing_log and event is InputEventMouseButton and event.pressed and event.position.y > 625:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			scroll = clampi(scroll + (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,maxi(0,history.size()-_rows()))
+			queue_redraw()
+
+
+func _rows() -> int:
+	return 3 if not state.outcome else 5
+
+
+func _description(event: BattleEvent) -> String:
+	var name := state.units[event.target_id].display_name
+	match event.kind:
+		&"queued":
+			return "Queued " + event.skill + " → " + (event.detail if event.detail else name)
+		&"dropped":
+			return event.skill + " skipped   ·   " + event.detail
+		&"start":
+			if event.detail:
+				return event.skill + " charging   ·   " + event.detail
+			var costs := PackedStringArray()
+			if event.energy:
+				costs.append("%d energy" % event.energy)
+			if event.adrenaline:
+				costs.append("%d adrenaline" % event.adrenaline)
+			var prefix := "Manual   ·   " if event.manual else ""
+			return prefix + event.skill + " begins" + ("   ·   Spent " + " + ".join(costs) if costs else "")
+		&"hit":
+			var description := "%s hits %s for %d" % [event.skill,name,event.amount]
+			if event.blocked:
+				description += "   ·   %d blocked" % event.blocked + ("   ·   Guard spent" if event.guard_used else " by Aegis")
+			if event.bonus:
+				description += "   ·   +%d bonus" % event.bonus
+			if event.detail:
+				description += "   ·   %s consumed" % event.detail
+			return description
+		&"heal":
+			return "%s restores %d HP to %s" % [event.skill,event.amount,name]
+		&"protect":
+			return "Aegis protects %s   ·   −%d damage per hit" % [name,event.amount]
+		&"expire":
+			return "%s expires on %s" % [event.skill,name]
+		&"poison":
+			return "Poison applied to %s   ·   ×%d" % [name,event.amount]
+		&"poison_tick":
+			return "Poison deals %d damage to %s" % [event.amount,name]
+		&"cleanse":
+			return "Purify removes Poison ×%d from %s" % [event.amount,name]
+		&"interrupt":
+			return "%s interrupts %s’s %s" % [event.skill,name,event.detail]
+		&"status":
+			return "%s applied to %s" % [event.detail,name]
+		&"defeat":
+			return name + " defeated"
+		&"cancel":
+			return event.skill + " cancelled"
+	return event.skill
+
+
+func _result() -> void:
+	if walking:
+		$Result.box(442,94,396,65,Color("0b1022df"))
+		$Result.label(442,117,"APPROACHING   ·   %d / %d" % [stage_index+1,stage_count],13,GOLD,false,396,HORIZONTAL_ALIGNMENT_CENTER)
+		$Result.label(442,146,state.title,22,IVORY,true,396,HORIZONTAL_ALIGNMENT_CENTER)
+	if state and not state.outcome:
+		for card in cards:
+			if card.unit.hostile:
+				continue
+			var p: Vector2 = card.position
+			if card.unit == $Orders.hero:
+				$Result.draw_rect(Rect2(p,Vector2(294,145)),GOLD,false,2)
+			var order: CombatantState.Pending = card.unit.pending
+			if order:
+				var title := state.units[order.target_id].display_name
+				if order.slot.definition.pattern == SkillDefinition.Pattern.ALL:
+					title = "All allies" if order.slot.definition.targets_ally else "All foes"
+				$Result.box(p.x,445,294,30,Color("11283bf5"))
+				$Result.label(p.x+9,465,"Next  ·  %s → %s" % [order.slot.definition.title,title],14,MINT)
+	if state != null and not state.outcome.is_empty():
+		var height := 100 if previous.is_empty() else 130
+		$Result.box(422,85,436,height,Color("0b1022ee"))
+		$Result.draw_rect(Rect2(422,85,436,height),GOLD,false,1)
+		var title := state.outcome
+		var note := "Battle complete   ·   R to restart"
+		if stage_count > 1:
+			if state.outcome == "Defeat":
+				note = "Route ended   ·   R to restart"
+			elif next_title:
+				title = "Encounter cleared"
+				note = "Next   ·   " + next_title
+			else:
+				title = "Route complete"
+				note = "%d victories   ·   R to restart" % stage_count
+		$Result.label(422,126,title,32,GOLD,true,436,HORIZONTAL_ALIGNMENT_CENTER)
+		$Result.label(422,155,note,15,IVORY,false,436,HORIZONTAL_ALIGNMENT_CENTER)
+		if previous:
+			$Result.box(444,170,392,1,LINE)
+			var last := "Previous   ·   %s   ·   %.2f s   ·   %.1f DPS" % [previous.outcome,previous.seconds,previous.dps]
+			$Result.label(422,197,last,16,MINT,false,436,HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw() -> void:
+	box(0,0,1280,800,Color("0d1423"))
+	if state == null:
+		return
+	box(0,75,1280,1,Color("756042"))
+	diamond(47,37,21,GOLD)
+	diamond(47,37,17,Color("0d1423"))
+	for d in [-1,1]:
+		draw_line(Vector2(47-9*d,47),Vector2(47+9*d,27),IVORY,3,true)
+		draw_line(Vector2(47-9*d,39),Vector2(47-2*d,46),GOLD,2,true)
+	label(86,35,state.title,24,IVORY,true)
+	label(87,57,"ENCOUNTER   %d / %d" % [stage_index+1,stage_count] if stage_count else "P R A C T I C E",12,GOLD)
+	var hint := "Click an enemy to focus"
+	if state.focus_id >= 0:
+		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"
+	if adventure:
+		var level := adventure.party.level
+		var base: int = Adventure.TABLE.thresholds[level-1]
+		var goal: int = Adventure.TABLE.thresholds[level] - base if level < 20 else 0
+		var progress := "%d / %d XP" % [adventure.xp - base,goal] if goal else "MAX"
+		var points := 0
+		for build in adventure.party.builds.values():
+			points += build.remaining()
+		label(365,23,"Lv %d    %s    ·    %d pts" % [level,progress,points],14,GOLD)
+		box(365,31,239,4,LINE)
+		box(365,31,239 * (float(adventure.xp-base)/goal if goal else 1.0),4,MINT)
+		var message := reward_text if reward_text else hint
+		label(365,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
+		label(235,57,"ENEMY LV  %d" % adventure.fights[stage_index].enemy_level,12,PURPLE)
+	elif not state.outcome:
+		label(388,45,hint,15,MINT if state.focus_id >= 0 else MUTED)
+	var seconds := state.tick / BattleState.HZ
+	label(626,46,"%02d:%02d" % [seconds/60,seconds%60],20,IVORY)
+	if not $Performance.showing_log:
+		return
+	var shift := 0 if state.outcome else 54
+	if state.outcome:
+		label(185,659,"Battle log",21,IVORY,true)
+	label(954,657+shift,"Scroll to review    ·    M for meter",14,MUTED,false,298,HORIZONTAL_ALIGNMENT_RIGHT)
+	if state.outcome:
+		box(318,652,607,1,LINE)
+	var last := history.size()-scroll
+	var first := maxi(0,last-_rows())
+	for i in range(first,last):
+		var e := history[i]
+		var y := 685 + shift + (i-first)*(24 if state.outcome else 22)
+		if i == last-1:
+			box(182,y-18,1071,23,Color("19253a"))
+		label(189,y,"%05.2f" % (e.tick/60.0),14,MUTED)
+		diamond(260,y-5,4,tints[e.actor_id])
+		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id])
+		label(445,y,_description(e),15,GOLD if e.bonus or e.kind == &"end" else IVORY)

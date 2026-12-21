@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
+[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" path="res://content/units/warden.tres" id="warden"]
+
+[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
+
+[resource]
+script = ExtResource("1")
+party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
+enemies = Array[ExtResource("2")]([ExtResource("warden")])

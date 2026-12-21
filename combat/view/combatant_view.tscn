@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/view/ink.gd" id="ink"]
+
+[ext_resource type="Script" path="res://combat/view/combatant_view.gd" id="1"]
+[ext_resource type="Script" path="res://combat/view/pixel_actor.gd" id="2"]
+
+[node name="CombatantView" type="Control"]
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Actor" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Overlay" type="Control" parent="."]
+script = ExtResource("ink")
+mouse_filter = 2

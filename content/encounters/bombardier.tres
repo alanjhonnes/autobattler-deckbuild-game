@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
+[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
+[ext_resource type="Resource" path="res://content/units/escort.tres" id="escort"]
+[ext_resource type="Resource" path="res://content/units/bombardier.tres" id="bombardier"]
+
+[resource]
+script = ExtResource("1")
+title = "Bombardier & escorts"
+scouting = "Bombardier with two escorts.\nBarrage hits both rear slots for {charge}.\nInterrupt the 4s wind-up."
+party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
+enemies = Array[ExtResource("2")]([ExtResource("escort"), ExtResource("bombardier"), ExtResource("escort")])

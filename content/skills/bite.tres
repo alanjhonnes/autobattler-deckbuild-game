@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="4"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+use_attack = true
+
+[sub_resource type="Resource" id="Poison"]
+script = ExtResource("4")
+damage_per_second = 2
+seconds = 4
+
+[resource]
+script = ExtResource("1")
+id = &"bite"
+title = "Toxic Bite"
+
+effects = Array[ExtResource("2")]([SubResource("Effect"), SubResource("Poison")])

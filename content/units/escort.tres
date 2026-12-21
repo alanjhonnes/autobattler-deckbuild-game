@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/skills/raid.tres" id="2"]
+
+
+[resource]
+script = ExtResource("1")
+title = "Escort"
+max_health = 115
+attack = 9
+weapon_time = 1.8
+basic_attack = ExtResource("2")

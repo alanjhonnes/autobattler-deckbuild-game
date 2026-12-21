@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://app/battle.gd" id="1"]
+[ext_resource type="PackedScene" path="res://combat/view/battle_view.tscn" id="2"]
+[ext_resource type="Resource" path="res://content/encounters/mark_and_execute.tres" id="3"]
+
+[node name="Battle" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+encounter = ExtResource("3")
+
+[node name="BattleView" parent="." instance=ExtResource("2")]
+
+[node name="Controls" type="HBoxContainer" parent="."]
+offset_left = 715.0
+offset_top = 17.0
+offset_right = 1255.0
+offset_bottom = 58.0
+theme_override_constants/separation = 12

@@ -1,6 +1,6 @@
 # Party Autobattler
 
-Game design document · v0.33 · Prototype draft
+Game design document · v0.43 · Prototype draft
 
 ## Game overview
 
@@ -19,10 +19,10 @@ The core is a multi-member party autobattler against enemies, presented on a 2.5
 At the start of a new run, the player assembles a single starting unit. Choose its primary profession, a secondary profession if the system is unlocked, and up to five eligible active skills. The passive slot starts empty. The five-skill limit applies to starting selection. The unit can equip up to eight active skills as its options expand during the run.
 
 1. **Scout.** Preview the enemy lineup and signature attacks. Show who an attack can hit and how to recognize its wind-up.
-2. **Prepare.** Review the formation, skill bars, build-defining passives, automatic skill priorities, and attribute ranks. Reallocate attribute points freely, adjust the build, or start the next fight with the current setup.
+2. **Prepare.** Review the formation, skill bars, build-defining passives, automatic skill priorities, and attribute ranks. Allocate points at setup and redistribute them at camps.
 3. **Fight.** Both sides act automatically in real time. The player can call a party-wide focus target or activate a skill from any party member's bar. Skill loadouts are locked during the fight.
 4. **Review.** Show the result, remaining health, and a short event log. Highlight events that explain the outcome, such as a bonus attack that triggered or a charged attack that went uninterrupted.
-5. **Continue or rebuild.** Recruit party members after boss victories or major milestones while the party has fewer than three units. Return to preparation whenever there is another fight. In the proposed expedition, victory advances the party and defeat ends the expedition. Prototype practice mode lets players adjust and retry either test encounter after a win or loss.
+5. **Continue or rebuild.** Recruit party members after boss victories or major milestones while the party has fewer than three units. Return to preparation whenever there is another fight. In the proposed expedition, victory advances the party and defeat ends the expedition. In the practice route a win advances automatically. Players can return to party setup and choose any fight as the starting encounter.
 
 ## Professions, attributes, and skill bars
 
@@ -32,9 +32,9 @@ Each unit can equip **up to eight active skills and one build-defining passive**
 
 Each character has a fixed primary profession. For the starting unit, the player sets that profession at run creation. Completing a meta-progression event permanently enables the secondary profession system for new runs. A unit's secondary profession expands its attributes and skill options. Which combinations are allowed, how additional units gain secondary professions, and whether a secondary profession can change during a run are open.
 
-The initial roster has six professions. A unit's primary profession determines its weapon type. With three units and both profession slots available to each, a party can cover all six by choosing a different profession for each primary and secondary slot.
+The initial roster has six professions. A unit can equip one weapon type granted by either of its professions. The primary profession supplies the default weapon. With three units and both profession slots available to each, a party can cover all six by choosing a different profession for each primary and secondary slot.
 
-| Primary profession | Weapon type | Combat focus |
+| Profession | Weapon type | Combat focus |
 | --- | --- | --- |
 | Warrior | Two-handed sword | Attacks and self-defense |
 | Cleric | Scepter | Ally buffs, healing, ailment and curse removal, and minor offensive spells |
@@ -51,9 +51,21 @@ Players earn active and passive skills as rewards or buy them from skill trainer
 
 ### Attribute points and ranks
 
-Each unit receives a fixed allotment of attribute points per level. The player freely distributes that unit's points across attributes from its primary and, once selected, secondary profession. Both professions draw from the same unit-level point budget. Between fights, players can refund and reallocate any of that unit's spent attribute points for free, using the rank costs of the new allocation.
+Each unit receives a fixed allotment of attribute points per level. The player freely distributes that unit's points across attributes from its primary and, once selected, secondary profession. Both professions draw from the same unit-level point budget. At setup and scheduled camps, players can refund and reallocate any of that unit's spent attribute points for free, using the rank costs of the new allocation.
 
-Raising an attribute by one rank costs more at higher ranks. As the price of the next rank rises, the player can choose between deepening a specialty and buying several lower ranks in other attributes. This encourages varied and hybrid builds. Show the unit's unspent points and the next rank's cost in the editor. The points granted per level and the rank cost curve are open.
+Raising an attribute by one rank costs more at higher ranks. As the price of the next rank rises, the player can choose between deepening a specialty and buying several lower ranks in other attributes. This encourages varied and hybrid builds. Show the unit's unspent points and the next rank's cost in the editor. The [progression table](../content/progression.tres) follows the reference [level budgets](../../skill-node-roguelike-rpg/scripts/data/units/default_leveling_table.tres) and [rank prices](../../skill-node-roguelike-rpg/scripts/data/professions/default_investment_cost_table.tres). Each hero starts with 13 points at level 1 and has 200 at level 20. Each group of four ranks costs 3, 4, 5, 6 and finally 7 points per purchase. Rank 20 costs 100 points in total.
+
+### Adventure progression
+
+Choose a starting party level from 1 to 20. The party shares XP, including fallen members. Each four wins grant one level to the cap. The first threshold is 2,000 XP, each gap grows by 600, and level 20 requires 140,600 cumulative XP. Award one quarter of the scheduled gap per fight. Defeat grants no XP.
+
+Each level grants 40 maximum HP, 2 basic attack damage and the new total attribute budget. Living heroes gain 40 current HP, preserving their missing health. Fallen heroes stay down. Skills improve through attributes. For example, Marksmanship improves Venom Dart’s direct hit and Wilderness Survival improves its poison.
+
+An adventure defaults to 80 fights. Fix enemy levels at departure using the starting party level plus one per four preceding encounters and an authored encounter offset, bounded to levels 1–20. Offsets leave the XP schedule unchanged.
+
+Camp after victories 10, 20, 30, 40, 50, 60 and 70. A final preparation camp follows victory 76, when even a level-one start reaches level 20. Revive fallen heroes, restore HP and energy, reset adrenaline and clear cooldowns at each camp. Spend banked points or refund ranks before continuing. Victory 80 or any defeat ends the run.
+
+Every victory saves the next fight or pending camp. Confirming camp saves allocations. Resume within the session keeps live actions. Reopening the game resumes at the last completed boundary. Editing a starting party keeps the adventure separate. Restart returns to the original starting build.
 
 ### Attribute scaling
 
@@ -62,7 +74,7 @@ Each skill is associated with one or more attributes. Individual skill parameter
 | Skill parameter | Scaling attributes |
 | --- | --- |
 | Direct hit damage | Sword Mastery and Fire Mastery |
-| Burning damage per tick | Fire Mastery |
+| Burning damage per tick | Fire Mastery, Channeling |
 
 Sword Mastery would increase the direct hit. Fire Mastery would improve both the hit and the burn. The exact scaling curves are open. In preparation, show each parameter's governing attributes and its current value so players can see what an investment would improve.
 
@@ -105,6 +117,18 @@ The prototype party formation has one exposed front slot and two rear slots. Sta
 
 Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** lasts until consumed or combat ends. It is limited to one per target, and each resolved Mark combo consumes it. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
 
+### Skill synergies
+
+Describe each effect by its interaction with a status. A single skill can have several interactions. Checking a target or starting a wind-up never changes its statuses.
+
+| Relationship | At resolution | Example |
+| --- | --- | --- |
+| `produces` | Applies a status | The Ranger applies Mark. Reapplying it leaves one Mark. |
+| `exploits` | Gains a bonus and preserves the status | Cinder Strike can benefit from Burning on successive hits while it lasts. |
+| `consumes` | Gains a bonus and removes the status once | Execute combines its base and bonus damage in one hit. A second Execute deals base damage unless the target was marked again. |
+
+The reference RPG uses [synergy tags](../../skill-node-roguelike-rpg/scripts/systems/skill/skill_definition.gd) to describe potential combinations. Its [conditional damage effect](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/status_conditional_damage_effect.gd) checks for a status without removing it. Translate that behavior as `exploits`, even when the original skill lists the synergy under `consumes`. Cinder Strike is a comparison case for testing.
+
 ### Ailments, curses, and stances
 
 - **Ailments** are common harmful effects that can stack. Each stack has its own duration and expires independently. For example, applying Poison again adds a new stack with its own timer while existing stacks keep their timers. Each ailment cleanse specifies how many stacks it removes. It removes eligible stacks in reverse order of application, starting with the newest.
@@ -140,7 +164,16 @@ Use the real-time action lifecycle and skill resource model from `skill-node-rog
 - **Activation.** Cast skills use an authored wind-up affected by cast speed. Weapon skills use the weapon's attack time, adjusted by the skill and attack speed. Instant skills resolve as soon as activation is accepted. Each combatant can perform one activation at a time.
 - **Aftercast and cooldown.** When a skill resolves, apply its effects and start its own cooldown. A skill can also impose an aftercast delay on its user. Timed actions wait for aftercast to finish, while eligible instant skills can execute during aftercast. Interrupts apply to an active wind-up.
 - **Energy and adrenaline.** Each member has a capped energy pool that regenerates over time and a capped adrenaline pool that builds by one per completed damaging weapon action. Skills can cost energy, adrenaline, both, or neither. Check affordability and pay all costs when activation begins. Queuing or rejecting a command spends nothing. An interrupted skill keeps its committed costs and starts its cooldown.
-- **Encounter reset.** For the prototype, begin each battle with full health and energy, zero adrenaline, and skills off cooldown. Tune resource caps, regeneration, and timing against the test encounters.
+- **Route resources.** Starting or restarting a route gives each hero full health and energy, zero adrenaline and ready skills. After an ordinary victory, carry the remaining health, energy, adrenaline and skill cooldowns into the next fight. Apply level gains before the next fight. Defeated heroes stay down until camp. Regeneration and cooldowns advance only during combat.
+
+### Action timing and payment
+
+Use the RPG’s [activation rules](../../skill-node-roguelike-rpg/scripts/systems/action/action_runtime.gd), [resource pools](../../skill-node-roguelike-rpg/scripts/systems/units/unit_state.gd), [interrupt effect](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/interrupt_activation_effect.gd) and [aftercast state](../../skill-node-roguelike-rpg/scripts/systems/action/action_aftercast_state.gd) as the basis for these rules.
+
+1. Check the user, target, timing, cooldown and both pools. If either cost is unaffordable, spend neither. Pay once at the start of an accepted action. Only one action can be in progress per unit, including instant actions.
+2. A successful cast resolves its effects once. Its slot begins cooldown and its user begins any aftercast. A completed weapon action that deals damage grants one adrenaline even if it hits several times. A spell that deals damage grants none.
+3. An interrupt must resolve strictly before the target finishes its wind-up. A tie is too late. An interrupted cast keeps its spent resources and begins cooldown. Its effects, adrenaline gain and aftercast never occur.
+4. Aftercast belongs to the user and continues if the target dies. It cannot be interrupted. An eligible instant skill can resolve during it. If that skill has its own aftercast, both delays run independently and timed actions wait for both to finish.
 
 ## Automatic combat, focus orders, and manual overrides
 
@@ -180,6 +213,68 @@ Use *Final Fantasy Resonance* as a reference for pixel-art characters against di
 - **Combat readability.** Show the acting unit, its target, health changes, and key status effects. Give the party's focus order a distinct indicator so it can be read alongside the Mark status and individual skill targets. Telegraph charged attacks on both the enemy and the intended targets. Pair color with icons and motion cues.
 - **Screen flow.** Use the arena for scouting and formation setup. Show professions, attributes, passive, active skills, priorities, and manual-only settings in the loadout editor. During combat, let the player switch between party members' skill bars quickly. Show energy, adrenaline, cooldowns, current activation or aftercast, and any pending command. After the recap, let the player proceed with the current build or return to the editor.
 
+## Architecture example
+
+The practice DPS meter shows each hero’s contribution. Press **M** or use the button beside the table to switch to the scrollable battle log. Team DPS stays visible in both views. At the end of combat the meter expands to include team totals. The recap compares the result with the previous completed attempt at the same encounter in this session. Restarting an unfinished attempt preserves that comparison.
+
+- DPS and HPS divide actual damage dealt and HP restored by elapsed combat seconds, including time after a hero falls. Pausing and playback speed do not change these averages.
+- Damage includes direct hits and periodic damage to enemies, capped at remaining HP. Share is the hero’s fraction of team damage. Taken is HP lost before any subsequent healing.
+- Blocked credits the hero who supplied Aegis or Guard. Cleansed counts individual stacks removed. Interrupts counts successfully cancelled activations.
+
+Hover a control or use keyboard focus to inspect it. Hold **Alt** to lock the preview and reveal glossary details. Click **Pin**, press **Alt+P** or drag the card to keep a snapshot. Pinned cards keep their values while you change attributes or switch heroes. Drag them to compare effects. **Esc** dismisses the top card before cancelling aim or opening the menu. Pins survive consecutive encounters and clear on screen changes, including camp.
+
+In Party setup, click **Auto** beside a priority to reserve it for **Manual** use. Reservations follow a skill when reordered or transferred. Unequipping removes the reservation. In battle, click a hero or press F1–F3 in formation order. Click a ready skill or press 1–5, then click the target’s sprite or card. Brace and Sweep need no target click. Press Esc to cancel aiming. The Clear queue button removes only the selected hero’s pending order. Space pauses combat while you issue commands. Orders start on an available simulation tick after play resumes.
+
+The practice route runs Hollow Crossing, Bombardier & escorts and Burrower swarm in order. **Start at** selects the first fight. The route cycles through all three groups until its final encounter. **Quick start** uses the saved party and starting encounter. A victory shows a short recap, then the party walks forward while the next enemies enter. The prototype uses 1.5 seconds for the recap and 3 seconds for travel at normal speed. Defeat ends the route. Press R to restart from the chosen first fight.
+
+Formation, skills, manual reservations, selected hero and playback speed persist between encounters. Ordinary transitions preserve resources and cooldowns, with the level and camp rules above. New enemies start fresh. Temporary effects, focus, orders and metrics reset. The configured opening focus applies only to the first encounter. During the walk, choose a new focus or queue skills for the incoming fight. Space pauses the recap or walk. Neither counts toward combat time.
+
+In group fights, set Opening focus before starting to direct the first Mark. Click a living enemy or its HUD row to change focus. Click the same target again or use the × in the header to clear it. Restart restores the opening order. The focus outline and Mark diamond are independent. A red countdown appears above the caster and each threatened hero.
+
+These values describe the source encounters before adventure scaling. Initial balance tuning scales enemy HP by the basic attack ratio (11 + 2 × excess levels) / 11. Enemy damage grows 10% of base per level above 1, multiplied by 0.48 through level 3, rising linearly to 0.65 at level 7 and staying at 0.65 thereafter. The lower opening damage lets a starting party reach camp without spending points. Revisit these coefficients after playtesting.
+
+| Encounter | Threat | Preparation |
+| --- | --- | --- |
+| Bombardier & escorts | Two 115 HP escorts attack for 9 each. The 245 HP Bombardier attacks for 19 and opens with a 4 s Barrage for 48 to each living rear hero. Interrupting starts its 9 s cooldown. | Focus the Bombardier to concentrate Mark and Execute. Disrupting Shot can find a charging enemy even when the party is focused elsewhere. |
+| Burrower swarm | Three 105 HP Burrowers bite the first living hero every 1.3 s for 9 each. Each bite adds an independent stack of Poison for 2 damage per second over 4 s. | Try the Warrior’s Sweep for 24 damage to every living enemy and Brace for Guard against the next direct hit, blocking up to 12. Move Purify higher to clear stacks sooner. |
+
+The practice menu offers party setup and a route with the saved configuration. In Hollow Crossing, the default formation places a Warrior in front with a Ranger and Cleric in the rear against the Hollow Warden. The Ranger marks the enemy and interrupts its charged attack. The Warrior builds adrenaline with basic attacks and spends it on Execute. Compare the first two Executes in the log to see the effect of consuming Mark. Restart clears both sides’ resources, statuses, actions and logs according to the route resource rules.
+
+The Cleric uses three support skills in this default priority order. These values are practice tuning.
+
+| Skill | Automatic target and effect | Energy | Cast | Cooldown |
+| --- | --- | ---: | ---: | ---: |
+| Heal | Restore up to 30 HP to the living ally with the lowest health percentage at or below 90%, including the Cleric. | 9 | 0.65 s | 3 s |
+| Purify | Remove up to two newest Poison stacks from the afflicted ally with the lowest health percentage. Skip clean allies before paying. | 6 | 0.35 s | 4 s |
+| Aegis | Protect the first living ally in formation for 6 seconds. Block up to 6 damage per direct hit. | 10 | 0.55 s | 9 s |
+
+Each support spell has a 0.3-second aftercast. Formation order breaks ties. The Cleric falls back to a basic attack. The Warden’s practice attack, Venom Strike, deals 16 direct damage and adds a Poison stack that deals 3 damage each second for 5 seconds. Each stack expires separately and bypasses Aegis. Poison is the only removable ailment in this example.
+
+The practice editor lets players reorder all three heroes and order up to five skills per hero. It offers one copy per skill. Mark, Keen Strike, Quick Strike and Heavy Blow are shared. The remaining skills use the practice requirements below. These restrictions and tuning values are specific to the practice example. The full loadout editor, progression and full encounters remain goals for the first playable. See [code architecture](CODE_ARCHITECTURE.md) for the implementation boundaries.
+
+### Secondary professions in practice
+
+Practice starts with secondary professions unlocked. Select a hero in Party setup and choose any profession other than their primary, or None. Multiple heroes can choose the same secondary. Each hero keeps their primary stats and character model. The equipped weapon appears in the formation preview and battle. A secondary grants access to skills in the shared pool. Equipping a skill already held by another hero moves the single copy.
+
+| Profession | Practice attributes | Available with either profession slot | Additional weapon requirement |
+| --- | --- | --- | --- |
+| Warrior | Strength, Tactics | Brace, Sweep, Execute | Sweep and Execute require a two-handed sword |
+| Cleric | Devotion, Protection | Heal, Purify, Aegis | None |
+| Ranger | Marksmanship, Wilderness Survival | Venom Dart, Disrupting Shot | Disrupting Shot requires a bow |
+| Paladin | Valor, Inspiration | Rally heals all living allies for 18 HP when an ally falls to 85% HP or lower | None |
+| Sorcerer | Fire Mastery, Channeling | Fireball deals 25 damage to every enemy | None |
+| Warlock | Hexes, Disruption | Silence interrupts a charge and deals 14 damage | None |
+
+Choose a weapon beside the secondary profession in Party setup. Switching returns incompatible skills to the pool and clears their manual reservations. Compatible skills retain their order and reservations. Removing or replacing the profession that supplied the equipped weapon restores the primary weapon. Weapon selection stays fixed through the route. For example, a Warrior/Ranger can use Disrupting Shot with a bow or Execute and Sweep with a sword.
+
+Practice attack times are 1.60 s for a two-handed sword, 1.30 s for a bow, 1.35 s for a scepter, 1.80 s for a two-handed hammer, 1.50 s for a staff and 1.25 s for a wand. Weapon speed affects basic attacks and weapon skills. Cast times and attribute ranks stay unchanged.
+
+Venom Dart deals 12 damage and applies Poison for 3 damage per second over 4 seconds. A Warrior with Sorcerer can equip both Execute and Fireball. A Cleric with Warrior can use Brace while keeping the scepter.
+
+Initial skill tuning adds 10% of the base magnitude per effective rank, rounding the final value once. Authored timing bonuses reduce the indicated cast time or cooldown by 1.5% per rank up to 30%. Costs and aftercast remain unchanged. Quick Strike uses equal weights for Strength and Marksmanship. Refunds are free. Changing secondary refunds the outgoing ranks and returns incompatible skills to the pool, clearing their manual reservations. Primary ranks and compatible loadout entries stay in place.
+
+These are prototype settings for practice. The permanent unlock event, run restrictions, attribute curves and final skill requirements remain open.
+
 ## First playable in Godot
 
 1. **Prove the decisions.** Build a graybox skill-bar editor with priorities and manual-only settings, a deterministic real-time simulator, one starter party, the two encounters above, and an event log. Verify that transferring an active skill or passive copy frees its old slot and that two eligible units can equip the same skill when they have two copies. Test a queued timed skill, an instant skill during aftercast, and an interrupt that retains spent resources. Verify that focus redirects eligible attacks while healing and protection still work, and that the AI follows authored conditions and skips reserved skills.
@@ -191,10 +286,9 @@ The first playable succeeds when a tester can identify a threat during scouting,
 ## Open design decisions
 
 - What does the first tutorial boss's signature skill do when it resolves, and how often does the boss use it?
-- What point grant and rank cost curve create the intended tradeoff between specializing and spreading points?
+- How often do players specialize or spread their points at camps?
 - What event permanently unlocks secondary professions? How do additional units gain secondary professions, and can that choice change during a run?
 - Which profession or attribute requirements grant access to individual skills, and which powerful spells require a staff or wand?
 - What attributes, active skills, and passives define each profession's builds?
 - Which skills are available on a fresh profile, and which prior unlocks qualify for a trainer discount?
-- Should health carry between encounters to give defensive and recovery skills expedition value?
 - What setting and progression structure best support the party-building loop once the short expedition is fun?

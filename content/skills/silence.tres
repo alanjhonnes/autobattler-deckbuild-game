@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="interrupt_activation"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+
+[sub_resource type="Resource" id="interrupt_activation"]
+script = ExtResource("interrupt_activation")
+
+
+[sub_resource type="Resource" id="damage"]
+script = ExtResource("damage")
+amount = 14
+
+[resource]
+script = ExtResource("1")
+id = &"silence"
+title = "Silence"
+profession = "Warlock"
+timing = 1
+cast_time = 0.4
+cooldown = 7
+energy_cost = 8
+aftercast = 0.35
+
+effects = Array[ExtResource("2")]([SubResource("interrupt_activation"), SubResource("damage")])
+scaling = {"1.amount":{"Hexes":1},"cooldown":{"Disruption":1}}
