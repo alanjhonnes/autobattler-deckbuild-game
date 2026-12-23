@@ -198,9 +198,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if camp or paused or not can_resume() or not is_finite(delta):
+	if camp or paused or not is_finite(delta):
 		return
 	var remaining := delta * speed
+	if battle.state.outcome:
+		$BattleView.finish(remaining)
+	if not can_resume():
+		return
 	while remaining > 0.0:
 		if recap_left > 0.0:
 			var elapsed := minf(recap_left,remaining)
@@ -218,7 +222,7 @@ func _process(delta: float) -> void:
 			var elapsed := minf(walk_left,remaining)
 			walk_left -= elapsed
 			remaining -= elapsed
-			$BattleView.travel(1.0 - walk_left / WALK_SECONDS)
+			$BattleView.travel(1.0 - walk_left / WALK_SECONDS,WALK_SECONDS-walk_left)
 		else:
 			var previous_tick := battle.state.tick
 			remaining = battle.advance(remaining)
@@ -226,6 +230,7 @@ func _process(delta: float) -> void:
 				$BattleView.refresh(battle.events)
 			if not battle.state.outcome:
 				return
+			$BattleView.finish(remaining)
 			last_results[encounter.title] = $BattleView/Performance.summary()
 			if adventure:
 				var old := adventure.party.level

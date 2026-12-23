@@ -17,9 +17,77 @@ var clock := 0.0
 var stride := 0.0
 var walking := false
 var alive := true
+var swing := 0.0
+var lean := 0.0
+var draw_bow := 0.0
+var on_water := false
+var reflecting := false
+var dissolve := 1.0
+const GRIP := Vector2(12,-15)
+const REFLECTION := Transform2D(Vector2.RIGHT,Vector2(0,-.48),Vector2(0,3))
+
+
+func _lift() -> int:
+	return -roundi(absf(sin(stride))) if walking else roundi(sin(clock*3 + position.x))
+
+
+func chest() -> Vector2:
+	var height := 90 if kind == "Hollow Warden" else (45 if kind == "Burrower" else 67)
+	return position + Vector2(0,-height)*scale
+
+
+func _feet() -> Transform2D:
+	var pixels := 5 if kind == "Hollow Warden" else 4
+	var dir := -1 if enemy or kind == "Hollow Warden" else 1
+	return Transform2D(Vector2(dir*pixels,0),Vector2(0,pixels),Vector2(dir*lunge,0))
+
+
+func _body() -> Transform2D:
+	return _feet() * Transform2D(lean,Vector2(0,_lift()))
+
+
+func _grip() -> Transform2D:
+	return Transform2D(swing,GRIP-GRIP.rotated(swing))
+
+
+func _pose(pose: Transform2D) -> void:
+	draw_set_transform_matrix(REFLECTION * pose if reflecting else pose)
+
+
+func weapon_tip() -> Vector2:
+	var tip := Vector2(19,-34)
+	match weapon:
+		"Bow": tip = Vector2(21-roundi(6*draw_bow),-17)
+		"Staff": tip = Vector2(13,-31)
+		"Scepter": tip = Vector2(13,-28)
+		"Wand": tip = Vector2(20,-26)
+		"Two-handed hammer": tip = Vector2(16,-30)
+	match kind:
+		"Hollow Warden": tip = Vector2(16,-29)
+		"Bombardier": tip = Vector2(19,-12)
+		"Burrower": tip = Vector2(14,-10)
+		"Escort": tip = Vector2(17,-32)
+	if not enemy:
+		tip = _grip()*tip
+	return position + (_body()*tip)*scale
 
 
 func block(x: int, y: int, w: int, h: int, color: Color) -> void:
+	if reflecting:
+		var fade := clampf(1.0 + y/32.0,0,1)
+		if fade <= .01:
+			return
+		var wave := sin(y*2.17+clock*5.6)
+		x += roundi(wave*.9)
+		color = Color(color.lerp(Color("356496"),.28),(.13+.055*wave)*fade)
+	elif not alive:
+		# Scatter the original pixels up and out from the defeated silhouette.
+		var key := sin(x*113.0+y*47.0+h*31.0)
+		if .5+.5*key < dissolve:
+			return
+		x += roundi(sin(key*34)*dissolve*8)
+		y -= roundi((1+key)*dissolve*8)
+		color = Color(color.lightened(.44*dissolve),1.0-dissolve)
 	draw_rect(Rect2(x,y,w,h),color)
 
 
@@ -28,17 +96,32 @@ func armor(x: int, y: int, w: int, h: int, color: Color) -> void:
 	block(x,y,w,h,color)
 	block(x,y,w,1,color.lightened(0.38))
 	block(x,y+h-2,w,2,color.darkened(0.35))
+	if w >= 5 and h >= 5:
+		block(x,y+1,1,h-2,color.darkened(.22))
+		block(x+w-1,y+1,1,h-3,color.lightened(.24))
+		block(x+w-3,y,2,1,color.lightened(.68))
+		block(x,y+h-1,1,1,OUT)
+		block(x+w-1,y+h-1,1,1,OUT)
 
 
 func _draw() -> void:
-	if not alive:
+	if not alive and dissolve >= 1:
 		return
-	draw_set_transform(Vector2.ZERO,0,Vector2(1,0.24))
-	draw_circle(Vector2.ZERO,53,Color("080c19be"))
-	var boss := kind == "Hollow Warden"
-	var scale_px := 5 if boss else 4
-	var direction := -1 if enemy or boss else 1
-	draw_set_transform(Vector2(direction*lunge,0),0,Vector2(direction*scale_px,scale_px))
+	if on_water and alive:
+		reflecting = true
+		_sprite()
+		reflecting = false
+	draw_set_transform(_feet().origin,0,Vector2(1,0.24))
+	var radius := 68 if kind == "Hollow Warden" else 51
+	var shade := 1.0 if alive else 1.0-dissolve
+	for i in 5:
+		draw_circle(Vector2(0,5),radius+10-i*5,Color("03091a",.22*shade))
+	draw_circle(Vector2.ZERO,radius*.6,Color("020616",.4*shade))
+	_sprite()
+
+
+func _sprite() -> void:
+	_pose(_feet())
 	for side in [-1,1]:
 		var step_x := roundi(side * 4.0 * sin(stride)) if walking else 0
 		var step_y := roundi(2 * maxf(0, side * cos(stride))) if walking else 0
@@ -46,8 +129,7 @@ func _draw() -> void:
 		armor(foot,-9-step_y,5,7,DARK)
 		block(foot,-3-step_y,7,3,OUT)
 		block(foot+1,-3-step_y,5,1,STEEL)
-	var lift := -roundi(absf(sin(stride))) if walking else roundi(sin(clock*3 + position.x))
-	draw_set_transform(Vector2(direction*lunge,lift*scale_px),0,Vector2(direction*scale_px,scale_px))
+	_pose(_body())
 	if kind == "Bombardier":
 		_bombardier()
 	elif kind == "Burrower":
@@ -58,7 +140,7 @@ func _draw() -> void:
 		_ranger()
 	elif kind == "Cleric":
 		_cleric()
-	elif boss:
+	elif kind == "Hollow Warden":
 		_warden()
 	else:
 		_warrior()
@@ -89,6 +171,7 @@ func _cleric() -> void:
 
 
 func _held_weapon(default_type: String) -> void:
+	_pose(_body()*_grip())
 	match weapon if weapon else default_type:
 		"Two-handed sword":
 			_sword()
@@ -117,6 +200,7 @@ func _held_weapon(default_type: String) -> void:
 			armor(18,-28,5,5,Color("ba6aff"))
 			block(20,-27,2,2,LIGHT)
 			armor(10,-17,4,4,DARK)
+	_pose(_body())
 
 
 func _scepter() -> void:
@@ -189,13 +273,17 @@ func _ranger() -> void:
 
 
 func _bow() -> void:
+	var pull := roundi(draw_bow*6)
 	for j in 23:
 		var x := 16 - roundi(pow(absf(j-11)/11.0,2)*6)
 		block(x-1,-28+j,3,2,OUT)
 		block(x,-28+j,1,1,GOLD)
-		block(10-absi(11-absi(j-11))/2,-28+j,1,1,STEEL)
-	block(4,-17,16,1,LIGHT)
-	block(19,-18,2,3,MINT)
+		block(10-roundi((5+pull)*(1-absf(j-11)/11)),-28+j,1,1,STEEL)
+	block(4-pull,-17,16,1,LIGHT)
+	block(19-pull,-18,2,3,MINT)
+	block(21-pull,-17,1,1,LIGHT)
+	block(4-pull,-18,3,1,RED)
+	block(4-pull,-16,3,1,RED)
 
 
 func _warden() -> void:

@@ -208,10 +208,10 @@ Use *Final Fantasy Resonance* as a reference for pixel-art characters against di
                   Near ground and foreground detail
 ```
 
-- **Stage and camera.** Start with a 3D arena, pixel-art character sprites, and a slightly elevated three-quarter camera. The party faces right and enemies face left. Keep both sides in frame and stagger their positions in depth so silhouettes and health bars stay distinct. Reserve camera movement for major beats where it preserves action readability.
+- **Stage and camera.** In the flooded waystation, show 2D pixel characters on 3D terrain from a slightly elevated side view. The party faces right and enemies face left. Automatic presets place up to three units per side in any one visual row. Front is nearest the opposing team, followed by middle and back. Stagger units within a row so silhouettes and health bars stay distinct. Combat still uses the original front and rear slots for targeting.
 - **First arena.** Prototype a flooded waystation with shallow reflections, warm lanterns around the party, cool light behind the enemies, and a clear central space for attacks. Keep foreground props out of combat silhouettes.
 - **Combat readability.** Show the acting unit, its target, health changes, and key status effects. Give the party's focus order a distinct indicator so it can be read alongside the Mark status and individual skill targets. Telegraph charged attacks on both the enemy and the intended targets. Pair color with icons and motion cues.
-- **Screen flow.** Use the arena for scouting and formation setup. Show professions, attributes, passive, active skills, priorities, and manual-only settings in the loadout editor. During combat, let the player switch between party members' skill bars quickly. Show energy, adrenaline, cooldowns, current activation or aftercast, and any pending command. After the recap, let the player proceed with the current build or return to the editor.
+- **Screen flow.** Use the arena during combat and travel between fights. Keep scouting and formation setup in the party editor. Show professions, attributes, passive, active skills, priorities, and manual-only settings in the loadout editor. During combat, let the player switch between party members' skill bars quickly. Show energy, adrenaline, cooldowns, current activation or aftercast, and any pending command. After the recap, let the player proceed with the current build or return to the editor.
 
 ## Architecture example
 

@@ -173,7 +173,8 @@ func run() -> void:
 	battle.set_process(false)
 	await process_frame
 	check(battle.battle.state.focus_id == 3,"saved opening focus")
-	var point := Vector2(970,310)
+	var bomber = battle.get_node("BattleView").cards[4]
+	var point: Vector2 = bomber.actor.global_position - Vector2(0,60)
 	pointer(point)
 	press(point,true)
 	press(point,false)
@@ -182,7 +183,7 @@ func run() -> void:
 	await capture("custom_battle")
 	battle.pause_button.pressed.emit()
 	check(battle.orders.hero.definition.title == "Ranger","front selected")
-	for pos in [Vector2(240,655),Vector2(970,315),Vector2(396,525),Vector2(600,655),Vector2(775,530)]:
+	for pos in [Vector2(240,655),point,Vector2(396,525),Vector2(600,655),Vector2(775,530)]:
 		pointer(pos)
 		press(pos,true)
 		press(pos,false)

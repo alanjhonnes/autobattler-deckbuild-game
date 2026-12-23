@@ -1,18 +1,11 @@
 extends Control
 
-const COLORS := {
-	&"venom_dart": Color("9ae992"), &"fireball": Color("ff9364"),
-	&"rally": Color("f9dd86"), &"silence": Color("ce91ff"),
-	&"heal": Color("79edaa"), &"purify": Color("73dcff"), &"aegis": Color("f6dc85"),
-	&"execute": Color("ffac73"), &"mark": Color("7aeac9"),
-	&"interrupt": Color("85beff"), &"keen_strike": Color("dea6ff"),
-	&"quick_strike": Color("ffe194"), &"heavy_blow": Color("fe8584")
-}
+const Visual = preload("res://combat/view/skill_visual.gd")
 var id: StringName
 
 
 func _draw() -> void:
-	var color: Color = COLORS.get(id,Color.WHITE)
+	var color := Visual.icon_color(id)
 	draw_rect(Rect2(-20,-20,40,40),Color("0c1526"))
 	draw_rect(Rect2(-20,-20,40,40),Color(color,0.54),false,1)
 	match id:

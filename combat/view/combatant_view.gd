@@ -3,12 +3,13 @@ extends "res://combat/view/ink.gd"
 var compact := false
 var focused := false
 var warning := ""
+var warning_progress := 0.0
 var unit: CombatantState
 var tick := 0
 var accent: Color
 var anchor: Vector2
 const FLOAT_TICKS := 49
-const FLOAT_SIZE := 17
+const FLOAT_SIZE := 19
 const ROW_HEIGHT := 27
 
 class FloatingEffect:
@@ -22,17 +23,20 @@ var popups: Array[FloatingEffect] = []
 var popup_tick := 0.0
 var impact := -100
 var attack := -100
+var stagger := -100
+var fallen_at := -100
 var current_target := ""
 var finished := false
-@onready var actor = $Actor
+var actor := preload("res://combat/view/pixel_actor.gd").new()
 
 
 func bind(data: CombatantState, place: Vector2, tint: Color) -> void:
-	set_process(false)
 	unit = data
 	anchor = place
 	accent = tint
 	actor.position = anchor
+	actor.light_mask = 2
+	actor.on_water = true
 	actor.enemy = unit.hostile
 	if compact:
 		actor.scale = Vector2(0.95,0.95)
@@ -57,15 +61,28 @@ func travel(progress: float) -> void:
 func is_unit_at(point: Vector2) -> bool:
 	if unit.health <= 0:
 		return false
-	return Rect2(position,Vector2(294,46 if compact else 145)).has_point(point) or Rect2(position+actor.position-Vector2(90,235),Vector2(180,250)).has_point(point)
+	if Rect2(position,Vector2(294,46 if compact else 145)).has_point(point):
+		return true
+	var foot := actor.position
+	var height := 215 if unit.hostile and not compact else 163
+	if Rect2(foot - Vector2(87,height+27),Vector2(174,37)).has_point(point):
+		return true
+	var motion: float = actor.lunge * actor.scale.x * (-1 if unit.hostile else 1)
+	var width := 110 if height == 215 else 80
+	return Rect2(foot + Vector2(motion-width,-height),Vector2(width*2,height+10)).has_point(point)
 
 
 func react(event: BattleEvent) -> void:
+	if event.kind == &"defeat" and event.target_id == unit.id:
+		fallen_at = event.tick
 	if event.kind == &"hit" and event.actor_id == unit.id:
 		attack = event.tick
 	if event.target_id != unit.id or event.kind not in [&"interrupt", &"hit", &"status", &"heal", &"protect", &"cleanse", &"poison_tick"]:
 		return
-	impact = event.tick
+	if event.kind in [&"hit", &"interrupt"]:
+		stagger = event.tick
+	if event.kind != &"poison_tick":
+		impact = event.tick
 	var message := event.detail
 	var message_color := GOLD
 	if event.kind == &"heal":
@@ -101,12 +118,13 @@ func _expire_popups() -> void:
 
 
 # Once the simulation stops, let the last hits finish fading over the recap.
-func _process(delta: float) -> void:
+func finish(delta: float) -> void:
+	if popup_tick >= tick+FLOAT_TICKS:
+		return
 	popup_tick += delta * BattleState.HZ
 	_expire_popups()
+	_animate()
 	$Overlay.queue_redraw()
-	if popups.is_empty():
-		set_process(false)
 
 
 func refresh(state: BattleState) -> void:
@@ -114,42 +132,92 @@ func refresh(state: BattleState) -> void:
 	finished = not state.outcome.is_empty()
 	popup_tick = maxf(popup_tick,tick)
 	_expire_popups()
-	set_process(finished and not popups.is_empty())
 	focused = unit.id == state.focus_id
 	warning = ""
 	for caster in state.units:
 		if caster.hostile and caster.action and caster.action.skill.timing == SkillDefinition.Timing.CAST:
 			if caster == unit or unit.id in caster.action.target_ids:
-				warning = "! %s  %.1fs" % [caster.action.skill.title,(caster.action.due-tick)/60.0]
+				var cast := caster.action
+				warning = "%s  %.1fs" % [cast.skill.title,(cast.due-tick)/60.0]
+				warning_progress = float(tick-cast.started)/maxi(1,cast.due-cast.started)
 	current_target = state.units[unit.action.target_id].display_name if unit.action else ""
 	if unit.action and unit.action.skill.pattern == SkillDefinition.Pattern.REAR:
 		current_target = "Rear"
 	elif unit.action and unit.action.skill.pattern == SkillDefinition.Pattern.ALL:
 		current_target = "All allies" if unit.action.skill.targets_ally else "All foes"
-	actor.clock = tick / 60.0
-	actor.lunge = 0 if finished else maxf(0, 1 - (tick - attack)/14.0)*36
-	actor.alive = unit.health > 0
-	actor.modulate = Color.WHITE * (1.45 if not finished and tick - impact < 7 else 1.0)
-	actor.queue_redraw()
+	_animate()
 	queue_redraw()
 	$Overlay.queue_redraw()
 
 
+func _animate() -> void:
+	actor.clock = popup_tick / BattleState.HZ
+	var melee := actor.weapon not in ["Staff","Wand","Scepter","Bow"] and actor.kind != "Bombardier"
+	var recovery := 1.0-smoothstep(0,15,popup_tick-attack)
+	var windup := 0.0
+	if unit.action and unit.action.skill.timing == SkillDefinition.Timing.WEAPON:
+		windup = 1.0-smoothstep(0,14,unit.action.due-tick)
+	var push := 1.0-smoothstep(0,11,popup_tick-stagger)
+	actor.lunge = roundf((32*recovery-7*windup if melee else -6*recovery)-push*8)
+	actor.swing = (1.04*recovery-.35*windup) if melee else 0.0
+	actor.lean = (.084*recovery-.048*windup if melee else -.052*recovery)-.113*push
+	actor.draw_bow = 0
+	actor.alive = unit.health > 0
+	actor.dissolve = clampf((popup_tick-fallen_at)/18,0,1)
+	var flash := 1.0+.26*(1.0-smoothstep(0,7,popup_tick-impact))
+	actor.modulate = Color(flash,flash,flash)
+	actor.queue_redraw()
+
+
+func _caption(x: float, baseline: float, text: String, px: int, tint: Color, fancy := false, width := 174.0) -> void:
+	var font: Font = serif if fancy else ThemeDB.fallback_font
+	var start := Vector2(roundf(x-width*.5),roundf(baseline))
+	var ink := Color("060918",.94*tint.a)
+	$Overlay.draw_string_outline(font,start,text,HORIZONTAL_ALIGNMENT_CENTER,width,px,4,ink)
+	$Overlay.draw_string(font,start,text,HORIZONTAL_ALIGNMENT_CENTER,width,px,tint)
+
+
+func _ribbon(x: float, y: float, radius: float, tint: Color) -> void:
+	var origin := Vector2(x,y)
+	var points := PackedVector2Array([
+		origin+Vector2(-radius,0),origin+Vector2(-radius+7,-11),
+		origin+Vector2(radius-7,-11),origin+Vector2(radius,0),
+		origin+Vector2(radius-7,11),origin+Vector2(-radius+7,11)])
+	$Overlay.draw_colored_polygon(points,tint)
+
+
+func _health(x: float, y: float) -> void:
+	var marked := unit.has_status(&"Mark")
+	var radius := 79 if unit.hostile and not compact else 63
+	var width := radius * 2.0 * unit.health_ratio()
+	var edge := MINT if focused else accent
+	_caption(x,y-7,unit.display_name,16,GOLD if marked else IVORY)
+	$Overlay.box(x-radius-3,y-2,radius*2+6,10,Color("080d1a"))
+	$Overlay.box(x-radius,y,radius*2,6,Color("313046"))
+	$Overlay.box(x-radius,y,width,6,accent.darkened(.25))
+	$Overlay.box(x-radius,y,width,4,accent)
+	$Overlay.box(x-radius,y,width,1,accent.lightened(.55))
+	for side in [-1,1]:
+		var end: float = x + side*(radius+4)
+		$Overlay.diamond(end,y+3,6,Color("080d1a"))
+		$Overlay.diamond(end,y+3,4 if focused else 2.5,edge)
+
+
 func _overlay() -> void:
-	var x := anchor.x
-	var y := anchor.y - (215 if unit.hostile and not compact else 163)
+	var x := anchor.x - position.x
+	var y := anchor.y - position.y - (215 if unit.hostile and not compact else 163)
+	var top := y-28
 	if unit.health > 0:
-		var marked := unit.statuses.has(&"Mark")
-		$Overlay.box(x-87,y-27,174,37,Color("0b1022ed"))
-		$Overlay.label(x-83,y-7,unit.display_name,15,GOLD if marked else IVORY,false,166,HORIZONTAL_ALIGNMENT_CENTER)
-		$Overlay.box(x-81,y,162,5,LINE)
-		$Overlay.box(x-81,y,162.0*unit.health/unit.definition.max_health,5,accent)
-		if focused:
-			$Overlay.draw_rect(Rect2(x-87,y-27,174,37),MINT,false,2)
-		var flags := ("◎ FOCUS" if focused else "") + ("   ◆ MARK" if marked else "")
-		if flags:
-			$Overlay.box(x-87,y-51,174,23,Color("0b1022ed"))
-			$Overlay.label(x-87,y-34,flags,14,GOLD if marked else MINT,false,174,HORIZONTAL_ALIGNMENT_CENTER)
+		_health(x,y)
+		var marked := unit.has_status(&"Mark")
+		if marked or focused:
+			var radius := 73 if marked and focused else 42
+			_ribbon(x,top-10,radius,Color("0b1022dc"))
+			if focused:
+				_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
+			if marked:
+				_caption(x+(33 if focused else 0),top-5,"◆ MARK",13,GOLD)
+			top -= 23
 		if unit.protection_ticks or unit.ailments or unit.guard:
 			var tags := PackedStringArray()
 			if unit.guard:
@@ -158,18 +226,26 @@ func _overlay() -> void:
 				tags.append("Aegis %.1fs" % (unit.protection_ticks/60.0))
 			if unit.ailments:
 				tags.append("Poison ×%d" % unit.ailments.size())
-			$Overlay.box(x-87,y-51,174,24,Color("0b1022ed"))
-			$Overlay.label(x-87,y-34,"  ".join(tags),12,BLUE,false,174,HORIZONTAL_ALIGNMENT_CENTER)
+			var line := "  ".join(tags)
+			var px := 12 if tags.size() > 2 else 13
+			var half := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5
+			_ribbon(x,top-10,minf(88,half+12),Color("0b1022d9"))
+			_caption(x,top-5,line,px,Color("cbeb90") if tags.size() == 1 and unit.ailments else Color("b0dbff"))
+			top -= 23
 		if warning:
-			$Overlay.box(x-87,y-76,174,24,Color("641e37"))
-			$Overlay.label(x-87,y-59,warning,15,IVORY,false,174,HORIZONTAL_ALIGNMENT_CENTER)
+			_ribbon(x,top-13,76,Color("5b142bfa"))
+			$Overlay.diamond(x-58,top-13,9,Color("fe986d"))
+			$Overlay.label(x-65,top-8,"!",14,Color("480c21"),false,14,HORIZONTAL_ALIGNMENT_CENTER)
+			_caption(x+9,top-8,warning,14,IVORY)
+			$Overlay.box(x-68,top-3,136,2,Color("34162d"))
+			$Overlay.box(x-68,top-3,136*warning_progress,2,Color("ff9667"))
+			top -= 26
 	if popups:
-		_draw_popups(x,y)
+		_draw_popups(x,y,top-2)
 
 
-func _draw_popups(x: float, y: float) -> void:
+func _draw_popups(x: float, y: float, bottom: float) -> void:
 	# Pack simultaneous effects side by side. Older rows move up as new hits arrive.
-	var bottom := y - (79 if warning else 54)
 	var ceiling := (220 if finished else 80) - position.y
 	var below := y + 15
 	var end := popups.size()
@@ -185,7 +261,7 @@ func _draw_popups(x: float, y: float) -> void:
 			first -= 1
 		var age := (popup_tick-newest.born)/FLOAT_TICKS
 		var fade := 1.0 - smoothstep(0.72,1.0,age)
-		var top := minf(bottom-ROW_HEIGHT,y-(106 if warning else 81)-age*22)
+		var top := bottom-ROW_HEIGHT-age*12
 		if bottom-ROW_HEIGHT < ceiling:
 			# Keep overflow clear of the header, nameplate and cast telegraph.
 			top = below
@@ -196,8 +272,7 @@ func _draw_popups(x: float, y: float) -> void:
 		var left := x-width*0.5
 		for i in range(first,end):
 			var popup := popups[i]
-			$Overlay.box(left,top,popup.width,24,Color(0.04,0.07,0.14,0.9*fade))
-			$Overlay.label(left,top+18,popup.text,FLOAT_SIZE,Color(popup.color,fade),true,popup.width,HORIZONTAL_ALIGNMENT_CENTER)
+			_caption(left+popup.width*.5,top+19,popup.text,FLOAT_SIZE,Color(popup.color,fade),true,popup.width)
 			left += popup.width+4
 		end = first
 

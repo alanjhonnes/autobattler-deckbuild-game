@@ -20,6 +20,46 @@ func capture(id: String) -> void:
 		root.get_texture().get_image().save_png("res://.godot/" + id + ".png")
 
 
+func test_arena(view) -> void:
+	var arena = view.get_node("Arena")
+	for hostile in [false,true]:
+		for ranks in [[0], [0,1], [0,1,2], [0,0,0], [1,1,1], [2,2,2]]:
+			var points: Array[Vector2] = arena.side(ranks,hostile)
+			for i in points.size():
+				var p := points[i]
+				check(p.y >= 330 and p.y <= 430,"feet on the quay")
+				check(p.x >= 90 and p.x <= 1190 and (p.x > 640) == hostile,"stay on own side")
+				for j in i:
+					check(absf(p.x-points[j].x) >= 180,"separate labels and popups")
+					if ranks[i] == ranks[j]:
+						check(p.y != points[j].y,"stagger shared rank")
+					else:
+						check(absf(p.x-640) > absf(points[j].x-640),"front faces opponent")
+	var original: Vector2 = view.cards[0].actor.global_position
+	view.travel(0.5)
+	var moved: Vector2 = view.cards[0].actor.global_position
+	check(moved.x > original.x and view.cards[0].is_unit_at(moved-Vector2(0,60)),"moving actor clickable")
+	check(view.state.tick == 0 and view.cards[0].position.y == 479,"travel leaves combat and HUD fixed")
+	view.travel(1.0)
+	check(view.cards[0].actor.global_position == original,"travel settles on projected foot")
+
+
+func test_presentation_parity(scene) -> void:
+	for fight in ["mark_and_execute", "bombardier", "burrowers"]:
+		scene.encounter = load("res://content/encounters/" + fight + ".tres")
+		scene.restart()
+		var baseline := BattleSimulation.new(scene.encounter, PriorityAI.new())
+		baseline.advance(90.0)
+		scene._process(90.0)
+		var shown: BattleSimulation = scene.battle
+		check(shown.state.outcome == baseline.state.outcome, fight + " same outcome")
+		check(shown.events.size() == baseline.events.size(), fight + " same event count")
+		for i in mini(shown.events.size(), baseline.events.size()):
+			if shown.events[i].values() != baseline.events[i].values():
+				check(false, fight + " presentation changed event " + str(i))
+				break
+
+
 func test_route(scene,view) -> void:
 	var setup := preload("res://party/party_setup.gd").new(load("res://content/encounters/mark_and_execute.tres"))
 	scene.route = setup.route(3,true)
@@ -110,6 +150,7 @@ func run() -> void:
 	root.add_child(scene)
 	scene.set_process(false)
 	var view = scene.get_node("BattleView")
+	test_arena(view)
 	for tick in [30, 60, 145, 182, 280, 475, 1500]:
 		scene._process(tick/60.0)
 		await process_frame
@@ -169,6 +210,13 @@ func run() -> void:
 		check(view.cards[4].focused,"focus indicator")
 		if fight == "bombardier":
 			check(view.cards[1].warning and view.cards[2].warning and not view.cards[0].warning,"rear warnings")
+			check(view.cards[4].actor.global_position.x > view.cards[5].actor.global_position.x,"escorts screen Bombardier")
+			for card in view.cards:
+				var point: Vector2 = card.actor.global_position-Vector2(0,55)
+				check(card.is_unit_at(point) and card.is_unit_at(card.position+Vector2(12,12)),"matching actor and card")
+				for other in view.cards:
+					if other != card:
+						check(not other.is_unit_at(point),"distinct actor targets")
 		else:
 			scene._process(0.6)
 			check(view.state.units[0].ailments.size() == 3,"stacked bites")
@@ -203,6 +251,7 @@ func run() -> void:
 		check(view.state.focus_id == -1,"clear focus")
 		scene._process(90.0)
 		check(not view.state.outcome.is_empty(),"group encounter completes")
+	test_presentation_parity(scene)
 	await test_route(scene,view)
 	scene.queue_free()
 	await process_frame

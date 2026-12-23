@@ -3,7 +3,7 @@ extends "res://combat/view/ink.gd"
 const CARD := preload("res://combat/view/combatant_view.tscn")
 signal focus_requested(id: int)
 
-const PARTY_PLACES := [Vector2(538,414),Vector2(123,378),Vector2(329,422)]
+var depth_order: Array[Control] = []
 var tints: Array[Color] = []
 var cards: Array[Control] = []
 var history: Array[BattleEvent] = []
@@ -33,48 +33,61 @@ func set_stage(index: int, route: Array[EncounterDefinition]) -> void:
 	stage_count = route.size()
 	next_title = route[index+1].title if index+1 < stage_count else ""
 	walking = false
-	$Crossing.advance_to(index)
+	$Arena.advance_to(index)
 
 
-func travel(progress: float) -> void:
+func travel(progress: float, elapsed := 0.0) -> void:
 	walking = progress < 1.0
 	var distance := smoothstep(0.0,1.0,progress)
-	$Crossing.advance_to(stage_index-1+distance)
+	$Arena.advance_to(stage_index-1+distance)
 	for card in cards:
 		card.travel(distance)
+	$Field.walk(progress,elapsed)
 	$Result.queue_redraw()
+
+
+func finish(delta: float) -> void:
+	$Field.finish(delta)
+	for card in cards:
+		card.finish(delta)
 
 
 func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	previous = last_result
 	for card in cards:
+		$Field/Actors.remove_child(card.actor)
+		card.actor.queue_free()
 		$Units.remove_child(card)
 		card.queue_free()
 	cards.clear()
+	depth_order.clear()
 	tints.clear()
 	state = battle
 	$Orders.bind(state)
 	history.clear()
 	cursor = 0
 	scroll = 0
+	var enemies := state.units.size() - state.party_size
+	var places: Array[Vector2] = $Arena.formation(state)
 	for unit in state.units:
 		var card := CARD.instantiate()
 		$Units.add_child(card)
-		var enemies := state.units.size() - state.party_size
-		var place: Vector2
 		if unit.hostile:
 			var i := unit.id - state.party_size
-			var spacing := 570.0/enemies
-			place = Vector2(685 + spacing*(i+0.5), 410 - (i%2)*32) if enemies > 1 else Vector2(1050,405)
 			card.position = Vector2(961,479+i*48)
 			card.compact = enemies > 1
 		else:
-			place = PARTY_PLACES[unit.id]
 			card.position = Vector2(25+312*(2 if unit.id == 0 else unit.id-1),479)
 		var color := PURPLE if unit.hostile else (GOLD if unit.display_name == "Warrior" else (BLUE if unit.display_name == "Cleric" else MINT))
 		tints.append(color)
-		card.bind(unit,place-card.position,color)
+		$Field/Actors.add_child(card.actor)
+		card.bind(unit,places[unit.id],color)
 		cards.append(card)
+	depth_order.assign(cards)
+	depth_order.sort_custom(func(a, b): return places[a.unit.id].y > places[b.unit.id].y)
+	for card in depth_order:
+		$Field/Actors.move_child(card.actor, 0)
+	$Field.bind(state,cards,$Arena)
 	$Performance.bind(state,tints)
 	queue_redraw()
 	$Result.queue_redraw()
@@ -85,6 +98,7 @@ func refresh(events: Array[BattleEvent]) -> void:
 		var event := events[cursor]
 		cursor += 1
 		$Performance.metrics.record(event)
+		$Field.react(event)
 		for card in cards:
 			card.react(event)
 		if event.kind == &"dropped":
@@ -98,6 +112,7 @@ func refresh(events: Array[BattleEvent]) -> void:
 	$Orders.refresh()
 	for card in cards:
 		card.refresh(state)
+	$Field.refresh()
 	queue_redraw()
 	$Result.queue_redraw()
 
@@ -107,7 +122,7 @@ func _gui_input(event: InputEvent) -> void:
 		if state.focus_id >= 0 and Rect2(383,18,230,40).has_point(event.position):
 			focus_requested.emit(-1)
 			return
-		for card in cards:
+		for card in depth_order:
 			if card.is_unit_at(event.position):
 				$Orders.click_unit(card.unit.id)
 				return
