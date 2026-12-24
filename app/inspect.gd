@@ -306,7 +306,7 @@ func _show_card(info: Dictionary):
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(holder)
 		var picture := Icon.new()
-		picture.id = info.icon
+		picture.visual = info.icon
 		picture.position = Vector2(22,23)
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(picture)

@@ -1,33 +1,27 @@
 extends RefCounted
 
-## The practice profile starts unlocked. Titles are stable keys for this roster.
-const OPTIONS := [
-	preload("res://content/professions/warrior.tres"),
-	preload("res://content/professions/cleric.tres"),
-	preload("res://content/professions/ranger.tres"),
-	preload("res://content/professions/paladin.tres"),
-	preload("res://content/professions/sorcerer.tres"),
-	preload("res://content/professions/warlock.tres")
-]
+const CATALOG = preload("res://content/catalog.tres")
+var options: Array[ProfessionDefinition] = []
 const TABLE = preload("res://content/progression.tres")
-const MAX_RANK := 20
+static var MAX_RANK: int = TABLE.prices.size()
 var level := 1
 var primary: ProfessionDefinition
 var secondary: ProfessionDefinition
-var weapon_source: ProfessionDefinition
+var equipped: WeaponDefinition
 var ranks := {}
 
 
-func _init(profession: ProfessionDefinition) -> void:
+func _init(profession: ProfessionDefinition, available: Array[ProfessionDefinition] = []) -> void:
+	options.assign(available if not available.is_empty() else CATALOG.professions)
 	primary = profession
-	weapon_source = primary
+	equipped = primary.default_weapon
 
 
 func choose(title: String) -> bool:
 	var next: ProfessionDefinition
 	if title:
-		for option in OPTIONS:
-			if option.title == title and option.title != primary.title:
+		for option in options:
+			if option.id == title and option.id != primary.id:
 				next = option
 		if not next:
 			return false
@@ -35,30 +29,38 @@ func choose(title: String) -> bool:
 		for key in secondary.attributes:
 			ranks.erase(key)
 	secondary = next
-	if weapon_source != secondary:
-		weapon_source = primary
+	if equipped not in weapon_options():
+		equipped = primary.default_weapon
 	return true
 
 
-func equip_weapon(weapon: String) -> bool:
-	if weapon == primary.weapon:
-		weapon_source = primary
-	elif secondary and weapon == secondary.weapon:
-		weapon_source = secondary
-	else:
-		return false
-	return true
+func weapon_options() -> Array[WeaponDefinition]:
+	var result: Array[WeaponDefinition] = []
+	for profession in [primary, secondary]:
+		if profession:
+			for option in profession.weapons:
+				if option not in result:
+					result.append(option)
+	return result
+
+
+func equip_weapon(id: StringName) -> bool:
+	for option in weapon_options():
+		if option.id == id:
+			equipped = option
+			return true
+	return false
 
 
 func configure(base: CombatantDefinition) -> CombatantDefinition:
 	var unit := base.duplicate() as CombatantDefinition
 	unit.secondary = secondary
-	unit.equipped_weapon = weapon_source.weapon
-	unit.weapon_time = weapon_source.weapon_time
+	unit.weapon = equipped
 	unit.ranks = ranks.duplicate()
 	unit.max_health += TABLE.health_gain * (level - 1)
 	unit.basic_attack = base.basic_attack.duplicate(true)
-	unit.basic_attack.effects[0].amount += TABLE.damage_gain * (level - 1)
+	for effect in unit.basic_attack.all_effects():
+		effect.scale_level(level - 1)
 	return unit
 
 
@@ -88,52 +90,33 @@ func adjust(key: String, step: int) -> bool:
 
 
 func tuned(skill: SkillDefinition) -> SkillDefinition:
-	if ranks.is_empty() or skill.scaling.is_empty():
+	if ranks.is_empty():
 		return skill
 	var copy := skill.duplicate(true) as SkillDefinition
-	for path: String in skill.scaling:
-		var weights: Dictionary = skill.scaling[path]
-		var rank := 0.0
-		for key in weights:
-			rank += weights[key] * ranks.get(key, 0)
-		if path in ["cast_time", "cooldown"]:
-			copy.set(path, skill.get(path) * maxf(0.7, 1.0 - 0.015 * rank))
-		else:
-			var effect := copy.effects[int(path.get_slice(".", 0))]
-			var field := path.get_slice(".", 1)
-			effect.set(field, roundi(effect.get(field) * (1.0 + 0.1 * rank)))
+	copy.tune(ranks)
 	return copy
 
 
 func serialize() -> Dictionary:
-	return {"weapon": weapon_source.weapon, "secondary": secondary.title if secondary else "", "attributes": ranks.duplicate()}
+	return {"weapon": String(equipped.id), "secondary": String(secondary.id) if secondary else "", "attributes": ranks.duplicate()}
 
 
 func restore(data: Variant) -> bool:
-	if not data is Dictionary or not data.get("secondary","") is String:
+	if not data is Dictionary or not data.get("secondary") is String or not data.get("weapon") is String or not data.get("attributes") is Dictionary:
 		return false
 	if not choose(data.get("secondary","")):
 		return false
-	var weapon = data.get("weapon",primary.weapon)
+	var weapon = data.get("weapon")
 	if not weapon is String or not equip_weapon(weapon):
 		return false
-	var legacy: bool = data.has("ranks")
-	if legacy and data.has("attributes"):
-		return false
-	var saved = data.get("ranks" if legacy else "attributes", {})
+	var saved = data.get("attributes", {})
 	if not saved is Dictionary:
 		return false
-	var spent := 0
 	for key in saved:
 		var value = saved[key]
-		if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(value) or value < 0 or value > MAX_RANK or int(value) != value:
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value < 0 or value > MAX_RANK or int(value) != value:
 			return false
-		if legacy:
-			if value > 3 or (key != primary.title and (not secondary or key != secondary.title)):
-				return false
-			spent += int(value * (value + 1) / 2)
-		elif key in attributes():
-			ranks[key] = int(value)
-		else:
+		if key not in attributes():
 			return false
-	return spent <= 6 and remaining() >= 0
+		ranks[key] = int(value)
+	return remaining() >= 0

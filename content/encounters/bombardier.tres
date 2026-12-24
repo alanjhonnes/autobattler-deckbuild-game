@@ -8,8 +8,19 @@
 [ext_resource type="Resource" path="res://content/units/escort.tres" id="escort"]
 [ext_resource type="Resource" path="res://content/units/bombardier.tres" id="bombardier"]
 
+[ext_resource type="Script" path="res://combat/definitions/scouting_parameter.gd" id="scout_type"]
+[ext_resource type="Resource" path="res://content/skills/barrage.tres" id="scout_skill"]
+
+[sub_resource type="Resource" id="Scouting"]
+script = ExtResource("scout_type")
+token = &"charge"
+skill = ExtResource("scout_skill")
+effect_key = &"impact"
+
 [resource]
 script = ExtResource("1")
+scouting_parameters = Array[ExtResource("scout_type")]([SubResource("Scouting")])
+id = &"bombardier"
 title = "Bombardier & escorts"
 scouting = "Bombardier with two escorts.\nBarrage hits both rear slots for {charge}.\nInterrupt the 4s wind-up."
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])

@@ -27,30 +27,27 @@ func record(event: BattleEvent) -> void:
 	var actor := _hero(event.actor_id)
 	var target := _hero(event.target_id)
 	match event.kind:
-		&"hit", &"poison_tick":
+		BattleEvent.HIT, BattleEvent.PERIODIC_DAMAGE:
 			if actor and not target:
 				actor.damage += event.amount
 				team.damage += event.amount
 			if target:
 				target.taken += event.amount
 				team.taken += event.amount
-				# Guard is self-only. Aegis belongs to its caster.
-				target.blocked += event.guard_blocked
-				team.blocked += event.guard_blocked
-				var caster := _hero(event.protection_source)
-				if caster:
-					var prevented := event.blocked - event.guard_blocked
-					caster.blocked += prevented
-					team.blocked += prevented
-		&"heal":
+				for mitigation in event.mitigations:
+					var caster := _hero(int(mitigation.source_id))
+					if caster:
+						caster.blocked += int(mitigation.amount)
+						team.blocked += int(mitigation.amount)
+		BattleEvent.HEAL:
 			if actor and target:
 				actor.healing += event.amount
 				team.healing += event.amount
-		&"cleanse":
+		BattleEvent.CLEANSE:
 			if actor and target:
 				actor.cleansed += event.amount
 				team.cleansed += event.amount
-		&"interrupt":
+		BattleEvent.INTERRUPT:
 			if actor and not target:
 				actor.interrupts += 1
 				team.interrupts += 1

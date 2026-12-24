@@ -18,6 +18,10 @@ var save_error := false:
 			$BattleView.queue_redraw()
 
 @export var encounter: EncounterDefinition
+const ArenaDefinition = preload("res://combat/view/arena_definition.gd")
+@export var preview_arena: ArenaDefinition
+const ArenaRange = preload("res://combat/view/arena_range.gd")
+@export var arena_ranges: Array[ArenaRange] = [preload("res://content/arenas/opening.tres")]
 const RECAP_SECONDS := 1.5
 const WALK_SECONDS := 3.0
 var route: Array[EncounterDefinition] = []
@@ -125,6 +129,15 @@ func restart() -> void:
 	_load_stage()
 
 
+func _arena_for(fight: int) -> ArenaDefinition:
+	if preview_arena:
+		return preview_arena
+	for entry in arena_ranges:
+		if entry and fight >= entry.first and fight <= entry.last:
+			return entry.level
+	return null
+
+
 func _load_stage() -> void:
 	recap_left = 0.0
 	walk_left = 0.0
@@ -145,8 +158,8 @@ func _load_stage() -> void:
 		$BattleView.reward_text = ""
 	elif previous:
 		battle.state.carry_party_from(previous)
-	$BattleView.set_stage(stage,route)
-	$BattleView.bind(battle.state, last_results.get(encounter.title, {}))
+	$BattleView.set_stage(stage,route,_arena_for(stage+1) if route else preview_arena)
+	$BattleView.bind(battle.state, last_results.get(encounter.id, {}))
 	orders.select_hero(selection)
 	if keep_log:
 		$BattleView/Performance.switch_mode()
@@ -181,11 +194,13 @@ func _input(event: InputEvent) -> void:
 			open_menu.emit()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			orders.choose(event.keycode - KEY_1)
+			get_viewport().set_input_as_handled()
+			return
 		match event.keycode:
 			KEY_F1, KEY_F2, KEY_F3:
 				orders.select_hero(event.keycode - KEY_F1)
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				orders.choose(event.keycode - KEY_1)
 			KEY_M:
 				$BattleView/Performance.switch_mode()
 			KEY_SPACE:
@@ -231,7 +246,7 @@ func _process(delta: float) -> void:
 			if not battle.state.outcome:
 				return
 			$BattleView.finish(remaining)
-			last_results[encounter.title] = $BattleView/Performance.summary()
+			last_results[encounter.id] = $BattleView/Performance.summary()
 			if adventure:
 				var old := adventure.party.level
 				adventure.resolve(stage,battle.state)
@@ -239,7 +254,7 @@ func _process(delta: float) -> void:
 				if battle.state.outcome == "Victory":
 					$BattleView.reward_text = "+%d XP" % adventure.reward if adventure.reward else "Max level"
 					if adventure.party.level > old:
-						$BattleView.reward_text += "   +%d HP   +%d ATK" % [Adventure.TABLE.health_gain,Adventure.TABLE.damage_gain]
+						$BattleView.reward_text += "   ·   Level %d" % adventure.party.level
 					if adventure.at_camp:
 						$BattleView.next_title = "Party camp"
 					$BattleView.queue_redraw()

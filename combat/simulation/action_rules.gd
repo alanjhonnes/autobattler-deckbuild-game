@@ -21,22 +21,20 @@ static func rejection(actor: CombatantState, slot: SkillSlotState, target: Comba
 		return "Target defeated"
 	var skill := slot.definition
 	if actor.definition.primary:
-		var reason := skill.requirement(actor.definition.primary,actor.definition.secondary,actor.definition.equipped_weapon)
+		var reason := skill.requirement(actor.definition.primary,actor.definition.secondary,actor.definition.equipment)
 		if reason:
 			return reason
-	if skill.targets_ally != (actor.hostile == target.hostile):
-		return "Choose an ally" if skill.targets_ally else "Choose an enemy"
-	if skill.pattern == SkillDefinition.Pattern.SELF and actor != target:
-		return "Self only"
+	var targeting_reason := skill.targeting.rejection(actor, target, skill.targets_ally)
+	if targeting_reason: return targeting_reason
 	if not actor.can_pay(skill):
 		return "Insufficient energy" if actor.energy < skill.energy_cost else "Insufficient adrenaline"
 	for effect in skill.effects:
-		if not effect.can_target(target):
-			return "No ailments to cleanse" if effect is CleanseEffect else "Invalid target"
+		var reason := effect.target_rejection(target)
+		if reason: return reason
 	if not is_finite(skill.cooldown) or skill.cooldown < 0 or not is_finite(skill.aftercast) or skill.aftercast < 0:
 		return "Invalid timing"
 	if skill.timing != SkillDefinition.Timing.INSTANT:
-		var duration := skill.duration(actor.definition)
+		var duration := actor.activation_time(skill)
 		if not is_finite(duration) or duration <= 0:
 			return "Invalid duration"
 		if not queuing and not actor.delays.is_empty():

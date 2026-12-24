@@ -3,6 +3,7 @@ extends RefCounted
 
 var definition: SkillDefinition
 var remaining := 0
+var binding_id: StringName
 
 
 func _init(skill: SkillDefinition) -> void:

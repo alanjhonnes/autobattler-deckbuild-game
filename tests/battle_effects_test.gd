@@ -89,19 +89,30 @@ func _interruption() -> void:
 	_check_lights()
 
 
-func _light_comparison() -> void:
+func _light_pair(sources: Array) -> Array[Image]:
 	# Read only the 3D target, with all canvas artwork excluded. Render both
 	# versions at exactly the same tick to isolate lighting from water motion.
 	var stage: SubViewport = arena.get_node("Stage")
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var lit := stage.get_texture().get_image()
-	for light in arena.lights:
-		light.visible = false
+	var enabled := sources.filter(func(node): return node.visible)
+	for light in enabled:
+		light.hide()
 	stage.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var dark := stage.get_texture().get_image()
+	for light in enabled:
+		light.show()
+	field.refresh()
+	return [lit,dark]
+
+
+func _light_comparison() -> void:
+	var pair := await _light_pair(arena.lights)
+	var lit := pair[0]
+	var dark := pair[1]
 	var changed := 0
 	var sky := 0
 	for x in range(0,1280,4):
@@ -112,10 +123,50 @@ func _light_comparison() -> void:
 					changed += 1
 				if y < 45 and x > 530 and x < 740:
 					sky += 1
-	check(changed > 120,"local light on wet paving")
+	check(changed > 120,"local light on "+str(arena.level.id)+" ground")
 	check(sky == 0,"no screen-wide light wash")
 	print("3D ground samples brightened by spell lights = ",changed)
-	field.refresh()
+
+
+func _mushroom_comparison() -> void:
+	scene.restart()
+	var pair := await _light_pair(arena.world.clusters)
+	var cyan := 0
+	var amber := 0
+	var path := 0
+	for x in range(0,1280,4):
+		for y in range(136,394,4):
+			var gain := pair[0].get_pixel(x,y)-pair[1].get_pixel(x,y)
+			if gain.b-gain.r > .075:
+				cyan += 1
+			if gain.r-gain.b > .075:
+				amber += 1
+			if y >= 260 and y < 300 and gain.v > .06:
+				path += 1
+	print("Mushroom lighting samples, cyan / amber / path = ",cyan," / ",amber," / ",path)
+	check(cyan > 30 and amber > 30,"both mushroom colors illuminate scenery")
+	check(path > 30,"light spills across the path")
+
+
+func _foreground() -> void:
+	var overlay: TextureRect = field.get_node("Foreground")
+	check(overlay.get_index()>field.get_node("Actors").get_index() and overlay.get_index()<field.get_node("Bursts").get_index(),"near props sit between actors and bursts")
+	check(overlay.texture == arena.foreground.get_texture(),"overlay uses the active foreground camera")
+	if DisplayServer.get_name() == "headless":
+		return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := overlay.texture.get_image()
+	var covered := 0
+	var clear := 0
+	for x in range(0,image.get_width(),4):
+		for y in range(0,image.get_height(),4):
+			var alpha := image.get_pixel(x,y).a
+			if alpha>.9 and y>=280:
+				covered += 1
+			if alpha<.01 and y<250:
+				clear += 1
+	check(covered>50 and clear>19000,"opaque near props and transparent field on "+str(arena.level.id))
 
 
 func _fireball() -> void:
@@ -149,6 +200,7 @@ func _fireball() -> void:
 	check(arena.lights.size() == count,"reuses lights on restart")
 	scene.restart()
 	view.travel(.5,1.5)
+	await _foreground()
 	check(field.walking and field.charges.is_empty() and field.lit == 0 and view.state.tick == 0,"no cast during travel")
 	view.travel(1,3)
 	var before: float = field.clock
@@ -166,9 +218,14 @@ func _run() -> void:
 	for file in DirAccess.get_files_at("res://content/skills"):
 		if file.ends_with(".tres"):
 			var skill: SkillDefinition = load("res://content/skills/"+file)
-			check(Visual.STYLES.has(skill.id),skill.title+" has a visual preset")
+			check(skill.visual != null,skill.title+" has a visual preset")
 	_interruption()
 	await _fireball()
+	scene.preview_arena = preload("res://content/arenas/forest.tres")
+	_interruption()
+	await _fireball()
+	if DisplayServer.get_name() != "headless":
+		await _mushroom_comparison()
 	scene.queue_free()
 	await process_frame
 	print("Effect checks = ",checks,", failures = ",failed)

@@ -76,7 +76,7 @@ func run() -> void:
 	await capture("weapon_setup")
 	editor.get_node("Start").pressed.emit()
 	main.screen.set_process(false)
-	check(main.screen.get_node("BattleView").cards[0].actor.weapon == "Staff","battle art uses staff")
+	check(main.screen.get_node("BattleView").cards[0].actor.weapon.id == &"Staff","battle art uses staff")
 	await capture("weapon_battle")
 	main.screen.get_node("Controls/Party").pressed.emit()
 	editor = main.screen
@@ -165,8 +165,8 @@ func run() -> void:
 	var saved = JSON.parse_string(JSON.stringify(main.setup.serialize()))
 	check(not main.setup.restore({"formation":["Warrior","Warrior"],"bars":{"Warrior":[]}}),"reject corrupt save")
 	main.setup.reset()
-	check(main.setup.restore({"formation":["Ranger","Warrior"],"bars":{"Warrior":[],"Ranger":["mark"]}}),"legacy save")
-	check(main.setup.formation == ["Ranger","Warrior","Cleric"] and main.setup.bars.Warrior.is_empty() and main.setup.bars.Cleric.size() == 3,"legacy formation")
+	check(not main.setup.restore({"formation":["Ranger","Warrior"],"bars":{"Warrior":[],"Ranger":["mark"]}}),"unsupported legacy save")
+	check(main.setup.formation == ["Warrior","Ranger","Cleric"] and main.setup.bars.Cleric.size() == 3,"rejected save leaves defaults intact")
 	check(main.setup.restore(saved),"save round trip")
 	editor.get_node("Start").pressed.emit()
 	var battle = main.screen

@@ -28,11 +28,12 @@ func _ready() -> void:
 	$Orders.selection_changed.connect($Result.queue_redraw)
 
 
-func set_stage(index: int, route: Array[EncounterDefinition]) -> void:
+func set_stage(index: int, route: Array[EncounterDefinition], level = null) -> void:
 	stage_index = index
 	stage_count = route.size()
 	next_title = route[index+1].title if index+1 < stage_count else ""
 	walking = false
+	$Arena.mount(level)
 	$Arena.advance_to(index)
 
 
@@ -78,10 +79,11 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 			card.compact = enemies > 1
 		else:
 			card.position = Vector2(25+312*(2 if unit.id == 0 else unit.id-1),479)
-		var color := PURPLE if unit.hostile else (GOLD if unit.display_name == "Warrior" else (BLUE if unit.display_name == "Cleric" else MINT))
+		var color: Color = unit.definition.appearance.tint if unit.definition.appearance else (PURPLE if unit.hostile else GOLD)
 		tints.append(color)
 		$Field/Actors.add_child(card.actor)
 		card.bind(unit,places[unit.id],color)
+		card.actor.on_water = $Arena.level.reflections
 		cards.append(card)
 	depth_order.assign(cards)
 	depth_order.sort_custom(func(a, b): return places[a.unit.id].y > places[b.unit.id].y)
@@ -101,9 +103,9 @@ func refresh(events: Array[BattleEvent]) -> void:
 		$Field.react(event)
 		for card in cards:
 			card.react(event)
-		if event.kind == &"dropped":
+		if event.kind == BattleEvent.DROPPED:
 			$Orders.feedback(state.units[event.actor_id].display_name + "   ·   " + event.skill + "   ·   " + event.detail, true)
-		if event.kind == &"start" and not event.manual and not event.detail and event.energy == 0 and event.adrenaline == 0:
+		if event.kind == BattleEvent.START and not event.manual and not event.detail and event.energy == 0 and event.adrenaline == 0:
 			continue
 		history.append(event)
 		if scroll > 0:
@@ -139,11 +141,11 @@ func _rows() -> int:
 func _description(event: BattleEvent) -> String:
 	var name := state.units[event.target_id].display_name
 	match event.kind:
-		&"queued":
+		BattleEvent.QUEUED:
 			return "Queued " + event.skill + " → " + (event.detail if event.detail else name)
-		&"dropped":
+		BattleEvent.DROPPED:
 			return event.skill + " skipped   ·   " + event.detail
-		&"start":
+		BattleEvent.START:
 			if event.detail:
 				return event.skill + " charging   ·   " + event.detail
 			var costs := PackedStringArray()
@@ -153,34 +155,34 @@ func _description(event: BattleEvent) -> String:
 				costs.append("%d adrenaline" % event.adrenaline)
 			var prefix := "Manual   ·   " if event.manual else ""
 			return prefix + event.skill + " begins" + ("   ·   Spent " + " + ".join(costs) if costs else "")
-		&"hit":
+		BattleEvent.HIT:
 			var description := "%s hits %s for %d" % [event.skill,name,event.amount]
 			if event.blocked:
-				description += "   ·   %d blocked" % event.blocked + ("   ·   Guard spent" if event.guard_used else " by Aegis")
+				description += "   ·   %d blocked" % event.blocked + (" by " + ", ".join(event.mitigations.map(func(m: Dictionary): return m.status_title)))
 			if event.bonus:
 				description += "   ·   +%d bonus" % event.bonus
 			if event.detail:
 				description += "   ·   %s consumed" % event.detail
 			return description
-		&"heal":
+		BattleEvent.HEAL:
 			return "%s restores %d HP to %s" % [event.skill,event.amount,name]
-		&"protect":
-			return "Aegis protects %s   ·   −%d damage per hit" % [name,event.amount]
-		&"expire":
+		BattleEvent.PROTECT:
+			return "%s protects %s   ·   −%d damage per hit" % [event.status_title,name,event.amount]
+		BattleEvent.EXPIRE:
 			return "%s expires on %s" % [event.skill,name]
-		&"poison":
-			return "Poison applied to %s   ·   ×%d" % [name,event.amount]
-		&"poison_tick":
-			return "Poison deals %d damage to %s" % [event.amount,name]
-		&"cleanse":
-			return "Purify removes Poison ×%d from %s" % [event.amount,name]
-		&"interrupt":
+		BattleEvent.APPLY_STACK:
+			return "%s applied to %s   ·   ×%d" % [event.status_title,name,event.amount]
+		BattleEvent.PERIODIC_DAMAGE:
+			return "%s deals %d damage to %s" % [event.status_title,event.amount,name]
+		BattleEvent.CLEANSE:
+			return "%s removes %d ailment stacks from %s" % [event.skill,event.amount,name]
+		BattleEvent.INTERRUPT:
 			return "%s interrupts %s’s %s" % [event.skill,name,event.detail]
-		&"status":
+		BattleEvent.STATUS:
 			return "%s applied to %s" % [event.detail,name]
-		&"defeat":
+		BattleEvent.DEFEAT:
 			return name + " defeated"
-		&"cancel":
+		BattleEvent.CANCEL:
 			return event.skill + " cancelled"
 	return event.skill
 
@@ -200,8 +202,8 @@ func _result() -> void:
 			var order: CombatantState.Pending = card.unit.pending
 			if order:
 				var title := state.units[order.target_id].display_name
-				if order.slot.definition.pattern == SkillDefinition.Pattern.ALL:
-					title = "All allies" if order.slot.definition.targets_ally else "All foes"
+				var group := order.slot.definition.targeting.order_detail(order.slot.definition.targets_ally)
+				if group: title = group
 				$Result.box(p.x,445,294,30,Color("11283bf5"))
 				$Result.label(p.x+9,465,"Next  ·  %s → %s" % [order.slot.definition.title,title],14,MINT)
 	if state != null and not state.outcome.is_empty():
@@ -245,7 +247,7 @@ func _draw() -> void:
 	if adventure:
 		var level := adventure.party.level
 		var base: int = Adventure.TABLE.thresholds[level-1]
-		var goal: int = Adventure.TABLE.thresholds[level] - base if level < 20 else 0
+		var goal: int = Adventure.TABLE.thresholds[level] - base if level < Adventure.TABLE.max_level else 0
 		var progress := "%d / %d XP" % [adventure.xp - base,goal] if goal else "MAX"
 		var points := 0
 		for build in adventure.party.builds.values():
@@ -275,7 +277,7 @@ func _draw() -> void:
 		var y := 685 + shift + (i-first)*(24 if state.outcome else 22)
 		if i == last-1:
 			box(182,y-18,1071,23,Color("19253a"))
-		label(189,y,"%05.2f" % (e.tick/60.0),14,MUTED)
+		label(189,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
 		diamond(260,y-5,4,tints[e.actor_id])
 		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id])
-		label(445,y,_description(e),15,GOLD if e.bonus or e.kind == &"end" else IVORY)
+		label(445,y,_description(e),15,GOLD if e.bonus or e.kind == BattleEvent.END else IVORY)

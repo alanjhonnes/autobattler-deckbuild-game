@@ -4,19 +4,36 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/guard_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/brace.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="profession"]
+
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Scale_0_reduction"]
+script = ExtResource("scaling_type")
+weights = {"Tactics":1}
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
+reduction_scaling = SubResource("Scale_0_reduction")
 reduction = 12
+
+[sub_resource type="Resource" id="Targeting"]
+script = ExtResource("selector")
+pattern = 3
 
 [resource]
 script = ExtResource("1")
+targeting = SubResource("Targeting")
+visual = ExtResource("visual")
 id = &"brace"
-profession = "Warrior"
+profession = ExtResource("profession")
 title = "Brace"
 targets_ally = true
-pattern = 3
 timing = 2
 energy_cost = 4
 cooldown = 3.0
 effects = Array[ExtResource("2")]([SubResource("Effect")])
-scaling = {"0.reduction":{"Tactics":1}}

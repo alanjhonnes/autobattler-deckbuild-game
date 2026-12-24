@@ -4,21 +4,46 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="heal"]
 
+[ext_resource type="Resource" path="res://content/visuals/rally.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="profession"]
+
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Valor":1}
+
+[sub_resource type="Resource" id="Scale_cast_time"]
+script = ExtResource("scaling_type")
+weights = {"Inspiration":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
 [sub_resource type="Resource" id="heal"]
 script = ExtResource("heal")
+amount_scaling = SubResource("Scale_0_amount")
 amount = 18
+
+[sub_resource type="Resource" id="Targeting"]
+script = ExtResource("selector")
+pattern = 2
 
 [resource]
 script = ExtResource("1")
+targeting = SubResource("Targeting")
+cast_scaling = SubResource("Scale_cast_time")
+visual = ExtResource("visual")
 id = &"rally"
 title = "Rally"
-profession = "Paladin"
+profession = ExtResource("profession")
 timing = 1
 cast_time = 1
 cooldown = 8
 energy_cost = 14
 aftercast = 0.35
 targets_ally = true
-pattern = 2
 effects = Array[ExtResource("2")]([SubResource("heal")])
-scaling = {"0.amount":{"Valor":1},"cast_time":{"Inspiration":1}}

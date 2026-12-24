@@ -3,7 +3,7 @@ extends Button
 ## In-screen rows keep the floating cards reachable while comparing weapons.
 signal item_selected(index: int)
 const Inspect = preload("res://app/inspect.gd")
-var choices: Array[ProfessionDefinition] = []
+var choices: Array[WeaponDefinition] = []
 var item_count: int:
 	get: return choices.size()
 var menu: PanelContainer
@@ -13,10 +13,8 @@ var style_row: Callable
 
 func configure(build, style: Callable) -> void:
 	style_row = style
-	choices.append(build.primary)
-	if build.secondary:
-		choices.append(build.secondary)
-	selected = choices.find(build.weapon_source)
+	choices.assign(build.weapon_options())
+	selected = choices.find(build.equipped)
 	text = get_item_text(selected)
 	disabled = choices.size() == 1
 	var help := "Choose a secondary to unlock another weapon." if disabled else "Switching returns incompatible skills to the pool."
@@ -31,7 +29,7 @@ func configure(build, style: Callable) -> void:
 
 
 func get_item_text(index: int) -> String:
-	return choices[index].weapon
+	return choices[index].title
 
 
 func _toggle() -> void:
@@ -51,7 +49,7 @@ func _toggle() -> void:
 		option.add_theme_font_size_override("font_size",14)
 		style_row.call(option,false,i == selected)
 		var data := choices[i]
-		Inspect.bind(option,{"side":true,"kind":data.title,"title":data.weapon,"body":"%.2fs attack time" % data.weapon_time})
+		Inspect.bind(option,{"side":true,"kind":data.title,"title":data.title,"body":"%.2fs attack time" % data.attack_time})
 		option.pressed.connect(_choose.bind(i))
 		rows.add_child(option)
 	get_parent().add_child(menu)
@@ -84,3 +82,7 @@ func _input(event: InputEvent) -> void:
 	if over and (over == self or menu == over or menu.is_ancestor_of(over) or over.get_canvas_layer_node() != get_canvas_layer_node()):
 		return
 	_close()
+
+
+func get_item_id(index: int) -> StringName:
+	return choices[index].id

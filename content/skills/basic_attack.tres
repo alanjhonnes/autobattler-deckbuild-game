@@ -4,12 +4,17 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/basic_attack.tres" id="visual"]
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
 amount = 11
+level_gain = 2
 
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
+follows_weapon = true
 id = &"basic_attack"
 title = "Attack"
 

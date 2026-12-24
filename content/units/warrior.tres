@@ -4,18 +4,17 @@
 [ext_resource type="Resource" path="res://content/professions/warrior.tres" id="primary"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
 [ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
-[ext_resource type="Resource" path="res://content/skills/execute.tres" id="execute"]
 
-[sub_resource type="Resource" id="rule_execute"]
-script = ExtResource("2")
-skill = ExtResource("execute")
+[ext_resource type="Resource" path="res://content/actors/warrior.tres" id="appearance"]
 
+[ext_resource type="Resource" path="res://content/ai/execute.tres" id="preset_execute"]
 
 [resource]
 script = ExtResource("1")
+id = &"Warrior"
 title = "Warrior"
+appearance = ExtResource("appearance")
 primary = ExtResource("primary")
 max_health = 190
-weapon_time = 1.6
-priorities = Array[ExtResource("2")]([SubResource("rule_execute")])
+priorities = Array[ExtResource("2")]([ExtResource("preset_execute")])
 basic_attack = ExtResource("3")

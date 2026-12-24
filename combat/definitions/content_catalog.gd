@@ -1,0 +1,95 @@
+class_name ContentCatalog
+extends Resource
+@export var professions: Array[ProfessionDefinition] = []
+@export var weapons: Array[WeaponDefinition] = []
+@export var statuses: Array[StatusDefinition] = []
+@export var skills: Array[SkillDefinition] = []
+@export var units: Array[CombatantDefinition] = []
+@export var encounters: Array[EncounterDefinition] = []
+@export var reserve: Array[SkillRule] = []
+@export var loadout: LoadoutPolicy
+@export var progression: Resource
+
+func find_profession(id: StringName) -> ProfessionDefinition:
+	for entry in professions:
+		if entry.id == id:
+			return entry
+	return null
+
+func validate() -> PackedStringArray:
+	var errors := PackedStringArray()
+	for group in [professions, weapons, statuses, skills, units, encounters]:
+		var seen := {}
+		for entry in group:
+			if entry == null:
+				errors.append("catalog: null entry")
+				continue
+			var label: String = entry.resource_path if entry.resource_path else str(entry.id)
+			if entry.id.is_empty() or seen.has(entry.id):
+				errors.append(label + ": missing or duplicate id")
+			seen[entry.id] = true
+			if entry.title.is_empty(): errors.append(label + ": title missing")
+			if entry.has_method("validate"):
+				for issue in entry.validate():
+					errors.append(label + ": " + issue)
+	for profession in professions:
+		if not profession: continue
+		if profession.default_weapon not in weapons or profession.default_weapon not in profession.weapons:
+			errors.append(profession.resource_path + ": invalid default_weapon")
+		for weapon in profession.weapons:
+			if weapon not in weapons: errors.append(profession.resource_path + ": weapon not registered")
+	var attributes := {}
+	for profession in professions:
+		if profession:
+			for key in profession.attributes: attributes[StringName(key)] = true
+	for skill in skills:
+		if not skill: continue
+		for scaling in skill.all_scalings():
+			for key in scaling.weights:
+				if not attributes.has(key): errors.append(skill.resource_path + ": unknown scaling attribute " + String(key))
+		if skill.profession and skill.profession not in professions:
+			errors.append(skill.resource_path + ": profession not registered")
+		if skill.weapon and skill.weapon not in weapons:
+			errors.append(skill.resource_path + ": weapon not registered")
+		for effect in skill.all_effects():
+			for status in effect.referenced_statuses():
+				if status not in statuses: errors.append(skill.resource_path + ": status not registered")
+	for entry in units:
+		if not entry: continue
+		if entry.max_health <= 0 or entry.basic_attack == null:
+			errors.append(entry.resource_path + ": max_health/basic_attack invalid")
+		elif entry.basic_attack not in skills:
+			errors.append(entry.resource_path + ": basic_attack not registered")
+		if not entry.appearance: errors.append(entry.resource_path + ": appearance missing")
+		if entry.equipment not in weapons: errors.append(entry.resource_path + ": equipment not registered")
+		if entry.primary and entry.primary not in professions:
+			errors.append(entry.resource_path + ": primary not registered")
+		for rule in entry.priorities:
+			if not rule or rule.skill not in skills:
+				errors.append(entry.resource_path + ": priorities contains unregistered skill")
+	for fight in encounters:
+		if not fight: continue
+		for unit in fight.party + fight.enemies:
+			if unit not in units:
+				errors.append(fight.resource_path + ": unit not registered")
+	var presets: Array[SkillRule] = reserve.duplicate()
+	for unit in units:
+		if unit: presets.append_array(unit.priorities)
+	for rule in presets:
+		if not rule or rule.skill not in skills:
+			errors.append("catalog.rules: unregistered skill")
+		else:
+			for condition in rule.conditions:
+				if not condition: errors.append(rule.resource_path + ": null AI condition")
+				else:
+					errors.append_array(condition.validate())
+					for status in condition.referenced_statuses():
+						if status not in statuses: errors.append(rule.resource_path + ": AI status not registered")
+			for ranking in rule.rankings:
+				if not ranking: errors.append(rule.resource_path + ": null ranking")
+
+	if not loadout or not loadout.accepts(loadout.active_slots):
+		errors.append("catalog.loadout: invalid limit")
+	if not progression or not progression.valid():
+		errors.append("catalog.progression: invalid table")
+	return errors

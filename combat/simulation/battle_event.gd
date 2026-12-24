@@ -1,10 +1,33 @@
 class_name BattleEvent
 extends RefCounted
 
+const START := &"start"
+const QUEUED := &"queued"
+const DROPPED := &"dropped"
+const HIT := &"hit"
+const HEAL := &"heal"
+const STATUS := &"status"
+const PROTECT := &"protect"
+const APPLY_STACK := &"poison"
+const PERIODIC_DAMAGE := &"poison_tick"
+const CLEANSE := &"cleanse"
+const INTERRUPT := &"interrupt"
+const EXPIRE := &"expire"
+const DEFEAT := &"defeat"
+const CANCEL := &"cancel"
+const END := &"end"
+
 ## Values only. Views never need to retain the originating battle.
 var tick: int
 var actor_id: int
 var target_id: int
+var skill_id: StringName
+var status_id: StringName
+var status_title := ""
+var landed := true
+var applied := true
+var refreshed := false
+var mitigations: Array[Dictionary] = []
 var skill: String
 var kind: StringName
 var amount := 0
@@ -19,11 +42,13 @@ var energy := 0
 var adrenaline := 0
 
 
-func _init(time: int, actor: int, target: int, title: String, type: StringName) -> void:
+func _init(time: int, actor: int, target: int, title: String, type: StringName, identity: StringName = &"") -> void:
 	tick = time
 	actor_id = actor
 	target_id = target
 	skill = title
+	status_title = title
+	skill_id = identity
 	kind = type
 
 

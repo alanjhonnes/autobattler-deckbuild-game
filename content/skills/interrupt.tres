@@ -4,19 +4,34 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/interrupt.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="profession"]
+
+[ext_resource type="Resource" path="res://content/weapons/bow.tres" id="weapon"]
+
+[sub_resource type="Resource" id="Scale_cooldown"]
+script = ExtResource("scaling_type")
+weights = {"Wilderness Survival":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
 
-
 [resource]
 script = ExtResource("1")
+cooldown_scaling = SubResource("Scale_cooldown")
+visual = ExtResource("visual")
 id = &"interrupt"
-profession = "Ranger"
-weapon = "Bow"
+profession = ExtResource("profession")
+weapon = ExtResource("weapon")
 title = "Disrupting Shot"
 weapon_speed = 1.6
 cooldown = 8.0
 energy_cost = 9
 aftercast = 0.45
 effects = Array[ExtResource("2")]([SubResource("Effect")])
-scaling = {"cooldown":{"Wilderness Survival":1}}

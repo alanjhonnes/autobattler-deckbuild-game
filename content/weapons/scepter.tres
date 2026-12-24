@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="script"]
+[ext_resource type="Resource" path="res://content/visuals/weapon_scepter.tres" id="visual"]
+
+[resource]
+script = ExtResource("script")
+id = &"Scepter"
+title = "Scepter"
+attack_time = 1.35
+shape = 2
+ranged = true
+tip = Vector2(13,-28)
+visual = ExtResource("visual")

@@ -20,23 +20,33 @@ var failed := false
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for i in 5:
-		var item := button(self,"Skill%d" % i,"",Rect2(182+i*181,634,175,54),choose.bind(i))
+	cancel = button(self,"Cancel","Clear queue",Rect2(1092,634,163,54),cancel_selection)
+	cancel.focus_mode = FOCUS_NONE
+
+
+func _create_controls(count: int) -> void:
+	for control in controls:
+		remove_child(control)
+		control.queue_free()
+	controls.clear()
+	var stride := 905.0 / maxi(1, count)
+	for i in count:
+		var item := button(self,"Skill%d" % i,"",Rect2(182+i*stride,634,stride-6,54),choose.bind(i))
 		item.focus_mode = FOCUS_ALL
 		var icon := Icon.new()
 		icon.position = Vector2(23,27)
 		icon.scale = Vector2(0.83,0.83)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		item.add_child(icon)
-		caption(item,"",Rect2(45,3,129,24),IVORY,14)
-		caption(item,"",Rect2(45,26,129,22),MUTED,13)
+		var title := caption(item,"",Rect2(45,3,maxf(20,stride-55),24),IVORY,14)
+		title.clip_text = true
+		caption(item,"",Rect2(45,26,maxf(20,stride-55),22),MUTED,13)
 		controls.append(item)
-	cancel = button(self,"Cancel","Clear queue",Rect2(1092,634,163,54),cancel_selection)
-	cancel.focus_mode = FOCUS_NONE
 
 
 func bind(battle: BattleState) -> void:
 	state = battle
+	_create_controls(state.active_capacity)
 	message = ""
 	select_hero(state.first_living(false).id)
 
@@ -55,7 +65,7 @@ func select_hero(id: int) -> void:
 			continue
 		var rule := hero.definition.priorities[i]
 		var skill := rule.skill
-		item.get_child(0).id = skill.id
+		item.get_child(0).visual = skill.visual
 		item.get_child(0).queue_redraw()
 		item.get_child(1).text = skill.title
 		Inspect.bind(item,Inspect.Content.describe(skill,hero.definition,rule,rule.manual_only,"Equipped by " + hero.definition.title))
@@ -81,7 +91,7 @@ func refresh() -> void:
 			cost.append("%d ADR" % skill.adrenaline_cost)
 		var note := " + ".join(cost) if cost else "Free"
 		if slot.remaining:
-			note = "%.1fs" % (slot.remaining/60.0)
+			note = "%.1fs" % (slot.remaining/float(BattleState.HZ))
 		elif hero.action and hero.action.slot == slot:
 			note = "Active"
 		if hero.definition.priorities[i].manual_only:
@@ -106,7 +116,7 @@ func choose(index: int) -> void:
 		return
 	message = ""
 	var skill := hero.loadout.get_slot(index).definition
-	if skill.pattern in [SkillDefinition.Pattern.SELF, SkillDefinition.Pattern.ALL]:
+	if not skill.targeting.needs_anchor():
 		aiming = -1
 		requested.emit(hero.id,index,hero.id)
 	else:
@@ -147,7 +157,7 @@ func _draw() -> void:
 	if not hero:
 		return
 	label(26,653,hero.display_name,20,GOLD,true)
-	label(26,678,"F%d    ·    Skills 1–5" % (hero.id+1),14,MUTED)
+	label(26,678,"F%d    ·    %d skills" % [hero.id+1, controls.size()],14,MUTED)
 	var hint := "Click a hero or use F1–F3 to switch   ·   Select a skill to give an order"
 	var tint := MUTED
 	if aiming >= 0:

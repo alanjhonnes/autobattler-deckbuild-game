@@ -59,5 +59,5 @@ void fragment() {
 	c += vec3(1.,.43,.12)*lanterns*.57;
 	float rim = length((UV-.5)*vec2(1.62,1.31));
 	c *= 1.-.59*smoothstep(.51,1.04,rim);
-	COLOR = vec4(c,1.);
+	COLOR = vec4(c,texture(TEXTURE,UV).a);
 }

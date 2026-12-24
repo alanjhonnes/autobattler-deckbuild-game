@@ -1,23 +1,36 @@
 class_name EncounterDefinition
 extends Resource
 
+@export var id: StringName
+@export var loadout: LoadoutPolicy
 @export var level_offset := 0
 var enemy_level := 1
 var opening_focus := -1
-@export var title := "Hollow Crossing"
-@export_multiline var scouting := "Nightfall hits the front for {charge}.\nInterrupt its 4.5s wind-up.\nVenom Strike inflicts Poison."
+@export var title: String
+@export_multiline var scouting: String
+@export var scouting_parameters: Array[ScoutingParameter] = []
 
 func preview(at_level: int) -> String:
-	if not scouting.contains("{charge}"):
-		return scouting
-	var table = preload("res://content/progression.tres")
-	var multiplier: float = table.damage_factor(clampi(at_level + level_offset,1,20))
-	for enemy in enemies:
-		for rule in enemy.priorities:
-			for effect in rule.skill.effects:
-				if effect is DamageEffect and not effect.use_attack:
-					return scouting.format({"charge":roundi(effect.amount * multiplier)})
-	return scouting
+	var table = load("res://content/progression.tres")
+	var multiplier: float = table.damage_factor(clampi(at_level + level_offset, 1, table.max_level))
+	var values := {}
+	for reference in scouting_parameters:
+		values[reference.token] = roundi(reference.evaluate(multiplier))
+	return scouting.format(values)
+
+
+func validate() -> PackedStringArray:
+	var errors := PackedStringArray()
+	var tokens := {}
+	for reference in scouting_parameters:
+		if not reference:
+			errors.append("null scouting parameter")
+			continue
+		errors.append_array(reference.validate())
+		if tokens.has(reference.token): errors.append("duplicate scouting token")
+		tokens[reference.token] = true
+	if party.is_empty() or enemies.is_empty(): errors.append("encounter requires both teams")
+	return errors
 
 
 func enemy_name(index: int) -> String:

@@ -5,13 +5,15 @@
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4"]
 
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status_Mark"]
+
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
 amount = 12
 
 [sub_resource type="Resource" id="Mark"]
 script = ExtResource("4")
-status = &"Mark"
+status = ExtResource("status_Mark")
 
 [resource]
 script = ExtResource("1")

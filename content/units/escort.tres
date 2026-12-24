@@ -3,11 +3,16 @@
 [ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/skills/raid.tres" id="2"]
 
+[ext_resource type="Resource" path="res://content/actors/escort.tres" id="appearance"]
+
+[ext_resource type="Resource" path="res://content/weapons/escort.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
+weapon = ExtResource("weapon")
+id = &"Escort"
 title = "Escort"
+appearance = ExtResource("appearance")
 max_health = 115
 attack = 9
-weapon_time = 1.8
 basic_attack = ExtResource("2")

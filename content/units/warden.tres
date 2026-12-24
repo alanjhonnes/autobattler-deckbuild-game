@@ -3,17 +3,19 @@
 [ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
 [ext_resource type="Resource" path="res://content/skills/venom_strike.tres" id="3"]
-[ext_resource type="Resource" path="res://content/skills/charged_attack.tres" id="charged_attack"]
 
-[sub_resource type="Resource" id="rule_charged_attack"]
-script = ExtResource("2")
-skill = ExtResource("charged_attack")
+[ext_resource type="Resource" path="res://content/actors/warden.tres" id="appearance"]
 
+[ext_resource type="Resource" path="res://content/ai/charged_attack.tres" id="preset_charged_attack"]
+
+[ext_resource type="Resource" path="res://content/weapons/warden.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
+weapon = ExtResource("weapon")
+id = &"Hollow Warden"
 title = "Hollow Warden"
+appearance = ExtResource("appearance")
 max_health = 460
-weapon_time = 1.85
-priorities = Array[ExtResource("2")]([SubResource("rule_charged_attack")])
+priorities = Array[ExtResource("2")]([ExtResource("preset_charged_attack")])
 basic_attack = ExtResource("3")

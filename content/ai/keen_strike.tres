@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Resource" path="res://content/skills/keen_strike.tres" id="skill"]
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
+
+[sub_resource type="Resource" id="Focus"]
+script = ExtResource("ranking")
+
+[resource]
+script = ExtResource("script")
+skill = ExtResource("skill")
+conditions = Array[ExtResource("ctype")]([])
+rankings = Array[ExtResource("ranking")]([SubResource("Focus")])

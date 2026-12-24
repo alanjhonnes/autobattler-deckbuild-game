@@ -1,7 +1,9 @@
 class_name ProfessionDefinition
 extends Resource
 
+@export var id: StringName
 @export var title: String
-@export var weapon: String
-@export_range(0.1, 10.0) var weapon_time := 1.6
+@export var default_weapon: WeaponDefinition
+@export var weapons: Array[WeaponDefinition] = []
+
 @export var attributes: PackedStringArray

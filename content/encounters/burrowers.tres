@@ -9,6 +9,7 @@
 
 [resource]
 script = ExtResource("1")
+id = &"burrowers"
 title = "Burrower swarm"
 scouting = "Three burrowers bite the front\nevery 1.3s and stack Poison.\nTry Sweep, Brace and Purify."
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])

@@ -4,12 +4,16 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/charged_attack.tres" id="visual"]
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
+key = &"impact"
 amount = 55
 
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
 id = &"charged_attack"
 title = "Nightfall"
 timing = 1

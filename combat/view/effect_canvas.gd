@@ -77,15 +77,53 @@ func _sigil(p: Vector2, r: float, tint: Color, alpha: float, rotation_angle: flo
 			draw_line(s-axis*10*shape,s-axis*4*shape,Color(tint,alpha),2,true)
 
 
-func motes(clock: float, travel: float) -> void:
-	for i in 32:
+func _firefly(i: int, clock: float, travel: float, tint: Color) -> void:
+	# Near insects drift faster across the frame. Two beats give each
+	# one a long glide, a short hover and a pulse of light of its own.
+	var depth := fposmod(i*.38197,1.)
+	var phase := clock*(.71+.079*(i%6))+i*2.47
+	var drift := Vector2(sin(phase)*27+sin(phase*2.1)*7,cos(phase*.83)*14+sin(phase*2.32)*6)
+	var x := fposmod(149.37*i+drift.x-travel*(.18+depth*.68),1280)
+	var y := 136+depth*157+sin(i*18.17)*44+drift.y
+	var p := Vector2(x,y)
+	var beat := .5+.5*sin(phase*2.08+sin(i+clock*.67))
+	var strength := (.12+.88*beat*beat)*(.61+.39*depth)
+	var r := (.61+depth*1.03)*(.64+.77*beat)
+	var glint := maxf(0.,beat-.87)*4. if depth>.47 else 0.
+	_firefly_glow(p,r,tint,strength,glint)
+	if minf(x,1280-x)<17*r:
+		_firefly_glow(p+Vector2(1280 if x<640 else -1280,0),r,tint,strength,glint)
+
+
+func _firefly_glow(p: Vector2, r: float, tint: Color, strength: float, glint: float) -> void:
+	# Keep the core, aura and glints on the same texture so nearby
+	# particles batch together even as their brightness changes.
+	glow(p,17*r,Color("ffae32"),strength*.47)
+	glow(p,6*r,tint,strength*.87)
+	glow(p,2.56*r,PEARL,minf(1.,strength*1.94))
+	glow(p,1.6*r,PEARL,strength)
+	if glint>0:
+		glow(p,4*r,PEARL,glint,.18)
+		glow(p,.79*r,PEARL,glint,3.6)
+
+
+func motes(clock: float, travel: float, level) -> void:
+	for i in level.pollen:
+		var t := fposmod(i*.38197+clock*(.052+.009*(i%5)),1)
+		var x := fposmod(i*239.61+sin(clock*.7+i)*18+86*t-travel,1280)
+		var p := Vector2(x,76+283*t)
+		glow(p,1.7,Color("fff2bb"),.83*sin(PI*t),1.58)
+	for i: int in level.fireflies:
+		if level.firefly_tint.a > 0:
+			_firefly(i,clock,travel,level.firefly_tint)
+			continue
 		var phase := clock*(.27+.09*(i%5))+i*1.931
 		var p := Vector2(fposmod(147.63*i+sin(phase)*18-travel*.36,1280),239+sin(i*18.17)*76+cos(phase)*17)
 		var brightness := pow(.5+.5*sin(phase*2.4),2.0)
 		var tint := Color("ffd785") if i%3 == 0 else ICE
 		glow(p,13,tint,brightness*.56)
 		draw_rect(Rect2(p.round(),Vector2(2,2)),Color(tint,brightness))
-	for lamp in [218,430]:
+	for lamp: float in level.ember_sources:
 		for i in 6:
 			var t := fposmod(clock*.47+i*.172+lamp*.003,1)
 			var p := Vector2(fposmod(lamp-travel+sin(i*5.6+clock*2)*19+19*t,1280),238-t*81)
@@ -93,8 +131,10 @@ func motes(clock: float, travel: float) -> void:
 
 
 func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool) -> void:
-	if unit.protection_ticks or unit.guard:
-		var tint := GOLD if unit.protection_ticks else ICE
+	if not unit.in_category(StatusDefinition.Category.BUFF).is_empty():
+		var buffs := unit.in_category(StatusDefinition.Category.BUFF)
+		buffs.sort_custom(func(a: StatusInstance, b: StatusInstance): return a.definition.priority < b.definition.priority)
+		var tint: Color = buffs[0].definition.tint
 		_ring(p,60,Color(tint,.72),2.4)
 		for i in 3:
 			var phase := clock*1.75+TAU*i/3
@@ -103,11 +143,11 @@ func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool) -> v
 			star(gem,4,PEARL,1.5)
 	if focused:
 		_ring(p,67,Color("76fcd9"),2.5)
-	if unit.ailments:
+	if unit.in_category(StatusDefinition.Category.AILMENT):
 		for i in 4:
 			var f := fposmod(clock*.9+i*.267,1)
 			var b := p+Vector2((46+8*sin(clock*4+i))*(1 if i<2 else -1),-f*63)
-			draw_circle(b,2.5+i*.45,Color(VENOM,.72*sin(f*PI)),false,1.4,true)
+			draw_circle(b,2.5+i*.45,Color(unit.in_category(StatusDefinition.Category.AILMENT)[0].definition.tint,.72*sin(f*PI)),false,1.4,true)
 
 
 func charge_ground(c, clock: float) -> void:
@@ -139,10 +179,10 @@ func charge_ground(c, clock: float) -> void:
 func ripple(pulse) -> void:
 	var e: BattleEvent = pulse.event
 	var t: float = pulse.age
-	if e.kind == &"poison_tick":
+	if e.kind == BattleEvent.PERIODIC_DAMAGE:
 		return
 	var tint: Color = pulse.style.tint if pulse.style else ICE
-	if e.kind == &"defeat":
+	if e.kind == BattleEvent.DEFEAT:
 		tint = Color("c5c6ff")
 	var a := 1.0-t
 	var r := 39+73*(1-a*a)
@@ -151,7 +191,7 @@ func ripple(pulse) -> void:
 		glow(foot,146,tint,.54*a,.28)
 		_ring(foot,r,Color(tint,a*.9),2.6)
 		_ring(foot,r*.7,Color(PEARL,a*.55),1.7)
-	elif e.kind == &"hit":
+	elif e.kind == BattleEvent.HIT:
 		_ring(foot,r*.72,Color(ICE,a*.5),1.8)
 
 
@@ -384,13 +424,13 @@ func impact(pulse, clock: float) -> void:
 	var p: Vector2 = pulse.point
 	var t: float = pulse.age
 	var a := 1.0-smoothstep(.42,1,t)
-	if event.kind == &"defeat":
+	if event.kind == BattleEvent.DEFEAT:
 		for i in 30:
 			var offset := Vector2(sin(i*1.7)*47,cos(i*.54)*52-53*t)
 			var s := 3+i%5
 			draw_rect(Rect2((p+offset).round(),Vector2(s,s)),Color(ICE,a*.74))
 		return
-	if event.kind == &"poison_tick":
+	if event.kind == BattleEvent.PERIODIC_DAMAGE:
 		for i in 3:
 			var offset := Vector2(38+8*sin(i*3.9+clock),i*9-30*t)
 			draw_circle(p+offset,3+i,Color(VENOM,a),false,1.7,true)
@@ -408,3 +448,10 @@ func impact(pulse, clock: float) -> void:
 		_contact(p,t,tint,motif,dir,event.bonus > 0)
 	if event.blocked > 0:
 		_shield(p-Vector2(dir*49,0),24,ICE if event.guard_used else GOLD,a)
+
+
+
+func _has_prominent(unit: CombatantState) -> bool:
+	for status in unit.statuses:
+		if status.definition.prominent: return true
+	return false

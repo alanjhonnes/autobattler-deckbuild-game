@@ -5,11 +5,15 @@ const Build = preload("res://party/profession_build.gd")
 ## Shared by party preparation and the camp. The caller owns the controls.
 static func draw_rows(screen, parent: Control, build: Build, origin: Vector2, changed: Callable) -> void:
 	var row := 0
-	for i in build.primary.attributes.size():
+	var count := maxi(build.primary.attributes.size(), build.secondary.attributes.size() if build.secondary else 0)
+	var drawn := {}
+	for i in count:
 		for profession in [build.primary,build.secondary]:
-			if not profession:
+			if not profession or i >= profession.attributes.size():
 				continue
 			var key: String = profession.attributes[i]
+			if drawn.has(key): continue
+			drawn[key] = true
 			var rank := int(build.ranks.get(key,0))
 			var full: bool = rank == Build.MAX_RANK
 			var price: int = 0 if full else Build.TABLE.prices[rank]
@@ -27,13 +31,4 @@ static func draw_rows(screen, parent: Control, build: Build, origin: Vector2, ch
 
 
 static func description(skill: SkillDefinition) -> String:
-	var labels := PackedStringArray()
-	for path: String in skill.scaling:
-		var names := " + ".join(skill.scaling[path].keys())
-		if path.contains("."):
-			var field := path.get_slice(".",1)
-			var value = skill.effects[int(path.get_slice(".",0))].get(field)
-			labels.append("%s  %s%s" % [names,value,"/s" if field=="damage_per_second" else ""])
-		else:
-			labels.append("%s  %.2fs" % [names,skill.get(path)])
-	return "   ·   ".join(labels)
+	return skill.scaling_description()

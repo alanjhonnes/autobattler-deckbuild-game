@@ -8,7 +8,20 @@
 
 [ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
 
+[ext_resource type="Script" path="res://combat/definitions/scouting_parameter.gd" id="scout_type"]
+[ext_resource type="Resource" path="res://content/skills/charged_attack.tres" id="scout_skill"]
+
+[sub_resource type="Resource" id="Scouting"]
+script = ExtResource("scout_type")
+token = &"charge"
+skill = ExtResource("scout_skill")
+effect_key = &"impact"
+
 [resource]
 script = ExtResource("1")
+scouting_parameters = Array[ExtResource("scout_type")]([SubResource("Scouting")])
+title = "Hollow Crossing"
+scouting = "Nightfall hits the front for {charge}.\nInterrupt its 4.5s wind-up.\nVenom Strike inflicts Poison."
+id = &"mark_and_execute"
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
 enemies = Array[ExtResource("2")]([ExtResource("warden")])

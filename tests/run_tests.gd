@@ -1,7 +1,7 @@
 extends SceneTree
 
 const ENCOUNTER := preload("res://content/encounters/mark_and_execute.tres")
-const SUITES := ["adventure", "battle_state", "skill_effect", "priority_ai", "cleric", "group", "metrics", "professions", "manual", "action_lifecycle", "battle_simulation"]
+const SUITES := ["adventure", "battle_state", "skill_effect", "priority_ai", "cleric", "group", "metrics", "professions", "manual", "action_lifecycle", "battle_simulation", "extensibility"]
 var failures := 0
 var checks := 0
 
@@ -11,7 +11,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for suite in SUITES:
+	var selected: Array = SUITES.duplicate()
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--suite="): selected = [argument.trim_prefix("--suite=")]
+	for suite in selected:
+		if suite not in SUITES:
+			check(false, "Unknown suite: " + str(suite))
+			continue
 		var script := load("res://tests/%s_test.gd" % suite) as GDScript
 		if script == null or not script.can_instantiate() or script.new().run(self) != true:
 			check(false, "Suite did not finish: " + suite)

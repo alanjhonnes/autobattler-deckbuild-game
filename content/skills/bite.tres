@@ -4,6 +4,10 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="4"]
+[ext_resource type="Resource" path="res://content/visuals/bite.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
 use_attack = true
@@ -13,9 +17,15 @@ script = ExtResource("4")
 damage_per_second = 2
 seconds = 4
 
+[sub_resource type="Resource" id="HitGroup"]
+script = ExtResource("hit_group")
+hit = SubResource("Effect")
+on_hit = Array[ExtResource("2")]([SubResource("Poison")])
+
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
 id = &"bite"
 title = "Toxic Bite"
 
-effects = Array[ExtResource("2")]([SubResource("Effect"), SubResource("Poison")])
+effects = Array[ExtResource("2")]([SubResource("HitGroup")])

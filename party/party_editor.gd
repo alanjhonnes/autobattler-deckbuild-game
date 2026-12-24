@@ -51,7 +51,7 @@ func _ready() -> void:
 	levels.name = "Level"
 	levels.position = Vector2(348,32)
 	levels.size = Vector2(119,46)
-	for i in 20:
+	for i in Setup.TABLE.max_level:
 		levels.add_item("Lv. %d" % (i+1))
 	levels.select(setup.level-1)
 	style(levels)
@@ -138,7 +138,8 @@ func _move_member(index: int, offset: int) -> void:
 	var hero := setup.formation[index]
 	setup.formation.remove_at(index)
 	setup.formation.insert(index+offset,hero)
-	_save("Front   ·   %s      /      Rear   ·   %s, %s" % setup.formation)
+	var names := PackedStringArray(setup.formation.map(func(id): return setup.hero_name(id)))
+	_save("Front   ·   %s      /      Rear   ·   %s" % [names[0], ", ".join(names.slice(1))])
 
 
 func _pick(hero: String) -> void:
@@ -158,13 +159,13 @@ func _equip(id: StringName, hero: String, index := -1) -> void:
 	if setup.equip(hero,id,index):
 		active = hero
 		selected.emit(hero)
-		_save("%s   ·   %s is now priority %d." % [hero, setup.rules[id].skill.title,setup.bars[hero].find(id)+1])
+		_save("%s   ·   %s is now priority %d." % [setup.hero_name(hero), setup.rules[id].skill.title,setup.bars[hero].find(id)+1])
 
 
 func _toggle(id: StringName) -> void:
 	if setup.owner(id) == active:
 		setup.unequip(id)
-		_save("%s removed from %s." % [setup.rules[id].skill.title,active])
+		_save("%s removed from %s." % [setup.rules[id].skill.title,setup.hero_name(active)])
 	else:
 		_equip(id,active)
 
@@ -193,7 +194,7 @@ func _wire(item: Button, id: StringName, hero: String, index := -1) -> void:
 		var build := setup.builds[active]
 		var rule := setup.rules[id]
 		var owner := setup.owner(id)
-		var equipped := "Equipped by " + owner if owner else ""
+		var equipped := "Equipped by " + setup.hero_name(owner) if owner else ""
 		var data := Inspect.Content.describe(build.tuned(rule.skill),build.configure(setup.roster[active]),rule,id in setup.reserved,equipped)
 		data.side = true
 		Inspect.bind(item,data)
@@ -202,7 +203,7 @@ func _wire(item: Button, id: StringName, hero: String, index := -1) -> void:
 
 func _icon(item: Button, id: StringName, center: Vector2) -> void:
 	var icon := Icon.new()
-	icon.id = id
+	icon.visual = setup.rules[id].skill.visual
 	icon.position = center
 	if center.x < 40:
 		icon.scale = Vector2(0.85,0.85)
@@ -232,7 +233,7 @@ func _refresh() -> void:
 	for i in setup.formation.size():
 		_member(i)
 	_profession_controls()
-	for i in Setup.LIMIT:
+	for i in setup.limit():
 		_slot(i)
 	_library()
 	queue_redraw()
@@ -242,28 +243,28 @@ func _refresh() -> void:
 func _member(index: int) -> void:
 	var hero := setup.formation[index]
 	var data := setup.builds[hero].configure(setup.roster[hero])
-	var tint := GOLD if hero == "Warrior" else (BLUE if hero == "Cleric" else MINT)
+	var tint := data.appearance.tint
 	var item := button($Items,hero,"",Rect2(46,166+index*110,242,101),_pick.bind(hero))
 	style(item,false,active == hero)
 	var actor := Actor.new()
-	actor.kind = hero
-	actor.weapon = setup.builds[hero].weapon_source.weapon
+	actor.profile = data.appearance
+	actor.weapon = data.equipment
 	actor.scale = Vector2(0.48,0.48)
 	actor.position = Vector2(36,87)
 	item.add_child(actor)
 	caption(item,"FRONT" if index==0 else "REAR  %d" % index,Rect2(80,4,155,20),tint,13)
-	caption(item,hero,Rect2(79,22,150,30),IVORY,23,true)
+	caption(item,setup.hero_name(hero),Rect2(79,22,150,30),IVORY,23,true)
 	caption(item,"%d HP   /   %d energy" % [data.max_health,data.max_energy],Rect2(80,51,160,24),MUTED,14)
 	var secondary := setup.builds[hero].secondary
 	var role := secondary.title if secondary else "No secondary"
-	caption(item,"%s   ·   %d/%d" % [role,setup.bars[hero].size(),Setup.LIMIT],Rect2(80,75,156,20),tint,13)
+	caption(item,"%s   ·   %d/%d" % [role,setup.bars[hero].size(),setup.limit()],Rect2(80,75,156,20),tint,13)
 	_wire(item,&"",hero)
 	for offset in [-1,1]:
 		var up: bool = offset < 0
 		var rect := Rect2(294,item.position.y + (0 if up else 53),38,48)
 		var control := button($Items,("Earlier" if up else "Later")+str(index),"↑" if up else "↓",rect,_move_member.bind(index,offset))
 		control.disabled = index+offset < 0 or index+offset >= setup.formation.size()
-		Inspect.hint(control,"Move " + hero + (" forward" if up else " back"))
+		Inspect.hint(control,"Move " + setup.hero_name(hero) + (" forward" if up else " back"))
 
 
 func _profession_controls() -> void:
@@ -275,12 +276,12 @@ func _profession_controls() -> void:
 	picker.add_theme_font_size_override("font_size",14)
 	picker.add_item("None")
 	picker.set_item_metadata(0,"")
-	for option in Setup.Build.OPTIONS:
+	for option in setup.catalog.professions:
 		if option == build.primary:
 			continue
 		var index := picker.item_count
 		picker.add_item(option.title)
-		picker.set_item_metadata(index,option.title)
+		picker.set_item_metadata(index,option.id)
 		if build.secondary == option:
 			picker.select(index)
 	style(picker)
@@ -306,7 +307,7 @@ func _adjust(key: String, step: int) -> void:
 
 func _weapon(index: int, picker: WeaponPicker) -> void:
 	var before: Array = setup.bars[active].duplicate()
-	if setup.set_weapon(active,picker.get_item_text(index)):
+	if setup.set_weapon(active,picker.get_item_id(index)):
 		_build_changed(before)
 
 
@@ -325,7 +326,7 @@ func _build_changed(before: Array) -> void:
 	filter = 0
 	$Filter.select(0)
 	scroll.scroll_vertical = 0
-	_save("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].weapon_source.weapon,setup.builds[active].weapon_source.weapon_time])
+	_save("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].equipped.title,setup.builds[active].equipped.attack_time])
 
 
 func _manual(id: StringName) -> void:
@@ -371,7 +372,7 @@ func _library() -> void:
 	var secondary := setup.builds[active].secondary
 	var ids := setup.rules.keys()
 	if secondary:
-		var preferred := ids.filter(func(id): return setup.rules[id].skill.profession == secondary.title)
+		var preferred := ids.filter(func(id): return setup.rules[id].skill.profession == secondary)
 		ids = preferred + ids.filter(func(id): return id not in preferred)
 	for id in ids:
 		var skill := setup.rules[id].skill
@@ -384,7 +385,7 @@ func _library() -> void:
 		if filter in [2,3,4] and not skill.relationships().has(StringName(FILTERS[filter].to_lower())):
 			continue
 		var description := Inspect.Content.summary(setup.builds[active].tuned(skill),setup.rules[id])
-		if not search.text.strip_edges().is_empty() and not (skill.title + " " + skill.profession + " " + description).containsn(search.text.strip_edges()):
+		if not search.text.strip_edges().is_empty() and not (skill.title + " " + (skill.profession.title if skill.profession else "") + " " + description).containsn(search.text.strip_edges()):
 			continue
 		var item := button(library,"Skill_"+str(id),"",Rect2(0,row*46,381,43),_toggle.bind(id))
 		_wire(item,id,active)
@@ -413,15 +414,15 @@ func _draw() -> void:
 		draw_style_box(frame(PANEL,EDGE),Rect2(span.x,116,span.y,480 if span.x == 368 else 613))
 	label(46,151,"Formation",21,IVORY,true)
 	label(46,533,"Front takes enemy attacks first.",16,MUTED)
-	label(46,507,"%d fights   ·   Camp every 10" % Setup.TABLE.length,15,GOLD)
+	label(46,507,"%d fights   ·   Camp every %d" % [Setup.TABLE.length, Setup.TABLE.camp_interval],15,GOLD)
 	box(46,555,286,1,EDGE)
 	var fight := setup.encounters[setup.encounter_index]
 	label(46,579,fight.title.to_upper(),15,PURPLE)
 	var lines := fight.preview(setup.level).split("\n")
 	for i in lines.size():
 		label(46,605+i*22,lines[i],15,IVORY if i < 2 else MINT)
-	label(386,139,"%s weapon" % active,15,IVORY,true)
-	label(515,139,"%.2fs" % setup.builds[active].weapon_source.weapon_time,13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(386,139,"%s weapon" % setup.hero_name(active),15,IVORY,true)
+	label(515,139,"%.2fs" % setup.builds[active].equipped.attack_time,13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
 	label(583,139,"Secondary profession",15,IVORY,true)
 
 	label(386,447,"Attributes   ·   %d points left" % setup.builds[active].remaining(),16,GOLD)

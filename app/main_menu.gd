@@ -14,9 +14,9 @@ var time := 0.0
 
 
 func _ready() -> void:
-	$Cleric.kind = "Cleric"
-	$Ranger.kind = "Ranger"
-	$Warrior.kind = "Warrior"
+	$Cleric.profile = preload("res://content/actors/cleric.tres")
+	$Ranger.profile = preload("res://content/actors/ranger.tres")
+	$Warrior.profile = preload("res://content/actors/warrior.tres")
 	$Art.draw.connect(_paint)
 	_buttons()
 

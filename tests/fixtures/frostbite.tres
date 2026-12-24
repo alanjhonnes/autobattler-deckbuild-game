@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+[ext_resource type="Script" path="res://combat/effects/periodic_damage_behavior.gd" id="periodic"]
+
+[sub_resource type="Resource" id="Tick"]
+script = ExtResource("periodic")
+
+[resource]
+script = ExtResource("script")
+id = &"fixture_frostbite"
+title = "Frostbite"
+tint = Color(0.4470588235294118, 0.7411764705882353, 1, 1)
+category = 2
+stacking = 2
+duration = 2.0
+priority = 20
+apply_event = &"poison"
+amount_mode = 2
+modifiers = {1: -0.1}
+behaviors = Array[ExtResource("behavior_type")]([SubResource("Tick")])

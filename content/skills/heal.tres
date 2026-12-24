@@ -4,14 +4,26 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="profession"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Devotion":1}
+
 [sub_resource type="Resource" id="Support"]
 script = ExtResource("3")
+amount_scaling = SubResource("Scale_0_amount")
 amount = 30
 
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
 id = &"heal"
-profession = "Cleric"
+profession = ExtResource("profession")
 title = "Heal"
 targets_ally = true
 timing = 1
@@ -20,4 +32,3 @@ cooldown = 3.0
 energy_cost = 9
 aftercast = 0.3
 effects = Array[ExtResource("2")]([SubResource("Support")])
-scaling = {"0.amount":{"Devotion":1}}

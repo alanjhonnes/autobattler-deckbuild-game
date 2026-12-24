@@ -1,0 +1,128 @@
+# Content authoring
+
+The game composes typed Godot Resources. Add content to [the catalog](../content/catalog.tres), then run validation and the relevant tests. Existing rendering motifs, effects, AI conditions, and status behaviors can be reused without adding skill/enemy ID cases.
+
+## Arenas
+
+To make another forest clearing, duplicate [forest.tscn](../content/arenas/forest.tscn) and [forest.tres](../content/arenas/forest.tres). Assign the new scene to the resource and give it a unique ID. In the 3D editor, move the markers under Grove, Canopy, Roots and Mushrooms. Adjust each marker’s radius, then set the scene’s detail seed and density. The generator builds the final geometry when the stage loads. The same seed and marker order reproduce the layout.
+
+Duplicate an existing mushroom marker to add a cluster. Negative Z puts it on the far bank and positive Z puts it among the faster foreground roots. The radius sets the size of the main cap and its pool of light. Enable **Amber** for warm light or leave it off for cyan. The cap, spores and lights travel together. Keep the center of the path clear and check the placement in both a walking preview and a six-unit fight.
+
+For a different location, duplicate [template.tscn](../content/arenas/template.tscn). Place prop scenes under Distance, Middle and Near. Keep the layer origins at zero. Each layer repeats its children across a 1280-unit span and moves by its own travel distance per fight. Use 1280 for props that need to settle at the same positions every time. For custom procedural geometry, extend [arena_scenery.gd](../combat/view/arena_scenery.gd) and register generated layers in `build()`. Keep live materials on the scene.
+
+The ground lies at Y = 0. A point at Z = 0 projects to screen Y = 392. Increasing Z by 100 moves it 25 pixels down. Try Z = −640 for the distance, −300 for the far edge of the path and 330 for foreground corners. Keep the center open and check that the near props stay clear of feet, labels and targeting rings during travel.
+
+The template’s Near layer draws in front of units. Enable **Foreground** on any other layer that should overlap them. For procedural scenery, call `mark_foreground(span)` after building its geometry. The two cameras share lights and the same lens shader. Preserve the input texture’s alpha in the lens so fighters show through gaps in the foreground.
+
+The arena resource selects the scene, sky, ground, lens, reflections, fireflies, pollen and ember sources. Sky shaders receive `drift`, ground and lens shaders receive `travel`, and the lens also receives the first layer’s offset as `shore`. Drive motion with the supplied `clock` so it pauses with battle. Use a spatial light function on surfaces that respond to spells.
+
+Preview any arena and existing encounter by file name, with no save changes. Use `still` to pause at setup, `walk` for the approach or omit the last argument for immediate combat.
+
+~~~powershell
+& $godot --path . --script tools/preview_arena.gd -- forest bombardier walk
+& $godot --path . --script tools/preview_arena.gd -- waystation mark_and_execute still
+~~~
+
+To schedule a location, duplicate [opening.tres](../content/arenas/opening.tres), set its inclusive fight range and level, and add it to Arena Ranges on [Battle](../app/battle.tscn). The first matching entry wins. Unassigned fights and standalone practice use the waystation. Leave Preview Arena empty for normal progression. Run the arena tests and run the battle effects test with graphics enabled to compare spell lighting on both surfaces.
+
+## Definition identity and ownership
+
+Give every unit, profession, weapon, skill, status, and encounter a unique, stable ID within its category. Display titles can change. Resource references connect authored content; IDs connect saves and historical events.
+
+PartySetup creates a persistent hero identity for each roster entry and an acquired-copy identity for each skill copy. Copies of the same definition can be assigned separately. Definitions and AI presets are read-only. Preparation tunes private copies, and each runtime skill slot owns its timer. Do not store HP, cooldowns, manual orders, or source attribution on a shared Resource.
+
+The practice pool still starts with one copy per available skill, and its skill limit remains five. Larger-capacity and repeated-copy cases are test fixtures, not a new acquisition or run-editor flow.
+
+## Complete example: Frostfang sentry
+
+The complete example lives in [tests/fixtures](../tests/fixtures/). It runs through the shipping simulator and view.
+
+| Resource | Configuration |
+| --- | --- |
+| [frostbite.tres](../tests/fixtures/frostbite.tres) | Ailment category, independent stacks, two-second duration, periodic damage behavior, owned attack-speed modifier |
+| [frostfang.tres](../tests/fixtures/frostfang.tres) | A hit followed by Frostbite only when that hit lands; damage scales with Strength |
+| [training_spear.tres](../tests/fixtures/training_spear.tres) | Independent weapon identity, 1.1-second attack time, existing sword rendering shape and thrust visual |
+| [sentry.tres](../tests/fixtures/sentry.tres) | Unit stats, that weapon, an existing actor profile, and Frostfang |
+| [extension_encounter.tres](../tests/fixtures/extension_encounter.tres) | The existing Warrior against the new sentry |
+
+To make this content available in a game catalog:
+
+1. Add its status, weapon, skill, unit, and encounter to the corresponding catalog arrays.
+2. Add a SkillRule preset to the reserve array if the skill should be offered in preparation.
+3. Add the weapon to a profession's permitted weapons if that profession should equip it. Keep the default weapon in the permitted list.
+4. Run the extensibility checks. The catalog does not discover folders or infer availability from a filename.
+
+The extensibility suite builds that catalog without changing the default practice offerings.
+
+## Skills and hit-dependent effects
+
+Create a SkillDefinition with a stable ID, timing, costs, optional profession/weapon requirements, a TargetSelector, and a SkillVisual. Effects execute in authored order while the recipient lives.
+
+Use HitEffect when a hit has linked consequences. Its hit field is usually a DamageEffect, and its on_hit array can apply an ailment or heal the caster. A prevented hit skips these child effects. A fully blocked but landed hit still applies its linked effects, preserving current practice behavior. Independent effects belong outside that group.
+
+DamageEffect supports base attack damage or an authored amount, optional bonus status, and consume/exploit behavior. ApplyStatusEffect applies a tag or buff. The Guard, protection, and periodic-status application modules configure potency/duration through the same underlying status lifecycle. CleanseEffect selects a status category and removes the newest eligible instances.
+
+Each effect provides its own description, glossary, validation, scalable parameters, and status relationships. The tooltip renderer does not enumerate effect classes.
+
+## Attribute and level scaling
+
+Attach AttributeScaling to the field it modifies: for example, amount_scaling on a DamageEffect or damage_per_second_scaling on a periodic-status effect. Timing uses cast_scaling and cooldown_scaling on the skill.
+
+Weights use the stable attribute keys declared by professions. The default multiplier is 1 + 0.1 × weighted rank, rounded to an integer. Timing resources explicitly configure the existing reduction curve and floor. Catalog validation rejects unknown attribute keys and nonfinite weights.
+
+There are no effect-index property paths. Reordering a skill's effects does not change their scaling targets. Tuning walks each distinct nested effect once, even when several groups reference it. A new effect implements tune, scaling_rules, and scaling_description for its own typed fields.
+
+DamageEffect.level_gain controls the basic attack's per-level increase. Enemy scaling calls each distinct effect's scale_enemy hook. Keep formulas and bounds with the owning Resource/module.
+
+ScoutingParameter references a skill, a stable effect key, and a typed parameter enum. It evaluates a private scaled copy. Set a key on the intended effect and bind its token in the encounter's scouting text; do not rely on the first damage effect in the encounter.
+
+## Statuses and modifiers
+
+StatusDefinition owns identity, category, stacking policy, default duration, behavior modules, presentation flags, and typed stat modifiers. StatusInstance owns source, potency, remaining ticks, and application order.
+
+Unique tags stay singular. Refresh policies update the existing instance. Independent stacks retain separate timers and ordering. Cleanse removes eligible instances newest first. Mitigation behaviors sort by declared priority and application order; Aegis resolves before Guard. Periodic damage retains its existing bypass behavior.
+
+Modifiers are queried from currently active instances using CombatStat.Type. Removal, expiry, consumption, death, and battle end therefore remove their contribution without an inverse mutation or leaked buff. Current action timing captures derived speed at activation.
+
+The periodic application module defaults to Poison but accepts another StatusDefinition, as Frostbite demonstrates. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
+
+## AI and targeting
+
+SkillRule combines a skill, manual-only setting, conditions, and ordered rankings. Current modules include health thresholds, missing status, a casting target, and front ally. Rankings support focus and lowest health; formation order breaks ties.
+
+Use the TargetSelector for anchor validation, automatic/manual anchor selection, recipient collection, and preview labels. Existing selectors implement single, self, rear, and all. Rear membership uses original formation slots. Group recipients lock at activation, and dead recipients are skipped at resolution.
+
+For a new condition, extend AICondition and implement matches, describe, validation, and any referenced status declarations. For a new selection shape, extend TargetSelector. Do not patch the party editor or simulator for an individual skill.
+
+## Visuals and formation
+
+ActorProfile chooses a finite silhouette renderer and supplies pixel scale, chest position, weapon anchor override, rank, and tint. WeaponDefinition supplies a drawing shape, ranged animation flag, tip, attack time, and attack visual.
+
+SkillVisual supplies motif, palette, light power, flight time, and icon shape. A basic attack may follow its equipped weapon's visual, or a unit may provide an explicit basic-attack override. The Bombardier uses such an override.
+
+FormationProfile stores party ranks and the currently supported spacing/depth presets. Combat targeting ranks are independent of scenery placement. The game still supports its existing party and encounter sizes.
+
+New content can select existing motifs and shapes through data. Entirely new art behavior may add a renderer module or extend a finite drawing switch. Display titles never select a renderer.
+
+## New mechanics and reaction hooks
+
+For an example of a new effect module, see [recover_on_hit.gd](../tests/fixtures/recover_on_hit.gd). It implements a caster heal using EffectContext, describes itself, and validates its amount. No simulator or tooltip dispatcher change is required.
+
+CombatReaction is a synchronous extension point on CombatantState. Hooks distinguish hit attempt, resolved hit, successful buff application, and completed action. Hit hooks are per hit/recipient; action completion runs once after all effects and before cooldown/aftercast completion. An interrupted/cancelled action does not emit action completion.
+
+Reactions use the originating EffectContext for controlled operations and retain source attribution. Their registration order is deterministic, and nested notifications are bounded. They must never subscribe to the view's presentation-event cursor.
+
+Playable passive slots, stance capacity, and dodge probability are separate future features. Tests use probes and forced outcomes to verify these interfaces.
+
+## Validation and verification
+
+Run from the project root with the installed Godot 4.8 console executable.
+
+~~~powershell
+$godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe'
+& $godot --path . --headless --editor --import --quit
+& $godot --path . --headless --script tests/run_tests.gd -- --suite=extensibility
+& $godot --path . --headless --script tests/extensibility_scene_test.gd
+~~~
+
+The main entry validates the default catalog before creating the setup. Validation reports the Resource path and field or missing reference. The full test command and scene checks are listed in [Code architecture](CODE_ARCHITECTURE.md#verification).

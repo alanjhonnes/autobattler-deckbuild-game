@@ -3,17 +3,23 @@
 [ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/skills/raid.tres" id="2"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="3"]
-[ext_resource type="Resource" path="res://content/skills/barrage.tres" id="4"]
 
-[sub_resource type="Resource" id="Charge"]
-script = ExtResource("3")
-skill = ExtResource("4")
+[ext_resource type="Resource" path="res://content/actors/bombardier.tres" id="appearance"]
+
+[ext_resource type="Resource" path="res://content/ai/barrage.tres" id="preset_barrage"]
+
+[ext_resource type="Resource" path="res://content/weapons/bombardier.tres" id="weapon"]
+
+[ext_resource type="Resource" path="res://content/visuals/bombardier_attack.tres" id="basic_visual"]
 
 [resource]
 script = ExtResource("1")
+basic_visual = ExtResource("basic_visual")
+weapon = ExtResource("weapon")
+id = &"Bombardier"
 title = "Bombardier"
+appearance = ExtResource("appearance")
 max_health = 245
 attack = 19
-weapon_time = 2.1
 basic_attack = ExtResource("2")
-priorities = Array[ExtResource("3")]([SubResource("Charge")])
+priorities = Array[ExtResource("3")]([ExtResource("preset_barrage")])

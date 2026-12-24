@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+motif = &"bolt"
+tint = Color(0.5333333333333333, 0.8509803921568627, 1, 1)
+power = 0.3
+flight = 16
+icon = &"sword"

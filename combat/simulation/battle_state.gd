@@ -2,8 +2,10 @@ class_name BattleState
 extends RefCounted
 
 const HZ := 60
+var encounter_id: StringName
 var title: String
 var party_size: int
+var active_capacity := 0
 var focus_id := -1
 var tick := 0
 var units: Array[CombatantState] = []
@@ -15,13 +17,18 @@ static func ticks(seconds: float) -> int:
 
 
 func _init(encounter: EncounterDefinition) -> void:
+	encounter_id = encounter.id
 	title = encounter.title
 	party_size = encounter.party.size()
+	active_capacity = encounter.loadout.active_slots if encounter.loadout else preload("res://content/loadout.tres").active_slots
 	for member in encounter.party:
-		units.append(CombatantState.new(member, units.size(), false))
+		var unit := CombatantState.new(member, units.size(), false)
+		unit.rear = units.size() > 0
+		units.append(unit)
 	for i in encounter.enemies.size():
 		var enemy := CombatantState.new(encounter.enemies[i], units.size(), true)
 		enemy.display_name = encounter.enemy_name(i)
+		enemy.rear = i > 0
 		units.append(enemy)
 	if encounter.opening_focus >= 0 and encounter.opening_focus < encounter.enemies.size():
 		focus_id = party_size + encounter.opening_focus
@@ -43,7 +50,7 @@ func carry_party_from(previous: BattleState) -> void:
 
 
 func is_rear(unit: CombatantState) -> bool:
-	return unit.id > (party_size if unit.hostile else 0)
+	return unit.rear
 
 
 func first_living(hostile: bool) -> CombatantState:

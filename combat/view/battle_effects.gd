@@ -5,7 +5,7 @@ extends Control
 const Visual = preload("res://combat/view/skill_visual.gd")
 const MAX_LIGHTS := 8
 const MAX_TAIL := 42
-const RESOLUTIONS := [&"hit", &"interrupt", &"protect", &"status", &"heal", &"cleanse", &"poison_tick", &"defeat"]
+const RESOLUTIONS := [BattleEvent.HIT, BattleEvent.INTERRUPT, BattleEvent.PROTECT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE, BattleEvent.DEFEAT]
 const MAJOR := [&"flame", &"mortar", &"eclipse", &"bloom", &"spiral", &"ward", &"sunrise"]
 
 class Pulse:
@@ -42,7 +42,6 @@ var lit := 0
 var clock := 0.0
 var tail := 0.0
 var walking := false
-var drift := 0.0
 var previous_clock := 0.0
 var time_offset := 0.0
 
@@ -56,20 +55,21 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	state = battle
 	cards = views
 	arena = stage
+	$Foreground.texture = arena.foreground.get_texture()
+	$Foreground.material = arena.material
 	styles.clear()
 	pulses.clear()
 	previous_clock = clock
 	time_offset = 0
 	tail = 0
-	drift = 0
 	walking = false
-	# Events store display titles. Resolve them within their own source's
+	# Resolve stable definition IDs within their own source's
 	# loadout, independently of the next skill the AI might already be using.
 	for unit in state.units:
 		var visuals := {}
 		for slot in unit.loadout.slots:
 			var skill := slot.definition
-			visuals[skill.title] = Visual.new(skill.id,unit.definition)
+			visuals[skill.id] = Visual.for_skill(skill,unit.definition)
 		styles.append(visuals)
 
 
@@ -82,25 +82,25 @@ func react(event: BattleEvent) -> void:
 		var other := pulses[i].event
 		if other.tick != event.tick:
 			break
-		if other.target_id == event.target_id and other.skill == event.skill:
-			if event.kind == &"poison_tick" or (other.actor_id == event.actor_id and other.kind == &"interrupt" and event.kind == &"hit"):
+		if other.target_id == event.target_id and other.skill_id == event.skill_id:
+			if event.kind == BattleEvent.PERIODIC_DAMAGE or (other.actor_id == event.actor_id and other.kind == BattleEvent.INTERRUPT and event.kind == BattleEvent.HIT):
 				return
 	var pulse := Pulse.new()
 	pulse.event = event
-	pulse.style = styles[event.actor_id].get(event.skill)
+	pulse.style = styles[event.actor_id].get(event.skill_id)
 	pulse.foot = cards[event.target_id].anchor
 	pulse.point = cards[event.target_id].actor.chest()
 	if pulse.style and pulse.style.motif == &"fangs":
 		# Separate simultaneous bites at the front unit without moving it.
 		var index := event.actor_id-state.party_size-1
 		pulse.point += Vector2(18*index,-19*index)
-	if event.kind == &"defeat":
+	if event.kind == BattleEvent.DEFEAT:
 		pulse.duration = MAX_TAIL
-	elif event.kind == &"poison_tick":
+	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
 		pulse.duration = 17
 	elif pulse.style and pulse.style.motif in MAJOR:
 		pulse.duration = 35
-	elif event.bonus or event.kind != &"hit":
+	elif event.bonus or event.kind != BattleEvent.HIT:
 		pulse.duration = 28
 	else:
 		pulse.duration = 19
@@ -109,7 +109,6 @@ func react(event: BattleEvent) -> void:
 
 func walk(progress: float, elapsed: float) -> void:
 	walking = progress < 1.0
-	drift = smoothstep(0,1,progress) * 1280.0
 	# Continue the weather from the last scene while combat waits at tick zero.
 	time_offset = previous_clock + elapsed
 	_frame(0)
@@ -136,7 +135,7 @@ func _frame(tick: float) -> void:
 		pulse.age = (tick-pulse.event.tick)/pulse.duration
 		if pulse.age >= 1.0:
 			pulses.remove_at(i)
-		elif pulse.style and pulse.event.kind != &"defeat":
+		elif pulse.style and pulse.event.kind != BattleEvent.DEFEAT:
 			var power := pulse.style.power * (1.0-smoothstep(.03,.87,pulse.age))
 			if pulse.event.bonus:
 				power *= 1.5
@@ -154,7 +153,7 @@ func _frame(tick: float) -> void:
 
 func _charge(unit: CombatantState) -> void:
 	var action := unit.action
-	var style: Visual = styles[unit.id][action.skill.title]
+	var style: Visual = styles[unit.id][action.skill.id]
 	var duration := maxi(1, action.due-action.started)
 	var left := action.due-state.tick
 	var c := Charge.new()
@@ -168,7 +167,7 @@ func _charge(unit: CombatantState) -> void:
 	c.strength = smoothstep(0,.33,c.progress) * (.65+.35*c.progress) if cast else 1.0-smoothstep(0,17,left-travel_ticks)
 	if flying:
 		c.strength *= smoothstep(0,1,float(left)/travel_ticks)
-	elif cards[unit.id].actor.weapon == "Bow":
+	elif cards[unit.id].actor.weapon and cards[unit.id].actor.weapon.shape == WeaponDefinition.Shape.BOW:
 		cards[unit.id].actor.draw_bow = smoothstep(0,.75,c.progress)
 	c.tip = cards[unit.id].actor.weapon_tip()
 	for id in action.target_ids:
@@ -226,7 +225,8 @@ func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: fl
 
 
 func _under() -> void:
-	$Ground.motes(clock,drift)
+	arena.world.draw_ambient($Ground,clock)
+	$Ground.motes(clock,arena.distance,arena.level)
 	for card in cards:
 		if card.unit.health > 0:
 			$Ground.footing(card.actor.position,card.unit,clock,card.focused)
@@ -237,6 +237,7 @@ func _under() -> void:
 
 
 func _over() -> void:
+	arena.world.draw_foreground($Bursts,clock)
 	for c in charges:
 		$Bursts.charge(c,clock)
 	for shot in shots:

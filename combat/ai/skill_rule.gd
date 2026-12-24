@@ -1,17 +1,25 @@
 class_name SkillRule
 extends Resource
-
 @export var manual_only := false
 @export var skill: SkillDefinition
-@export var avoid_status: StringName
-@export var interrupt_charge := false
-@export var lowest_health := false
-@export_range(0.0, 1.0) var max_health_ratio := 1.0
-
-
-func matches(target: CombatantState) -> bool:
-	if target.health_ratio() > max_health_ratio:
-		return false
-	if not avoid_status.is_empty() and target.has_status(avoid_status):
-		return false
-	return not interrupt_charge or (target.action != null and target.action.skill.timing == SkillDefinition.Timing.CAST)
+@export var conditions: Array[AICondition] = []
+@export var rankings: Array[TargetRanking] = [TargetRanking.new()]
+func matches(actor: CombatantState, target: CombatantState, state: BattleState) -> bool:
+	for condition in conditions:
+		if not condition.matches(actor, target, state):
+			return false
+	return true
+func prefers(actor: CombatantState, candidate: CombatantState, current: CombatantState, state: BattleState) -> bool:
+	if current == null:
+		return true
+	for ranking in rankings:
+		var next := ranking.score(actor, candidate, state)
+		var previous := ranking.score(actor, current, state)
+		if next != previous:
+			return next > previous
+	return false
+func describe() -> String:
+	var parts := PackedStringArray()
+	for condition in conditions:
+		parts.append(condition.describe())
+	return " · ".join(parts)

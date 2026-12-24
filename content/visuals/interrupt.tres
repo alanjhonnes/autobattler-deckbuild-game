@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+motif = &"shatter"
+tint = Color(0.5215686274509804, 0.7450980392156863, 1, 1)
+power = 0.95
+flight = 13
+icon = &"bow"

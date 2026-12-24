@@ -1,168 +1,126 @@
 # Code architecture
 
-Open this project in Godot 4.8 and press **F5**. Choose **Configure party** to edit the practice roster or **Quick start** to start an 80-fight adventure with the saved formation. Esc opens the menu during combat. Resume keeps the current battle in memory or loads the last completed encounter boundary after reopening. Editing the starting defaults leaves the active adventure intact. Space pauses or resumes, R restarts the route, and the speed button switches between 1× and 2×. Scroll over the battle log to review earlier actions.
+Open this project in Godot 4.8 and press **F5**. Configure the practice party or start an 80-fight adventure. Esc opens the menu, Space pauses, R restarts, and the speed button selects 1× or 2×. Resume retains a live suspended fight in memory or restores the last completed encounter boundary after reopening.
 
-Use [Game design](GAME_DESIGN.md) for gameplay decisions. Use this guide when adding content, changing combat code or reviewing a pull request. The sample values in `content/` exist to demonstrate the rules.
+Use [Game design](GAME_DESIGN.md) for confirmed gameplay decisions, [Content authoring](CONTENT_AUTHORING.md) to extend the game, and [Refactor notes](REFACTOR_NOTES.md) for the assessment and migration decisions.
 
-## Where a change belongs
+## Responsibilities
 
-| Path | Responsibility | Examples |
-| --- | --- | --- |
-| [app/](../app/) | Own the running battle and connect the scene to it | Entry scene, pause, speed, restart |
-| [party/](../party/) | Own practice setup, equipment rules and the party editor | Formation, skill library, transfers and priority order |
-| [combat/definitions/](../combat/definitions/) | Define typed Resource fields and queries | Skill timing, combatant stats, encounter slots |
-| [combat/effects/](../combat/effects/) | Resolve individual outcomes using a short-lived context | Damage, status application, interruption |
-| [combat/ai/](../combat/ai/) | Propose eligible actions using the equipped order and authored preferences | Avoid an existing Mark, interrupt a cast |
-| [combat/simulation/](../combat/simulation/) | Enforce the rules and own mutable state | Payment, activation, cooldown, events |
-| [combat/view/](../combat/view/) | Render existing state and events | Health bars, log, pixel characters, scenery |
-| [content/](../content/) | Store editable game data in local `.tres` files | Skills, units, encounters |
-| [assets/](../assets/) | Store imported media | `characters/`, `environments/`, `ui/icons/`, `ui/fonts/`, `vfx/`, `audio/music/`, `audio/sfx/` |
-| [tests/](../tests/) | Exercise the same combat code and scenes that ship | Headless checks, test Resources, Play smoke test |
+| Path | Owns |
+| --- | --- |
+| app/ | Screen composition, save I/O, battle phase transitions, inspectors |
+| party/ | Persistent hero/skill-copy identity, preparation, equipment, builds, route progression |
+| combat/definitions/ | Typed read-only Resource contracts and catalog validation |
+| combat/effects/ | Effect operations, descriptions, validation, status behavior modules |
+| combat/ai/ | Composable conditions and ordered target rankings |
+| combat/simulation/ | Mutable state, fixed-tick execution, legality, outcomes and synchronous reactions |
+| combat/view/ | Rendering state and value-only historical events |
+| content/ | Catalog, units, skills, weapons, professions, statuses, AI and visual profiles |
+| tests/ | Shipping-runtime checks, real scenes, and isolated extension fixtures |
 
-Keep scenes and their scripts together. Use snake_case for files, variables and methods, PascalCase for classes and nodes, and UPPER_SNAKE_CASE for constants. Use typed GDScript and typed exported Resources. Keep stable skill IDs separate from display names. Commit Godot-generated script UID files with their scripts.
+Keep scenes beside their scripts. Use typed GDScript, snake_case names, PascalCase classes, and UPPER_SNAKE_CASE constants. Commit generated script UID files. Do not introduce an autoload by default; compose services at their nearest common parent and document any exceptional independent lifetime.
 
-## Ownership and dependencies
+## Ownership and identity
 
-```text
-Main → MainMenu / PartyEditor → PartySetup.snapshot()
-Battle
-  ├─ creates BattleSimulation(encounter, policy)
-  │    ├─ BattleState → CombatantState → UnitSkillLoadout → SkillSlotState
-  │    ├─ PriorityAI.choose → ActionRules.allowed
-  │    └─ ActiveAction → SkillEffect.resolve → EffectContext → BattleEvent
-  └─ binds BattleView to current state and forwards new events
-```
+~~~text
+Main -> menu / party editor -> PartySetup.snapshot()
+Battle -> BattleSimulation
+  BattleState -> CombatantState -> UnitSkillLoadout -> SkillSlotState
+  SkillRule conditions/rankings + TargetSelector -> ActionRules
+  ActiveAction -> SkillEffect -> EffectContext -> typed outcomes
+  StatusInstance -> StatusBehavior -> controlled context operations
+  synchronous CombatReaction hooks
+  value-only BattleEvents -> view / metrics
+~~~
 
-**Authored data is shared.** Treat definitions, rules and effects as read-only for the lifetime of a fight. Two units can use one skill Resource. Each equipped slot gets its own cooldown. Future run inventory should give each acquired copy a separate identity and bind it to a slot between fights. Keep the shared skill ID as the reference to its definition.
+Definitions, conditions, effects, and profiles are shared and read-only during a fight. Private build/battle copies hold evaluated tuning. Unit, slot, action, status-instance, and aftercast objects hold mutable values. The simulator never depends on scene nodes, UI callbacks, animation, or a global event bus.
 
-**Route lifetime.** Main injects an [Adventure](../party/adventure.gd) into Battle. This RefCounted object owns the starting snapshot, current party, XP, completed count, camp flag and carried resources. PartySetup.route cycles from the chosen opener and fixes enemy levels at departure. The [progression Resource](../content/progression.tres) holds the reference tables. Its [script](../party/progression.gd) defines editable gains, route length, scaling factors and schedule rules. No autoloads are needed. Running battle.tscn alone still permits a single encounter for isolated tests. Battle coordinates the fight, victory recap and walk using scaled frame time. BattleSimulation.advance returns any time left after the terminal tick so a slow frame can cross phases without losing time. Defeat and the final victory stop the route. Pause and menu suspension also stop the transition clock.
+Definition IDs identify content and are separate from titles. PartySetup assigns persistent hero instance IDs and SkillCopy IDs, including distinct identities when a definition repeats. Its rules dictionary is indexed by copy ID, not by definition ID. Formation, ownership, bars, and manual reservations use those instance/copy identities.
 
-Each stage binds a fresh BattleState at tick zero. Adventure.resolve accepts each finished stage once. It awards XP, derives the new level, preserves missing HP and records energy, adrenaline and cooldown ticks by hero title and skill ID. Adventure.current rebuilds party definitions from base values. Adventure.apply_resources restores the pools before the view binds. Camp deliberately leaves the carry dictionary empty so normal initialization restores all heroes. BattleState.carry_party_from handles standalone practice tests that share immutable definitions. Each encounter owns its mutable state. Temporary effects, actions, orders and enemy state stay local to each fight. Recap and travel do not advance resource timers. Restart skips the handoff. The view animates scenery layers and actor offsets while the next fight waits. These offsets only affect presentation and pointer hit testing. Formation and targeting use the original slots. Orders issued during travel are held for the next combat tick. Per-encounter metrics exclude recap and travel. The [waystation](../combat/view/waystation.gd) renders a 3D quay and distant shore into a cached SubViewport. Travel scrolls the two spans at different rates. Camera3D projects each preset ground point into BattleView coordinates. Keep cards in roster order and draw actors from far to near. Pointer selection checks the nearest first.
+Current practice still offers one initial copy per available skill. The model and tests support multiple copies without shipping an acquisition feature. UnitSkillLoadout supplies independent timers per equipped binding. Route carry uses hero instance ID and binding ID; basic attacks use an explicit basic binding. Battle-local integer roster IDs remain the target/focus/event references within each encounter.
 
-**A battle owns its state.** The simulation and timers are `RefCounted` objects. Active actions hold a primary target index and the locked recipient indices within the battle’s stable roster. Defeated units stay in their slots. Each context lives for one resolution. Never store one on a Resource. Restart constructs a new battle and rebinds the view, including its log cursor. The speed control only scales elapsed time.
+## Authored content and rules
 
-**Scenes provide dependencies.** [Main](../app/main.gd) owns navigation, the editable [party setup](../party/party_setup.gd) and persistence. The practice save in `user://practice_party_v1.json` holds the selected encounter path, opening focus slot, formation, skill IDs in priority order, manual reservations and starting speed. Reject invalid or duplicate assignments before replacing the current setup. The save also includes starting level, weapons and per-attribute ranks. Legacy profession ranks are validated and refunded. Lowering the starting level refunds an over-budget hero’s allocation.
+[ContentCatalog](../combat/definitions/content_catalog.gd) explicitly registers definitions and reserve AI presets. [catalog.tres](../content/catalog.tres) is the practice composition root; adding a file to a directory does not automatically make it available. Setup accepts an injected catalog for fixtures and other compositions.
 
-**Checkpoints.** [SaveStore](../app/save_store.gd) writes full-precision JSON to a temporary file, verifies it, backs up the previous file and renames the temporary file. The separate `user://practice_party_v1.json.run` stores version 1, initial and current configurations, completed count, XP, pending camp and resources. Resume validates the XP schedule, roster and resource bounds. The loader tries the backup on invalid data and ignores temporary files. A terminal marker prevents resuming a completed adventure. In-memory suspension also retains outstanding actions.
+Validation checks identities, required references, timing/costs, scaling, status behavior, AI conditions, scouting parameters, and progression data. Main validates before creating the initial setup. Diagnostics identify the authored Resource and the offending field/reference.
 
-After victory 76, a level-one start has 140,600 XP. The checkpoint opens [camp](../app/camp.gd) with 200 points per hero. Confirming writes another checkpoint for fight 77 with the updated ranks. Reopening either checkpoint never replays the reward.
+[WeaponDefinition](../combat/definitions/weapon_definition.gd) owns weapon identity, timing, drawing shape, ranged flag, tip and attack visual. Professions refer to permitted/default weapons. Build.weapon_options and SkillDefinition.requirement provide the same equipment rules used by setup, restore, and action legality. Changing weapons or secondary professions releases incompatible skills and their manual reservations.
 
-[Battle](../app/battle.gd) takes a snapshot of the configured encounter and supplies a policy. A test can supply a different policy, as the passive test double does in [run_tests.gd](../tests/run_tests.gd). Keep AI preferences separate from legal activation rules. Manual commands use the same validation and payment path and bypass AI preferences.
+[LoadoutPolicy](../combat/definitions/loadout_policy.gd) owns active-slot capacity. The practice Resource remains five; command controls and routing use the policy. [FormationProfile](../combat/definitions/formation_profile.gd) and actor rank data own presentation placement for currently supported battles. The documented three-unit party cap remains.
 
-**Professions.** [ProfessionDefinition](../combat/definitions/profession_definition.gd) Resources describe the six professions, weapons and practice attributes. A hero’s primary comes from the authored combatant. PartySetup owns a mutable [ProfessionBuild](../party/profession_build.gd) per hero. Its optional secondary and rank allocation are stored under professions in the practice save. Missing data loads as no secondary and zero ranks. Restore validates candidate builds, budgets, dependencies and reservations before replacing live state.
+[Progression](../party/progression.gd) owns level budgets, rank prices, HP gains, fight schedule, camps and enemy growth. Its data is in content/progression.tres. DamageEffect.level_gain owns the authored basic attack's level increase. Scaling fields belong to effects or timing parameters and use AttributeScaling Resources. There are no effect-index parameter paths or central concrete-effect scaling switches. A visited traversal tunes shared nested effects once.
 
-ProfessionBuild.weapon_source references either the primary or secondary ProfessionDefinition. Its weapon name is saved alongside the ranks. Older saves use the primary by default. ProfessionBuild.configure copies the equipped weapon and its attack time into a combatant for both the editor preview and the route. Use PartySetup.set_weapon to switch equipment and release incompatible skills. SkillDefinition.requirement checks the required profession against both slots and compares the required weapon with the equipped type. Keep weapon and profession requirements on skill Resources. Use PartySetup.set_secondary to refund outgoing ranks and release skills through unequip. The editor preview and snapshot both call ProfessionBuild.tuned. SkillDefinition.scaling maps an effect index and field such as `0.amount` or a timing property such as `cast_time` to attribute weights. The build edits a private skill copy. Keep attribute names stable for saves. When reordering effects, update scaling indexes. The camp and setup panels share [attribute controls](../party/attribute_rows.gd). Combat still owns separate slot timers. Profession titles currently act as stable keys, so migrate saves before changing them.
+## Action execution and targeting
 
-### Floating tooltips
+BattleSimulation advances at BattleState.HZ, currently 60 ticks per simulated second. Each tick advances living unit timers and statuses, resolves due actions in stable roster order, then asks free living units for an action. Completion wins an interruption timing tie. A unit can start one action per tick.
 
-[Inspect](../app/inspect.gd) adapts [the RPG inspector](../../skill-node-roguelike-rpg/campaign/inspect.gd). Party setup and battle each own one CanvasLayer. Call `add_child(tips)` in the screen’s ready method. Add it after the other controls so Esc closes the top card before game commands run. Use one of these bindings whenever a control is built or its meaning changes.
+PriorityAI scans equipped rules in priority order, skipping manual-only entries, and considers the basic attack last. Conditions filter candidates; ordered rankings apply focus and health preferences. Equal rankings preserve formation order. Front-only protection is an explicit FrontCondition preset.
 
-```gdscript
-const Inspect = preload("res://app/inspect.gd")
-var tips := Inspect.new()
+TargetSelector owns anchor legality, default/manual anchor selection, recipient collection, and preview labels. SINGLE, SELF, REAR and ALL are current implementations. Rear membership uses original slots even after the front falls. Capture living group recipients in formation order at acceptance, then skip dead recipients without retargeting.
 
-func bind_control(control: Button) -> void:
-    Inspect.hint(control, "Move up", "Raise this skill’s priority.")
+ActionRules is a pure rejection query. It checks ownership-independent timing/readiness, requirements, legal target, effect eligibility and costs without mutating state. Queueing ignores waits managed by the simulator. Pending commands are per combatant; they replace valid previous orders without paying. When a unit becomes available, try its pending command before AI and revalidate. Invalidated orders emit a dropped event and release the AI on that tick.
 
-func bind_skill(control: Button, hero: CombatantState, rule: SkillRule) -> void:
-    var owner := "Equipped by " + hero.definition.title
-    Inspect.bind(control, Inspect.Content.describe(rule.skill, hero.definition, rule, rule.manual_only, owner))
-```
+Starting rechecks roster and equipped-slot ownership, pays once, and captures activation time from current derived stats. Weapon duration uses the equipped weapon and attack speed; cast duration uses cast speed. Positive durations round up to whole ticks. Instant actions resolve immediately. Effects run in order while each recipient lives.
 
-Keep one tooltip binding per control. The overlay handles pointer hover and keyboard focus. A 160 ms hover opens a card, a 130 ms handoff prevents flicker between controls, and a 220 ms grace period lets the pointer cross the gap. Use the optional `side` flag for lists that need adjacent rows to stay clickable. The [weapon picker](../party/weapon_picker.gd) provides an in-screen button for each option.
+A completed damaging weapon action earns one adrenaline for the entire action. Successful completion starts its slot cooldown and user aftercast. Timed actions wait for all aftercast delays; eligible instant skills can overlap them. An interruption retains costs, starts cooldown, and skips effects, adrenaline, completion reactions and aftercast. If every locked recipient has died, the action cancels.
 
-[Tooltip content](../app/tooltip_content.gd) receives a tuned skill from the setup build or the combatant’s equipped rule. Bind only display values. The inspector refreshes a changed preview even when the pointer stays still. A pinned card keeps a snapshot without retaining hero state. Adding a new effect requires updating the summary and any relevant glossary text. Use the actual effect values for durations and amounts.
+## Effects, statuses and reactions
 
-Keep the overlay through ordinary battle transitions and rebuilt party controls. Call `tips.reset()` before opening a different screen inside the same host. Hiding a suspended screen also clears its cards. Suppress temporary previews during skill transfers. Floating combat numbers remain in the battle view.
+SkillEffect is the execution/description/validation/scaling extension contract. Modules mutate state through EffectContext. HitEffect groups a hit with linked on-hit children. HitResult distinguishes a landed hit from a prevented hit, so the latter cannot apply linked poison or caster healing. Fully blocked, undodged hits retain current behavior.
 
-**Manual orders.** PartySetup tracks reserved skill IDs while the practice pool has one copy per skill. Snapshot duplicates each SkillRule before setting manual_only. PriorityAI skips these rules and retains the basic attack. The command bar only stores the current selection and aim. The battle controller routes input to BattleSimulation.queue_skill and cancel_pending. Each CombatantState owns one pending slot and target ID. Never store a pending order on a shared skill.
+StatusDefinition describes category, stacking/refresh, duration, behaviors, priority, presentation and typed stat modifiers. StatusInstance stores source, potency, remaining ticks and application sequence. Mark, Guard, Aegis and Poison use this same lifecycle. The previous flag/Guard/Aegis/poison-only stores are gone.
 
-ActionRules.rejection adapts the pure eligibility query from the RPG’s ActionRuntime. Submission checks the equipped slot, cooldown, target and costs without spending. A valid request replaces the previous order. On the next available tick, try the pending order before the AI. A timed order holds the unit through aftercast. An instant order can start during aftercast. Explicit targets stay fixed. Group actions collect living recipients at activation. Recheck eligibility, start through BattleSimulation.start and record manual starts in the log. If revalidation fails, emit a dropped event with the reason and allow the AI to choose on that tick. Defeat, battle end and restart discard pending orders.
+Aegis mitigation precedes Guard, which is consumed on the next damaging direct hit. Periodic damage bypasses that mitigation as before. Poison stacks tick independently and cleanse removes the newest eligible stacks. Death and battle end clear temporary state. Modifiers are derived from active instances, so expiry/removal cannot leave a stale contribution.
 
-**The presentation reads results.** The simulation has no dependency on a scene tree, node path, animation, camera, UI or global event bus. The view may read live state. It must never modify it or decide damage. Each [BattleEvent](../combat/simulation/battle_event.gd) stores values captured when the event occurred. The view consumes new entries once, in order. Avoid storing live model references in historical records.
+CombatReaction hooks execute synchronously inside simulation: hit attempt, hit resolution, successful buff application, and completed action. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. These are extension seams, not a playable passive/stance/dodge implementation.
 
-**Combat metrics.** [BattleMetrics](../combat/simulation/battle_metrics.gd) accumulates resolved events as BattleView advances its cursor, before log filtering. Bind creates a fresh accumulator. Hit events capture the Aegis source and the amount blocked by self-only Guard, so the view never reconstructs mitigation from current buffs. [PerformancePanel](../combat/view/performance_panel.gd) computes fight-wide rates from BattleState.tick and HZ. Main shares the last completed summary per practice encounter title across battle scenes. This comparison lasts for the session. Use stable IDs if encounter titles become localized or nonunique.
+## Presentation and historical events
 
-**Use no autoloads by default.** Compose dependencies at the nearest common parent. Only consider an autoload if a service must survive independently of all scene roots. Document its lifetime, reset behavior and test replacement before introducing one. A global script class name registers a type and creates no shared instance.
+BattleEvent captures IDs, display text and resolved values. Views consume new entries once in order. Their cursor never controls combat reactions. BattleMetrics folds the same results before log filtering, attributing mitigation through the event's captured mitigation entries.
 
-## How a skill resolves
+SkillVisual supplies motif, palette, light/flight settings and icon shape. ActorProfile supplies a finite silhouette and its anchors/tint/rank. WeaponDefinition supplies equipment rendering data. Basic attacks can follow weapon visuals, and a unit can explicitly override its basic visual. No actor title, weapon title, or individual skill ID selects behavior.
 
-1. [BattleSimulation](../combat/simulation/battle_simulation.gd) advances at 60 ticks per simulated second. It updates living units, expires protection and ticks individual Poison stacks, resolves due actions in roster order, then asks for new actions. A unit can start one action per tick. Instant actions resolve immediately when accepted.
-2. [PriorityAI](../combat/ai/priority_ai.gd) scans the automatic rules in order, followed by the basic attack. It returns a slot and target together. Attacks prefer a valid party focus, then the first eligible living opponent. Each candidate must satisfy the rule, so an interrupt can skip an idle escort. Ally skills select the first living ally unless the rule ranks eligible allies by health fraction. Equal fractions preserve formation order. The health threshold is an AI preference. [ActionRules](../combat/simulation/action_rules.gd) checks readiness, timing, target side, each effect’s `can_target` condition, aftercast and affordability without changing state.
-3. Starting an action rechecks eligibility and ownership, spends the full cost once and captures its timing. A weapon action uses weapon time divided by the product of attack speed and the skill speed multiplier. Cast time uses cast speed. Positive durations round up to whole ticks.
-4. At resolution, run the effects in order while the target lives. A damaging weapon action earns one adrenaline for the entire action. Successful completion starts the slot cooldown and any user aftercast. Instant actions can overlap independent aftercast delays. Timed actions wait for all of them.
-5. An interrupt must land before the target’s due tick. Cancelling a wind-up starts the cooldown and retains costs. It skips effects, rewards and aftercast. An action cancels if all locked recipients have died by resolution. Completion wins a timing tie. Stop when a side falls.
+Tooltips ask modules for descriptions, glossary and scaling text. Pinned inspection cards retain a value snapshot and a copied visual profile, not a live hero reference. ScoutingParameter refers to a stable effect key and typed parameter. It evaluates the same enemy scaling operation on a private copy.
 
-### Follow Execute through the code
+BattleView manages cards, log scrolling, telegraphs, selection, results and scenery. Scenery offsets affect presentation/hit testing while combat targeting uses original slots. Events and visual caches use stable IDs; metrics comparisons use encounter IDs.
 
-[Execute](../content/skills/execute.tres) costs one adrenaline. The Warrior first uses a basic attack to earn it. Mark can appear or disappear during the wind-up. [DamageEffect](../combat/effects/damage_effect.gd) checks at resolution and calls [EffectContext.hit](../combat/simulation/effect_context.gd) once. A marked hit combines 26 base damage and 30 bonus damage. The context removes Mark, clamps the actual health loss and records one hit. The next unmarked Execute deals 26 before clamping.
+The [shared arena](../combat/view/arena.gd) owns the camera, formation projection, ground plane and spell lights. Battle selects a presentation resource using the one-based fight number. The mounted scene stays in place across matching fights. Switching levels replaces its geometry and ambient settings before the walk begins. The saved completed count determines the destination on resume. See [arena authoring](CONTENT_AUTHORING.md#arenas).
 
-| Relationship | Configure | Expected behavior |
-| --- | --- | --- |
-| `produces` | `ApplyStatusEffect.status = Mark` | One Mark on that target |
-| `exploits` | Set a bonus status and amount, leave `consume` off | Bonus while present, preserves the status |
-| `consumes` | Set the same bonus fields and enable `consume` | Bonus once, removes the status |
+## Adventure and persistence
 
-Use `SkillDefinition.relationships()` for descriptions. Derive labels from the actual effects. The reference RPG’s `consumes` tag can also describe a non-removing interaction. Check behavior before translating tags.
+Main injects Adventure into Battle. Adventure owns the starting setup, current builds, completed count, XP, camps and carried resources. Routes fix enemy levels at departure. Each finished stage is accepted once. Ordinary victories preserve HP, energy, adrenaline and cooldowns by instance/binding identity. Level gains preserve missing HP on living heroes; fallen heroes stay down until camp.
 
-## Extend the example
+Camp restores resources through fresh combat-state initialization. Temporary effects and enemy state remain local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
 
-### Compose a skill in the Inspector
+Setup and run checkpoints use schema version 2. The default path is user://practice_party_v2.json and its .run companion. Version 1 is unsupported, and old files remain outside the new loading/writing paths. Restore validates candidates before replacing live state. SaveStore writes a temporary file, verifies it, backs up a valid previous file and renames. Menu tests use isolated paths.
 
-1. Create a `SkillDefinition` in `content/skills/`. Give it a unique ID and title, select Weapon, and set its speed multiplier above zero.
-2. Add a new `DamageEffect` with amount 12 followed by a new `ApplyStatusEffect` with status `Mark`. Save. Compare with [marked_shot.tres](../tests/fixtures/marked_shot.tres). Make nested effects unique before changing settings that should apply only to this skill.
-3. In a test copy of a combatant, add a `SkillRule` to `priorities`, assign the skill and drag the rule into order. Keep a free basic attack assigned. Use the test combatant in a copy of the encounter and set the Main node’s encounter field.
-4. Check the event order and remaining health. The saved fixture runs in [skill_effect_test.gd](../tests/skill_effect_test.gd).
+## Inspection controls
 
-### Introduce a new mechanic
+Party setup and battle each own an Inspect CanvasLayer. Add it after other controls so Esc dismisses inspection cards before game commands. Bind controls with Inspect.hint or Inspect.bind; keep one current binding per control. The overlay supports hover/focus previews, Alt locking, pinned comparisons, dragging and adjacent weapon rows.
 
-Extend [SkillEffect](../combat/effects/skill_effect.gd) in its own file. Export only configuration. Implement `resolve(context: EffectContext) -> void`. Add a small context operation if the effect needs a new capability. Implement `relationships()` when the outcome has a status interaction. The simulator dispatches all effects through the same method.
-
-For example, this test effect records a second status only after an earlier effect applies Burning.
-
-```gdscript
-class_name BurningProbe
-extends SkillEffect
-
-func resolve(context: EffectContext) -> void:
-	if context.has_status(&"Burning"):
-		context.apply_status(&"Ordered")
-```
-
-For production code, add tests for a matching and missing condition. Check that resolving twice leaves the authored effect unchanged. Avoid adding skill ID branches to the simulator or view.
-
-## Reference RPG and scope
-
-The loadout loop adapts [UnitSkillLoadout](../../skill-node-roguelike-rpg/scripts/systems/skill/unit_skill_loadout.gd). The activation and payment rules follow [ActionRuntime](../../skill-node-roguelike-rpg/scripts/systems/action/action_runtime.gd) and [UnitState](../../skill-node-roguelike-rpg/scripts/systems/units/unit_state.gd). The [AI evaluator](../../skill-node-roguelike-rpg/scripts/systems/ai/ai_rule_evaluator.gd) informed pure candidate checks. The reference links assume the projects are siblings. The running game uses only local scripts and Resources.
-
-The [RPG target selector](../../skill-node-roguelike-rpg/scripts/systems/ai/ai_target_selector.gd) informed candidate filtering and stable ordering. Encounter enemy slots can share a Resource. Each slot has its own state and roster ID. Use the ID for focus, events and actions. Numbered display names are presentation only. PartySetup stores an optional enemy slot for opening focus. BattleState converts that slot to a roster ID. BattleSimulation.set_focus accepts a living enemy ID or −1 to clear. Focus changes affect future automatic attacks only. Death clears the live order.
-
-SkillDefinition.Pattern supports SINGLE, SELF, REAR and ALL. Capture living recipients in formation order at acceptance. Rear membership uses original slots even after the front falls. Resolve each surviving recipient with a fresh EffectContext and finish the action once for cost, cooldown, aftercast and adrenaline. Guard is spent on the next damaging direct hit after Aegis. The view draws warnings from the active cast’s recipient list.
-
-The [Cleric](../content/units/cleric.tres) adapts the RPG’s [healing effect](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/heal_effect.gd), [category removal eligibility](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/remove_category_status_effect.gd), [health condition](../../skill-node-roguelike-rpg/scripts/systems/ai/conditions/ai_health_condition.gd) and [timed protection](../../skill-node-roguelike-rpg/scripts/data/skills/protective_enchantment.tres). Effects delegate mutations to EffectContext. CombatantState keeps Mark as a flag, Aegis as a reduction and timer, and Poison as an ordered array of independent stacks. Purify pops the newest stacks. Heal records actual HP restored. Aegis reduces direct hits before HP loss and leaves periodic damage unchanged. Defeat, battle end and restart clear temporary effects.
-
-PartySetup upgrades two-member practice saves by adding the default Cleric in the last rear slot before validating the full roster. The practice view supports three allies and one to three enemies. Extend its layout before adding more participants. Future work includes more ailment types and a full run editor. See [the design milestones](GAME_DESIGN.md#first-playable-in-godot).
+Keep the overlay during ordinary battle transitions and rebuilt controls. Reset it when changing screens inside one host. Hiding a suspended screen clears its cards. Suppress transient previews during skill transfers.
 
 ## Verification
 
-Run from the project root with Godot 4.8. On Windows use the console executable for reliable exit codes. Set `$godot` to your installed executable if the command resolves to another version.
+Run from the project root with Godot 4.8's console executable.
 
-```powershell
+~~~powershell
 $godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe'
-& $godot --version
 & $godot --path . --headless --editor --import --quit
 & $godot --path . --headless --script tests/run_tests.gd
 & $godot --path . --headless --script tests/battle_scene_test.gd
 & $godot --path . --headless --script tests/menu_test.gd
 & $godot --path . --headless --script tests/inspection_test.gd
-```
+& $godot --path . --headless --script tests/battle_effects_test.gd
+& $godot --path . --headless --script tests/arena_test.gd
+& $godot --path . --headless --script tests/extensibility_scene_test.gd
+~~~
 
-The runner exits nonzero on a failed check. Append `-- --fail-check` to the simulation command to verify the failure path. The simulation suite compares complete logs and final health at 24 and 144 FPS. The scene test verifies pause, speed, restart, event delivery, Mark and interrupt feedback. Run it without `--headless` and append `-- --capture` to save screenshots in `.godot/`.
+Use -- --suite=extensibility for focused extension checks. An unknown suite or zero checks fails. Append -- --fail-check to verify the runner's nonzero failure path.
 
-The inspection test covers mouse and keyboard previews, Alt locking, pinned comparisons, dragging, weapon selection, refreshed combat slots, Esc priority and screen changes. Run it with a window and `-- --capture` to inspect the screenshots in `.godot/`.
+The simulation suite compares event histories and final state at 24 and 144 FPS. Adventure checks exercise 80 boundaries, save/resource carry and automatic combat from levels 1, 10 and 20. Scene checks cover pause, speed, restart, targeting, feedback, menus, transfers, new-schema restore, backup recovery, inspection and VFX.
 
-The menu test checks drag and drop, transfers, search, filtering, save and reload, scene transitions and resume using an isolated test save. It reopens a pending camp, confirms spending, simulates a partial write and recovers a backup.
+The extension suite adds a data-authored enemy, weapon, skill and status in an injected catalog; checks rename-safe identities, repeated copies, scaling isolation, reactions, hit consequences and validation failures; and runs a new effect module without editing dispatchers. Its scene suite renders that content and exercises an eight-slot policy without enabling a new run-editor feature.
 
-[Adventure tests](../tests/adventure_test.gd) exercise the 80 boundaries with scripted outcomes, then run automatic combat from levels 1, 10 and 20. These runs use the default formation and priorities and spend available points in attribute order at setup and camp. Compare wins, simulated time, direct damage and healing when changing balance. A complete run demonstrates viability for those builds only.
-
-Finally press Play. Choose Configure party, select Hollow Crossing, restore the defaults and start the battle. Confirm the charged attack is interrupted, the first Execute consumes Mark and the next earns no bonus. Check Aegis blocked damage, Poison stacks, Purify and actual HP restored in the log. Restart during wind-up, during aftercast and after the result. Check for stale indicators, duplicated events and Godot errors.
+For visible captures, omit --headless and append -- --capture to the scene scripts. Inspect .godot/extension-proof.png and .godot/extension-eight-slots.png. Finally Play the normal game: test Mark/Execute, interruptions, Aegis/Guard, independent Poison/Purify, equipment previews, pause/restart, camp and resume. Watch for stale indicators, repeated events and Godot script errors.

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="script"]
+[ext_resource type="Resource" path="res://content/visuals/weapon_sword.tres" id="visual"]
+
+[resource]
+script = ExtResource("script")
+id = &"Two-handed sword"
+title = "Two-handed sword"
+attack_time = 1.6
+shape = 0
+ranged = false
+tip = Vector2(19,-34)
+visual = ExtResource("visual")

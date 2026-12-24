@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/arena_range.gd" id="1"]
+[ext_resource type="Resource" path="res://content/arenas/forest.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+first = 1
+last = 10
+level = ExtResource("2")

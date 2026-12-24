@@ -1,0 +1,41 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect_type"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="group"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="periodic"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling"]
+[ext_resource type="Resource" path="res://tests/fixtures/frostbite.tres" id="status"]
+[ext_resource type="Resource" path="res://content/visuals/venom_dart.tres" id="visual"]
+
+[sub_resource type="Resource" id="Scale"]
+script = ExtResource("scaling")
+weights = {&"Strength": 1.0}
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("damage")
+key = &"impact"
+amount = 7
+amount_scaling = SubResource("Scale")
+
+[sub_resource type="Resource" id="Frost"]
+script = ExtResource("periodic")
+status = ExtResource("status")
+damage_per_second = 2
+seconds = 2
+
+[sub_resource type="Resource" id="Group"]
+script = ExtResource("group")
+hit = SubResource("Hit")
+on_hit = Array[ExtResource("effect_type")]([SubResource("Frost")])
+
+[resource]
+script = ExtResource("script")
+id = &"fixture_frostfang"
+title = "Frostfang"
+timing = 1
+cast_time = 0.5
+cooldown = 1.0
+visual = ExtResource("visual")
+effects = Array[ExtResource("effect_type")]([SubResource("Group")])

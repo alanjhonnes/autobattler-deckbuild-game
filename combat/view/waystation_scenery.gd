@@ -11,8 +11,9 @@ const SLATE := Color("364960")
 const BRASS := Color("bd8150")
 
 
-func _begin(seed_value: int) -> void:
-	rng.seed = seed_value
+func _begin(seed_value := -1) -> void:
+	if seed_value >= 0:
+		rng.seed = seed_value
 	group = Node3D.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	mesh.set_uv(Vector2.ZERO)
@@ -298,6 +299,12 @@ func build_quay() -> Node3D:
 		_rushes(corner,69)
 	_rope(Vector3(0,265,-201),340,38)
 	_rope(Vector3(942,272,-201),338,59)
+	return _finish()
+
+
+func build_foreground() -> Node3D:
+	# Continue the quay's sequence so splitting the mesh preserves placement.
+	_begin()
 	for x in [22,1258]:
 		var p := Vector3(x,0,301)
 		_block(p,46,99,46,INK)

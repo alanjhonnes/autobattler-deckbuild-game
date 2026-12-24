@@ -1,0 +1,37 @@
+class_name StatusDefinition
+extends Resource
+
+enum Category { TAG, BUFF, AILMENT, CURSE, STANCE }
+enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
+@export var id: StringName
+@export var title: String
+@export var category := Category.TAG
+@export var stacking := Stacking.UNIQUE
+@export var duration := 0.0
+@export var priority := 0
+@export var prominent := false
+@export var tint := Color("b0dbff")
+@export var apply_event: StringName = BattleEvent.STATUS
+enum Amount { NONE, POTENCY, STACK_COUNT }
+@export var amount_mode := Amount.NONE
+@export var report_expiry := false
+@export var behaviors: Array[StatusBehavior] = []
+@export var modifiers: Dictionary[CombatStat.Type, float] = {}
+
+static func flag(identity: StringName) -> StatusDefinition:
+	var data := StatusDefinition.new()
+	data.id = identity
+	data.title = String(identity)
+	return data
+
+func validate() -> PackedStringArray:
+	var errors := PackedStringArray()
+	if category < 0 or category >= Category.size(): errors.append("unknown status category")
+	if stacking < 0 or stacking >= Stacking.size(): errors.append("unknown stacking policy")
+	if not is_finite(duration) or duration < 0: errors.append("invalid status duration")
+	for behavior in behaviors:
+		if not behavior: errors.append("null status behavior")
+		else: errors.append_array(behavior.validate())
+	for value in modifiers.values():
+		if not is_finite(value): errors.append("invalid stat modifier")
+	return errors

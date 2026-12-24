@@ -12,7 +12,7 @@ const EDITOR := preload("res://party/party_editor.tscn")
 const BATTLE := preload("res://app/battle.tscn")
 
 @export var encounter: EncounterDefinition
-var save_path := "user://practice_party_v1.json"
+var save_path := "user://practice_party_v2.json"
 var setup: Setup
 var screen: Control
 var suspended: Control
@@ -23,6 +23,8 @@ var last_results := {}
 
 
 func _ready() -> void:
+	var errors := Setup.CATALOG.validate()
+	assert(errors.is_empty(), "\n".join(errors))
 	setup = Setup.new(encounter)
 	if save_path:
 		for suffix in ["",".bak"]:
@@ -32,7 +34,7 @@ func _ready() -> void:
 				break
 		for suffix in ["",".bak"]:
 			var saved := Store.read(run_path + suffix)
-			if saved.get("finished") == true:
+			if saved.get("version") == 2 and saved.get("finished") == true:
 				break
 			if saved:
 				var candidate := Adventure.new(setup)

@@ -4,20 +4,45 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
 
+[ext_resource type="Resource" path="res://content/visuals/fireball.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="profession"]
+
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Fire Mastery":1}
+
+[sub_resource type="Resource" id="Scale_cast_time"]
+script = ExtResource("scaling_type")
+weights = {"Channeling":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
+amount_scaling = SubResource("Scale_0_amount")
 amount = 25
+
+[sub_resource type="Resource" id="Targeting"]
+script = ExtResource("selector")
+pattern = 2
 
 [resource]
 script = ExtResource("1")
+targeting = SubResource("Targeting")
+cast_scaling = SubResource("Scale_cast_time")
+visual = ExtResource("visual")
 id = &"fireball"
 title = "Fireball"
-profession = "Sorcerer"
+profession = ExtResource("profession")
 timing = 1
 cast_time = 1.25
 cooldown = 6
 energy_cost = 12
 aftercast = 0.35
-pattern = 2
 effects = Array[ExtResource("2")]([SubResource("damage")])
-scaling = {"0.amount":{"Fire Mastery":1},"cast_time":{"Channeling":1}}

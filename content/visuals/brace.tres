@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+motif = &"guard"
+tint = Color(0.6509803921568628, 0.8392156862745098, 0.9607843137254902, 1)
+power = 0
+flight = 0
+icon = &"shield"

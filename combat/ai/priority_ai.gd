@@ -1,6 +1,8 @@
 class_name PriorityAI
 extends RefCounted
 
+var _fallback := SkillRule.new()
+
 class Choice:
 	var slot: SkillSlotState
 	var target: CombatantState
@@ -24,18 +26,11 @@ func choose(actor: CombatantState, state: BattleState) -> Choice:
 
 
 func _select(actor: CombatantState, state: BattleState, slot: SkillSlotState, rule: SkillRule) -> CombatantState:
-	var skill := slot.definition
+	var preferences := rule if rule else _fallback
 	var best: CombatantState
 	for candidate in state.units:
-		if skill.pattern == SkillDefinition.Pattern.REAR and not state.is_rear(candidate):
+		if not ActionRules.allowed(actor, slot, candidate) or not preferences.matches(actor, candidate, state):
 			continue
-		if not ActionRules.allowed(actor, slot, candidate) or (rule and not rule.matches(candidate)):
-			continue
-		if not actor.hostile and not skill.targets_ally and candidate.id == state.focus_id:
-			return candidate
-		if best == null or (rule and rule.lowest_health and candidate.health_ratio() < best.health_ratio()):
+		if preferences.prefers(actor, candidate, best, state):
 			best = candidate
-		# Front-only support cannot spill onto the rear when the front is protected.
-		if skill.targets_ally and (not rule or not rule.lowest_health) and skill.pattern == SkillDefinition.Pattern.SINGLE:
-			return candidate if candidate == state.first_living(actor.hostile) else null
 	return best

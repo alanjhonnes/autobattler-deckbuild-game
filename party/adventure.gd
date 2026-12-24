@@ -15,7 +15,7 @@ var reward := 0
 func _init(setup: Setup) -> void:
 	assert(TABLE.valid())
 	initial = setup.serialize()
-	party = Setup.new(setup.source)
+	party = Setup.new(setup.source, setup.catalog)
 	restart()
 
 
@@ -41,12 +41,12 @@ func apply_resources(state: BattleState) -> void:
 		return
 	for i in state.party_size:
 		var unit := state.units[i]
-		var saved: Dictionary = resources[unit.definition.title]
+		var saved: Dictionary = resources[String(unit.definition.instance_id)]
 		unit.health = int(saved.hp)
 		unit.energy = saved.energy
 		unit.adrenaline = int(saved.adrenaline)
 		for slot in unit.loadout.slots:
-			slot.remaining = int(saved.cooldowns[slot.definition.id])
+			slot.remaining = int(saved.cooldowns[slot.binding_id])
 
 
 func resolve(stage: int, state: BattleState) -> void:
@@ -70,16 +70,16 @@ func resolve(stage: int, state: BattleState) -> void:
 		var unit := state.units[i]
 		var timers := {}
 		for slot in unit.loadout.slots:
-			timers[String(slot.definition.id)] = slot.remaining
+			timers[String(slot.binding_id)] = slot.remaining
 		var gain: int = TABLE.health_gain * (party.level - old) if unit.health else 0
-		resources[unit.definition.title] = {"hp": unit.health + gain, "energy": unit.energy,
+		resources[String(unit.definition.instance_id)] = {"hp": unit.health + gain, "energy": unit.energy,
 			"adrenaline": unit.adrenaline, "cooldowns": timers}
 
 
 func serialize() -> Dictionary:
 	if finished:
-		return {"version":1, "finished":true}
-	return {"version":1, "initial":initial, "party":party.serialize(), "completed":completed,
+		return {"version":2, "finished":true}
+	return {"version":2, "initial":initial, "party":party.serialize(), "completed":completed,
 		"xp":xp, "camp":at_camp, "resources":resources.duplicate(true)}
 
 
@@ -88,10 +88,10 @@ static func _integer(value: Variant, maximum: int) -> bool:
 
 
 func restore(data: Dictionary) -> bool:
-	if data.get("version") != 1 or not _integer(data.get("completed"), TABLE.length - 1):
+	if data.get("version") != 2 or not _integer(data.get("completed"), TABLE.length - 1):
 		return false
-	var start := Setup.new(party.source)
-	var saved := Setup.new(party.source)
+	var start := Setup.new(party.source, party.catalog)
+	var saved := Setup.new(party.source, party.catalog)
 	if not start.restore(data.get("initial")) or not saved.restore(data.get("party")):
 		return false
 	var count := int(data.completed)
@@ -113,7 +113,7 @@ func restore(data: Dictionary) -> bool:
 			return false
 		var alive := false
 		for unit in saved.snapshot().party:
-			var hero = carry.get(unit.title)
+			var hero = carry.get(String(unit.instance_id))
 			if not hero is Dictionary or not _integer(hero.get("hp"),unit.max_health) or not _integer(hero.get("adrenaline"),unit.max_adrenaline):
 				return false
 			alive = alive or hero.hp > 0
@@ -122,7 +122,7 @@ func restore(data: Dictionary) -> bool:
 			if not hero.get("cooldowns") is Dictionary:
 				return false
 			for slot in CombatantState.new(unit,0,false).loadout.slots:
-				if not _integer(hero.cooldowns.get(slot.definition.id), BattleState.ticks(slot.definition.cooldown)):
+				if not _integer(hero.cooldowns.get(slot.binding_id), BattleState.ticks(slot.definition.cooldown)):
 					return false
 		if not alive:
 			return false

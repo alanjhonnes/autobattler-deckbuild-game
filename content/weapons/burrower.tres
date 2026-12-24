@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="script"]
+[ext_resource type="Resource" path="res://content/visuals/bite.tres" id="visual"]
+
+[resource]
+script = ExtResource("script")
+id = &"natural_burrower"
+title = "Natural attack"
+attack_time = 1.3
+shape = 6
+ranged = false
+visual = ExtResource("visual")

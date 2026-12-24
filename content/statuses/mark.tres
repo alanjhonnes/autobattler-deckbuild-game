@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+
+[resource]
+script = ExtResource("script")
+id = &"Mark"
+title = "Mark"
+category = 0
+stacking = 0
+duration = 0
+priority = 0
+prominent = true
+apply_event = &"status"
+report_expiry = false
+behaviors = Array[ExtResource("behavior_type")]([])

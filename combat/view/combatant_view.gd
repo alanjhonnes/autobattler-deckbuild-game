@@ -36,12 +36,11 @@ func bind(data: CombatantState, place: Vector2, tint: Color) -> void:
 	accent = tint
 	actor.position = anchor
 	actor.light_mask = 2
-	actor.on_water = true
 	actor.enemy = unit.hostile
 	if compact:
 		actor.scale = Vector2(0.95,0.95)
-	actor.kind = unit.definition.title
-	actor.weapon = unit.definition.equipped_weapon
+	actor.profile = unit.definition.appearance if unit.definition.appearance else ActorProfile.new()
+	actor.weapon = unit.definition.equipment
 	$Overlay.draw.connect(_overlay)
 
 
@@ -73,34 +72,34 @@ func is_unit_at(point: Vector2) -> bool:
 
 
 func react(event: BattleEvent) -> void:
-	if event.kind == &"defeat" and event.target_id == unit.id:
+	if event.kind == BattleEvent.DEFEAT and event.target_id == unit.id:
 		fallen_at = event.tick
-	if event.kind == &"hit" and event.actor_id == unit.id:
+	if event.kind == BattleEvent.HIT and event.actor_id == unit.id:
 		attack = event.tick
-	if event.target_id != unit.id or event.kind not in [&"interrupt", &"hit", &"status", &"heal", &"protect", &"cleanse", &"poison_tick"]:
+	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.PROTECT, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE]:
 		return
-	if event.kind in [&"hit", &"interrupt"]:
+	if event.kind in [BattleEvent.HIT, BattleEvent.INTERRUPT]:
 		stagger = event.tick
-	if event.kind != &"poison_tick":
+	if event.kind != BattleEvent.PERIODIC_DAMAGE:
 		impact = event.tick
 	var message := event.detail
 	var message_color := GOLD
-	if event.kind == &"heal":
+	if event.kind == BattleEvent.HEAL:
 		message = "+%d HP" % event.amount
 		message_color = MINT
-	elif event.kind == &"protect":
-		message = "Aegis"
+	elif event.kind == BattleEvent.PROTECT:
+		message = event.status_title
 		message_color = BLUE
-	elif event.kind == &"cleanse":
+	elif event.kind == BattleEvent.CLEANSE:
 		message = "Purified"
 		message_color = MINT
-	elif event.kind == &"poison_tick":
-		message = "−%d Poison" % event.amount
+	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
+		message = "−%d %s" % [event.amount, event.status_title]
 		message_color = PURPLE
-	elif event.kind == &"hit":
+	elif event.kind == BattleEvent.HIT:
 		message = "−%d" % event.amount
 		message_color = IVORY if event.bonus == 0 else GOLD
-	elif event.kind == &"interrupt":
+	elif event.kind == BattleEvent.INTERRUPT:
 		message = "Interrupted"
 		message_color = MINT
 
@@ -138,13 +137,12 @@ func refresh(state: BattleState) -> void:
 		if caster.hostile and caster.action and caster.action.skill.timing == SkillDefinition.Timing.CAST:
 			if caster == unit or unit.id in caster.action.target_ids:
 				var cast := caster.action
-				warning = "%s  %.1fs" % [cast.skill.title,(cast.due-tick)/60.0]
+				warning = "%s  %.1fs" % [cast.skill.title,(cast.due-tick)/float(BattleState.HZ)]
 				warning_progress = float(tick-cast.started)/maxi(1,cast.due-cast.started)
 	current_target = state.units[unit.action.target_id].display_name if unit.action else ""
-	if unit.action and unit.action.skill.pattern == SkillDefinition.Pattern.REAR:
-		current_target = "Rear"
-	elif unit.action and unit.action.skill.pattern == SkillDefinition.Pattern.ALL:
-		current_target = "All allies" if unit.action.skill.targets_ally else "All foes"
+	if unit.action:
+		var selection := unit.action.skill.targeting.label(unit.action.skill.targets_ally)
+		if selection: current_target = selection
 	_animate()
 	queue_redraw()
 	$Overlay.queue_redraw()
@@ -152,7 +150,7 @@ func refresh(state: BattleState) -> void:
 
 func _animate() -> void:
 	actor.clock = popup_tick / BattleState.HZ
-	var melee := actor.weapon not in ["Staff","Wand","Scepter","Bow"] and actor.kind != "Bombardier"
+	var melee := not (actor.weapon and actor.weapon.ranged) and not actor.profile.ranged
 	var recovery := 1.0-smoothstep(0,15,popup_tick-attack)
 	var windup := 0.0
 	if unit.action and unit.action.skill.timing == SkillDefinition.Timing.WEAPON:
@@ -187,7 +185,7 @@ func _ribbon(x: float, y: float, radius: float, tint: Color) -> void:
 
 
 func _health(x: float, y: float) -> void:
-	var marked := unit.has_status(&"Mark")
+	var marked := _prominent() != null
 	var radius := 79 if unit.hostile and not compact else 63
 	var width := radius * 2.0 * unit.health_ratio()
 	var edge := MINT if focused else accent
@@ -209,28 +207,22 @@ func _overlay() -> void:
 	var top := y-28
 	if unit.health > 0:
 		_health(x,y)
-		var marked := unit.has_status(&"Mark")
+		var marked := _prominent() != null
 		if marked or focused:
 			var radius := 73 if marked and focused else 42
 			_ribbon(x,top-10,radius,Color("0b1022dc"))
 			if focused:
 				_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
 			if marked:
-				_caption(x+(33 if focused else 0),top-5,"◆ MARK",13,GOLD)
+				_caption(x+(33 if focused else 0),top-5,"◆ " + _prominent().definition.title.to_upper(),13,GOLD)
 			top -= 23
-		if unit.protection_ticks or unit.ailments or unit.guard:
-			var tags := PackedStringArray()
-			if unit.guard:
-				tags.append("Guard")
-			if unit.protection_ticks:
-				tags.append("Aegis %.1fs" % (unit.protection_ticks/60.0))
-			if unit.ailments:
-				tags.append("Poison ×%d" % unit.ailments.size())
+		var tags := _status_labels()
+		if not tags.is_empty():
 			var line := "  ".join(tags)
 			var px := 12 if tags.size() > 2 else 13
 			var half := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5
 			_ribbon(x,top-10,minf(88,half+12),Color("0b1022d9"))
-			_caption(x,top-5,line,px,Color("cbeb90") if tags.size() == 1 and unit.ailments else Color("b0dbff"))
+			_caption(x,top-5,line,px,Color("b0dbff"))
 			top -= 23
 		if warning:
 			_ribbon(x,top-13,76,Color("5b142bfa"))
@@ -307,14 +299,14 @@ func _draw() -> void:
 		status = "Defeated"
 	elif unit.action != null:
 		var a := unit.action
-		var seconds := (a.due-tick)/60.0
+		var seconds := (a.due-tick)/float(BattleState.HZ)
 		status = "%s → %s · %.1fs" % [a.skill.title,current_target,seconds]
 		ratio = float(tick-a.started)/maxi(1,a.due-a.started)
 	elif not unit.delays.is_empty():
 		var remaining := 0
 		for delay in unit.delays:
 			remaining = maxi(remaining,delay.remaining)
-		status = "Aftercast   ·   %.1fs" % (remaining/60.0)
+		status = "Aftercast   ·   %.1fs" % (remaining/float(BattleState.HZ))
 		tint = GOLD
 	label(14,101,status,13,tint)
 	box(14,109,266,3,LINE)
@@ -325,7 +317,7 @@ func _draw() -> void:
 		var slot := unit.loadout.get_slot(i)
 		var note := "✓"
 		if slot.remaining:
-			note = "%.1fs" % (slot.remaining/60.0)
+			note = "%.1fs" % (slot.remaining/float(BattleState.HZ))
 		elif unit.action and unit.action.slot == slot:
 			note = "…"
 		elif not unit.can_pay(slot.definition):
@@ -349,9 +341,33 @@ func _enemy_row() -> void:
 	box(8,21,278*unit.health_ratio(),3,tint)
 	var info := "Defeated" if not unit.health else ("Recovering" if unit.delays else "Ready")
 	if unit.action:
-		info = "%s → %s   %.1fs" % [unit.action.skill.title,current_target,(unit.action.due-tick)/60.0]
+		info = "%s → %s   %.1fs" % [unit.action.skill.title,current_target,(unit.action.due-tick)/float(BattleState.HZ)]
 	elif finished and unit.health:
 		info = "Survived"
 	label(9,40,info,13,ROSE if warning else MUTED)
 	if focused:
 		label(219,40,"FOCUS",12,MINT)
+
+
+
+func _prominent() -> StatusInstance:
+	for status in unit.statuses:
+		if status.definition.prominent: return status
+	return null
+
+
+func _status_labels() -> PackedStringArray:
+	var groups := {}
+	for status in unit.statuses:
+		if status.definition.prominent: continue
+		var id := status.definition.id
+		if not groups.has(id):
+			groups[id] = {"title": status.definition.title, "count": 0, "time": status.remaining, "timed": status.timed, "stacked": status.definition.stacking == StatusDefinition.Stacking.INDEPENDENT}
+		groups[id].count += 1
+	var labels := PackedStringArray()
+	for group in groups.values():
+		var text: String = group.title
+		if group.stacked: text += " ×%d" % group.count
+		elif group.timed: text += " %.1fs" % (group.time / float(BattleState.HZ))
+		labels.append(text)
+	return labels

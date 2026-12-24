@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="unit_type"]
+[ext_resource type="Resource" path="res://content/units/warrior.tres" id="hero"]
+[ext_resource type="Resource" path="res://tests/fixtures/sentry.tres" id="enemy"]
+
+[resource]
+script = ExtResource("script")
+id = &"fixture_encounter"
+title = "Extension proof"
+party = Array[ExtResource("unit_type")]([ExtResource("hero")])
+enemies = Array[ExtResource("unit_type")]([ExtResource("enemy")])

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/actor_profile.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+shape = 6
+chest_height = 45
+pixel_size = 4
+reverse = false
+shadow_radius = 51
+weapon_tip = Vector2(14,-10)
+ranged = false
+rank = 0
+tint = Color(0.8274509803921568, 0.6352941176470588, 0.9803921568627451, 1)

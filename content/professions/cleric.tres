@@ -2,9 +2,13 @@
 
 [ext_resource type="Script" path="res://combat/definitions/profession_definition.gd" id="1"]
 
+[ext_resource type="Resource" path="res://content/weapons/scepter.tres" id="weapon"]
+[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="weapon_type"]
+
 [resource]
 script = ExtResource("1")
+id = &"Cleric"
 title = "Cleric"
-weapon = "Scepter"
-weapon_time = 1.35
+default_weapon = ExtResource("weapon")
+weapons = Array[ExtResource("weapon_type")]([ExtResource("weapon")])
 attributes = PackedStringArray("Devotion", "Protection")

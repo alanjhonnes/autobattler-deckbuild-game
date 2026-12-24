@@ -1,28 +1,18 @@
 extends RefCounted
 
-## Local practice roster. Only identifiers and order are saved.
-const ALTERNATIVES := [
-	preload("res://content/encounters/bombardier.tres"),
-	preload("res://content/encounters/burrowers.tres")
-]
+const CATALOG = preload("res://content/catalog.tres")
+const VERSION := 2
 var encounters: Array[EncounterDefinition] = []
 const TABLE = preload("res://content/progression.tres")
 var level := 1
 var encounter_index := 0
 var opening_focus := -1
 
-const RESERVE := [
-	preload("res://content/skills/sweep.tres"),
-	preload("res://content/skills/brace.tres"),
-	preload("res://content/skills/keen_strike.tres"),
-	preload("res://content/skills/quick_strike.tres"),
-	preload("res://content/skills/heavy_blow.tres"),
-	preload("res://content/skills/venom_dart.tres"),
-	preload("res://content/skills/rally.tres"),
-	preload("res://content/skills/fireball.tres"),
-	preload("res://content/skills/silence.tres")
-]
-const LIMIT := 5
+var policy: LoadoutPolicy = CATALOG.loadout
+var catalog: ContentCatalog
+var starting_rules: Dictionary[StringName, SkillRule] = {}
+var copies: Dictionary[StringName, SkillCopy] = {}
+var defaults: Dictionary = {}
 const Build = preload("res://party/profession_build.gd")
 var builds: Dictionary[String, Build] = {}
 var source: EncounterDefinition
@@ -33,30 +23,46 @@ var reserved: Array[StringName] = []
 var bars: Dictionary = {}
 
 
-func _init(encounter: EncounterDefinition) -> void:
+func _init(encounter: EncounterDefinition, content: ContentCatalog = CATALOG) -> void:
+	catalog = content
 	source = encounter
+	policy = catalog.loadout
 	encounters.append(source)
-	encounters.append_array(ALTERNATIVES)
+	for fight in catalog.encounters:
+		if fight != source: encounters.append(fight)
 	for unit in source.party:
-		roster[unit.title] = unit
+		var key := String(unit.id)
+		var n := 2
+		while roster.has(key):
+			key = "%s#%d" % [unit.id, n]
+			n += 1
+		roster[key] = unit
+		defaults[key] = []
 		for rule in unit.priorities:
-			rules[rule.skill.id] = rule
-	for skill in RESERVE:
-		var rule := SkillRule.new()
-		rule.skill = skill
-		if skill.id == &"brace":
-			rule.avoid_status = &"Guard"
-		if skill.id == &"silence":
-			rule.interrupt_charge = true
-		if skill.id == &"rally":
-			rule.lowest_health = true
-			rule.max_health_ratio = 0.85
-		rules[skill.id] = rule
+			defaults[key].append(acquire(rule))
+	for rule in catalog.reserve:
+		acquire(rule)
+	starting_rules = rules.duplicate()
 	reset()
 
 
+func acquire(rule: SkillRule) -> StringName:
+	var key := rule.skill.id
+	var n := 2
+	while copies.has(key):
+		key = StringName("%s#%d" % [rule.skill.id, n])
+		n += 1
+	copies[key] = SkillCopy.new(key, rule)
+	rules[key] = rule
+	return key
+
+
+func limit() -> int:
+	return policy.active_slots
+
+
 func set_level(value: int) -> void:
-	level = clampi(value, 1, 20)
+	level = clampi(value, 1, TABLE.max_level)
 	for build in builds.values():
 		build.level = level
 		if build.remaining() < 0:
@@ -64,17 +70,20 @@ func set_level(value: int) -> void:
 
 
 func reset() -> void:
+	rules = starting_rules.duplicate()
+	copies.clear()
+	for identity in rules:
+		copies[identity] = SkillCopy.new(identity, rules[identity])
 	level = 1
 	opening_focus = -1
 	reserved.clear()
 	formation.clear()
 	bars.clear()
-	for unit in source.party:
-		builds[unit.title] = Build.new(unit.primary)
-		formation.append(unit.title)
-		bars[unit.title] = []
-		for rule in unit.priorities:
-			bars[unit.title].append(rule.skill.id)
+	builds.clear()
+	for key in roster:
+		builds[key] = Build.new(roster[key].primary, catalog.professions)
+		formation.append(key)
+		bars[key] = defaults[key].duplicate()
 
 
 func owner(id: StringName) -> String:
@@ -108,10 +117,10 @@ func restriction(hero: String, id: StringName) -> String:
 	if not rules.has(id) or not roster.has(hero):
 		return "Unknown skill or hero"
 	var build := builds[hero]
-	var reason := rules[id].skill.requirement(build.primary,build.secondary,build.weapon_source.weapon)
+	var reason := rules[id].skill.requirement(build.primary,build.secondary,build.equipped)
 	if reason:
 		return reason
-	if bars[hero].size() >= LIMIT and owner(id) != hero:
+	if bars[hero].size() >= limit() and owner(id) != hero:
 		return "Bar full"
 	return ""
 
@@ -147,12 +156,18 @@ func snapshot() -> EncounterDefinition:
 	var result := EncounterDefinition.new()
 	var fight := encounters[encounter_index]
 	result.opening_focus = opening_focus
+	result.loadout = policy
+	result.id = fight.id
 	result.title = fight.title
 	result.scouting = fight.scouting
+	result.scouting_parameters = fight.scouting_parameters
 	result.enemies.assign(fight.enemies)
 	for hero in formation:
 		var build := builds[hero]
 		var unit := build.configure(roster[hero])
+		unit.instance_id = StringName(hero)
+		unit.title = hero_name(hero)
+		unit.copy_ids.assign(bars[hero])
 		var order: Array[SkillRule] = []
 		for id in bars[hero]:
 			var rule := rules[id].duplicate() as SkillRule
@@ -171,11 +186,14 @@ func route(count: int = TABLE.length, practice := false) -> Array[EncounterDefin
 	for offset in count:
 		var template := encounters[(encounter_index + offset) % encounters.size()]
 		var fight := EncounterDefinition.new()
+		fight.loadout = policy
+		fight.id = template.id
 		fight.title = template.title
 		fight.scouting = template.scouting
+		fight.scouting_parameters = template.scouting_parameters
 		fight.opening_focus = opening_focus if offset == 0 else -1
 		fight.party.assign(first.party)
-		fight.enemy_level = clampi(TABLE.scheduled(level, offset) + template.level_offset, 1, 20)
+		fight.enemy_level = clampi(TABLE.scheduled(level, offset) + template.level_offset, 1, TABLE.max_level)
 		var scaled := {}
 		for enemy in template.enemies:
 			if not scaled.has(enemy):
@@ -189,23 +207,35 @@ func serialize() -> Dictionary:
 	var choices := {}
 	for hero in formation:
 		choices[hero] = builds[hero].serialize()
-	return {"level":level, "professions": choices, "reserved": reserved.duplicate(), "opening_focus": opening_focus, "encounter": encounters[encounter_index].resource_path, "formation": formation.duplicate(), "bars": bars.duplicate(true)}
+	var identities := {}
+	for key in copies:
+		identities[String(key)] = String(copies[key].rule.skill.id)
+	return {"version":VERSION, "copies":identities, "level":level, "professions": choices, "reserved": reserved.duplicate(), "opening_focus": opening_focus, "encounter": String(encounters[encounter_index].id), "formation": formation.duplicate(), "bars": bars.duplicate(true)}
 
 
 func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("formation") is Array or not data.get("bars") is Dictionary:
 		return false
-	# Upgrade the original two-member practice save without changing priorities.
-	if data.formation.size() == 2 and roster.has("Cleric") and not data.bars.has("Cleric") and not data.formation.has("Cleric"):
-		data = data.duplicate(true)
-		data.formation.append("Cleric")
-		data.bars["Cleric"] = []
-		for rule in roster["Cleric"].priorities:
-			data.bars["Cleric"].append(rule.skill.id)
+	if data.get("version") != VERSION or not data.get("copies") is Dictionary:
+		return false
+	var next_rules: Dictionary[StringName, SkillRule] = {}
+	var next_copies: Dictionary[StringName, SkillCopy] = {}
+	for key in data.copies:
+		if not key is String or key.is_empty() or not data.copies[key] is String:
+			return false
+		var preset: SkillRule
+		for current in rules.values():
+			if current.skill.id == data.copies[key]:
+				preset = current
+				break
+		if preset == null:
+			return false
+		next_rules[StringName(key)] = preset
+		next_copies[StringName(key)] = SkillCopy.new(StringName(key), preset)
 	if data.formation.size() != roster.size():
 		return false
 	var saved_level = data.get("level", 1)
-	if typeof(saved_level) not in [TYPE_INT, TYPE_FLOAT] or saved_level < 1 or saved_level > 20 or int(saved_level) != saved_level:
+	if typeof(saved_level) not in [TYPE_INT, TYPE_FLOAT] or saved_level < 1 or saved_level > TABLE.max_level or int(saved_level) != saved_level:
 		return false
 	var choices = data.get("professions",{})
 	if not choices is Dictionary:
@@ -219,20 +249,20 @@ func restore(data: Variant) -> bool:
 	for hero in data.formation:
 		if not hero is String or not roster.has(hero) or next.has(hero):
 			return false
-		var build := Build.new(roster[hero].primary)
+		var build := Build.new(roster[hero].primary, catalog.professions)
 		build.level = int(saved_level)
 		if not build.restore(choices.get(hero,{})):
 			return false
 		candidates[hero] = build
 		var bar = data.bars.get(hero)
-		if not bar is Array or bar.size() > LIMIT:
+		if not bar is Array or bar.size() > limit():
 			return false
 		next[hero] = []
 		for key in bar:
 			if typeof(key) not in [TYPE_STRING, TYPE_STRING_NAME]:
 				return false
 			var id := StringName(key)
-			if not rules.has(id) or seen.has(id) or rules[id].skill.requirement(build.primary,build.secondary,build.weapon_source.weapon) != "":
+			if not next_rules.has(id) or seen.has(id) or next_rules[id].skill.requirement(build.primary,build.secondary,build.equipped) != "":
 				return false
 			next[hero].append(id)
 			seen[id] = true
@@ -247,13 +277,16 @@ func restore(data: Variant) -> bool:
 		if not seen.has(id) or manual.has(id):
 			return false
 		manual.append(id)
+	var next_encounter := -1
+	for i in encounters.size():
+		if encounters[i].id == data.get("encounter", ""): next_encounter = i
+	if next_encounter < 0: return false
 	level = int(saved_level)
+	rules = next_rules
+	copies = next_copies
 	builds = candidates
 	reserved = manual
-	encounter_index = 0
-	for i in encounters.size():
-		if encounters[i].resource_path == data.get("encounter", ""):
-			encounter_index = i
+	encounter_index = next_encounter
 	opening_focus = -1
 	var focus = data.get("opening_focus",-1)
 	if typeof(focus) in [TYPE_INT,TYPE_FLOAT] and focus >= 0 and focus < encounters[encounter_index].enemies.size():
@@ -261,3 +294,14 @@ func restore(data: Variant) -> bool:
 	formation.assign(data.formation)
 	bars = next
 	return true
+
+
+func hero_name(identity: String) -> String:
+	var unit: CombatantDefinition = roster[identity]
+	var count := 0
+	var ordinal := 0
+	for key in roster:
+		if roster[key].id == unit.id:
+			count += 1
+			if key == identity: ordinal = count
+	return unit.title + (" " + str(ordinal) if count > 1 else "")

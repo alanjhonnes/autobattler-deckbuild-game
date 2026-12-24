@@ -84,7 +84,7 @@ func test_route(scene,view) -> void:
 		check(after.health == before.health and after.energy == before.energy and after.adrenaline == before.adrenaline,"resources carry through walk")
 		for j in before.loadout.slots.size():
 			check(after.loadout.slots[j].remaining == before.loadout.slots[j].remaining,"cooldowns carry through walk")
-		check(after.action == null and after.pending == null and after.ailments.is_empty(),"clear encounter effects")
+		check(after.action == null and after.pending == null and after.in_category(StatusDefinition.Category.AILMENT).is_empty(),"clear encounter effects")
 	var remaining: float = scene.walk_left
 	scene._pause()
 	scene._process(5)
@@ -162,11 +162,11 @@ func run() -> void:
 		view.refresh(scene.battle.events)
 		check(view.history.size() == count and panel.metrics.team.damage == damage,"no duplicates")
 		if tick == 60:
-			check(scene.battle.state.units[3].statuses.has(&"Mark"), "mark visible")
+			check(scene.battle.state.units[3].has_status(&"Mark"), "mark visible")
 		if tick == 145:
 			check(scene.battle.state.units[3].loadout.get_slot(0).remaining > 0, "enemy charge interrupted")
 		if tick == 182:
-			check(not scene.battle.state.units[3].statuses.has(&"Mark"), "Mark consumed")
+			check(not scene.battle.state.units[3].has_status(&"Mark"), "Mark consumed")
 		if tick == 1500:
 			check(scene.battle.state.outcome == "Victory", "completed")
 			check(is_equal_approx(panel.summary().dps,460.0*60/view.state.tick),"final DPS")
@@ -185,7 +185,7 @@ func run() -> void:
 		check(not panel.showing_log and panel.metrics.team.damage == 0,"meter reset")
 		check(view.cards.size() == 4 and view.history.is_empty() and scene.battle.state.tick == 0, "clean restart")
 		for unit in scene.battle.state.units:
-			check(unit.ailments.is_empty() and unit.protection_ticks == 0 and unit.statuses.is_empty() and unit.action == null and unit.delays.is_empty() and unit.health == unit.definition.max_health, "fresh unit")
+			check(unit.in_category(StatusDefinition.Category.AILMENT).is_empty() and unit.status_time(&"Aegis") == 0 and unit.statuses.is_empty() and unit.action == null and unit.delays.is_empty() and unit.health == unit.definition.max_health, "fresh unit")
 	check(view.previous.outcome == "Victory","previous attempt saved")
 	scene.pause_button.pressed.emit()
 	scene._process(1.0)
@@ -219,7 +219,7 @@ func run() -> void:
 						check(not other.is_unit_at(point),"distinct actor targets")
 		else:
 			scene._process(0.6)
-			check(view.state.units[0].ailments.size() == 3,"stacked bites")
+			check(view.state.units[0].in_category(StatusDefinition.Category.AILMENT).size() == 3,"stacked bites")
 			var front = view.cards[0]
 			check(front.popups.size() == 3,"three simultaneous hits have separate numbers")
 			view.refresh(scene.battle.events)
@@ -252,6 +252,9 @@ func run() -> void:
 		scene._process(90.0)
 		check(not view.state.outcome.is_empty(),"group encounter completes")
 	test_presentation_parity(scene)
+	scene.preview_arena = preload("res://content/arenas/forest.tres")
+	test_presentation_parity(scene)
+	scene.preview_arena = null
 	await test_route(scene,view)
 	scene.queue_free()
 	await process_frame

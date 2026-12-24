@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+[ext_resource type="Script" path="res://combat/effects/periodic_damage_behavior.gd" id="behavior"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("behavior")
+
+[resource]
+script = ExtResource("script")
+id = &"Poison"
+title = "Poison"
+tint = Color(0.6823529411764706, 0.9294117647058824, 0.40784313725490196, 1)
+category = 2
+stacking = 2
+duration = 5
+priority = 20
+apply_event = &"poison"
+amount_mode = 2
+report_expiry = false
+behaviors = Array[ExtResource("behavior_type")]([SubResource("Behavior")])

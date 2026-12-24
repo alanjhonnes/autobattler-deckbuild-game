@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/loadout_policy.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+active_slots = 5

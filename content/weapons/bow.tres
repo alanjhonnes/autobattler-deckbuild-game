@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="script"]
+[ext_resource type="Resource" path="res://content/visuals/weapon_bow.tres" id="visual"]
+
+[resource]
+script = ExtResource("script")
+id = &"Bow"
+title = "Bow"
+attack_time = 1.3
+shape = 1
+ranged = true
+tip = Vector2(21,-17)
+visual = ExtResource("visual")

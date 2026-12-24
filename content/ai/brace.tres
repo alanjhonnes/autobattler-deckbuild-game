@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Resource" path="res://content/skills/brace.tres" id="skill"]
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
+[ext_resource type="Script" path="res://combat/ai/missing_status_condition.gd" id="c0"]
+
+[ext_resource type="Resource" path="res://content/statuses/guard.tres" id="status"]
+
+[sub_resource type="Resource" id="C0"]
+script = ExtResource("c0")
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="Focus"]
+script = ExtResource("ranking")
+
+[resource]
+script = ExtResource("script")
+skill = ExtResource("skill")
+conditions = Array[ExtResource("ctype")]([SubResource("C0")])
+rankings = Array[ExtResource("ranking")]([SubResource("Focus")])

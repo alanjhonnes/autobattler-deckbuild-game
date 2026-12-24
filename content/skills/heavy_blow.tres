@@ -4,17 +4,25 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/heavy_blow.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Strength":1}
+
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
+amount_scaling = SubResource("Scale_0_amount")
 amount = 48
-
 
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
 id = &"heavy_blow"
 title = "Heavy Blow"
 weapon_speed = 0.85
 cooldown = 4.0
 adrenaline_cost = 2
 effects = Array[ExtResource("2")]([SubResource("Hit")])
-scaling = {"0.amount":{"Strength":1}}

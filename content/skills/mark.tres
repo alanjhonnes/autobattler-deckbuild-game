@@ -4,12 +4,27 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status_Mark"]
+
+[sub_resource type="Resource" id="Scale_cast_time"]
+script = ExtResource("scaling_type")
+weights = {"Marksmanship":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-status = &"Mark"
+status = ExtResource("status_Mark")
 
 [resource]
 script = ExtResource("1")
+cast_scaling = SubResource("Scale_cast_time")
+visual = ExtResource("visual")
 id = &"mark"
 title = "Mark"
 timing = 1
@@ -18,4 +33,3 @@ cooldown = 12.0
 energy_cost = 12
 aftercast = 0.65
 effects = Array[ExtResource("2")]([SubResource("Effect")])
-scaling = {"cast_time":{"Marksmanship":1}}

@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://combat/view/ink.gd" id="ink"]
 
 [ext_resource type="Script" path="res://combat/view/battle_view.gd" id="1"]
-[ext_resource type="Script" path="res://combat/view/waystation.gd" id="2"]
+[ext_resource type="Script" path="res://combat/view/arena.gd" id="2"]
 [ext_resource type="Script" path="res://combat/view/battle_effects.gd" id="fx"]
 [ext_resource type="Script" path="res://combat/view/effect_canvas.gd" id="canvas"]
 
@@ -33,6 +33,12 @@ projection = 1
 size = 394.0
 far = 5000.0
 
+[node name="Foreground" type="SubViewport" parent="Arena/Stage"]
+transparent_bg = true
+size = Vector2i(1280, 394)
+msaa_3d = 1
+render_target_update_mode = 0
+
 [node name="Field" type="Control" parent="."]
 clip_contents = true
 offset_top = 76.0
@@ -47,6 +53,9 @@ script = ExtResource("canvas")
 
 [node name="Actors" type="Node2D" parent="Field"]
 position = Vector2(0, -76)
+
+[node name="Foreground" type="TextureRect" parent="Field"]
+mouse_filter = 2
 
 [node name="Bursts" type="Node2D" parent="Field"]
 position = Vector2(0, -76)

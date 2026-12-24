@@ -40,7 +40,7 @@ func run(t) -> bool:
 	sim.queue_skill(0,1,0)
 	sim.queue_skill(1,0,4)
 	sim.step()
-	t.check(warrior.guard > 0 and warrior.pending == null and warrior.delays.size() == 1,"instant during aftercast")
+	t.check(warrior.status_value(&"Guard") > 0 and warrior.pending == null and warrior.delays.size() == 1,"instant during aftercast")
 	t.check(ranger.pending != null and not ranger.action,"timed order waits")
 	sim.state.units[4].health = 0
 	sim.state.units[4].clear_temporary()

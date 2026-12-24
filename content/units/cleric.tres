@@ -4,32 +4,22 @@
 [ext_resource type="Resource" path="res://content/professions/cleric.tres" id="primary"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
 [ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
-[ext_resource type="Resource" path="res://content/skills/heal.tres" id="heal"]
-[ext_resource type="Resource" path="res://content/skills/purify.tres" id="purify"]
-[ext_resource type="Resource" path="res://content/skills/aegis.tres" id="aegis"]
 
-[sub_resource type="Resource" id="Heal"]
-script = ExtResource("2")
-skill = ExtResource("heal")
-lowest_health = true
-max_health_ratio = 0.9
+[ext_resource type="Resource" path="res://content/ai/heal.tres" id="preset_heal"]
 
-[sub_resource type="Resource" id="Purify"]
-script = ExtResource("2")
-skill = ExtResource("purify")
-lowest_health = true
+[ext_resource type="Resource" path="res://content/ai/purify.tres" id="preset_purify"]
 
-[sub_resource type="Resource" id="Aegis"]
-script = ExtResource("2")
-skill = ExtResource("aegis")
-avoid_status = &"Aegis"
+[ext_resource type="Resource" path="res://content/actors/cleric.tres" id="appearance"]
+
+[ext_resource type="Resource" path="res://content/ai/aegis.tres" id="preset_aegis"]
 
 [resource]
 script = ExtResource("1")
+id = &"Cleric"
 title = "Cleric"
+appearance = ExtResource("appearance")
 primary = ExtResource("primary")
 max_health = 140
 max_energy = 65
-weapon_time = 1.35
-priorities = Array[ExtResource("2")]([SubResource("Heal"), SubResource("Purify"), SubResource("Aegis")])
+priorities = Array[ExtResource("2")]([ExtResource("preset_heal"), ExtResource("preset_purify"), ExtResource("preset_aegis")])
 basic_attack = ExtResource("3")

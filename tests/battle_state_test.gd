@@ -6,7 +6,7 @@ func run(t) -> bool:
 	var other: CombatantState = t.battle().state.units[0]
 	t.check(first.definition == other.definition, "shared definition")
 	first.health -= 10
-	first.statuses[&"Mark"] = true
+	first.apply_status(StatusDefinition.flag(&"Mark"), first.id)
 	first.loadout.get_slot(0).start_cooldown()
 	t.check(other.health == other.definition.max_health and other.statuses.is_empty(), "battle isolation")
 	t.check(other.loadout.get_slot(0).is_ready(), "independent cooldowns")

@@ -59,7 +59,7 @@ func run(t) -> bool:
 	bad.xp = 2000
 	t.check(not invalid.restore(bad),"reject unearned XP")
 	for hero in setup.formation:
-		for option in Setup.Build.OPTIONS:
+		for option in Setup.CATALOG.professions:
 			if option != setup.builds[hero].primary:
 				setup.set_secondary(hero,option.title)
 				var build := setup.builds[hero]
@@ -67,20 +67,20 @@ func run(t) -> bool:
 					t.check(build.adjust(key,1) and build.adjust(key,-1),"secondary refund " + key)
 	setup.reset()
 	var old := setup.serialize()
-	old.professions.Warrior = {"ranks":{"Warrior":3}}
-	t.check(setup.restore(old) and setup.builds.Warrior.remaining() == 13,"legacy refund")
+	old.version = 1
+	t.check(not setup.restore(old) and setup.builds.Warrior.remaining() == 13,"old schema rejected without changing state")
 	setup.set_level(20)
 	var start_at_cap := Run.new(setup)
 	t.check(start_at_cap.fights[0].enemy_level == 20 and TABLE.reward(20,0) == 0, "level 20 opening")
-	t.check(start_at_cap.fights[0].enemies[0].basic_attack.effects[0].amount == roundi(16 * TABLE.damage_factor(20)),"enemy attack scaled once")
+	t.check(start_at_cap.fights[0].enemies[0].basic_attack.effects[0].hit.amount == roundi(16 * TABLE.damage_factor(20)),"enemy attack scaled once")
 	var ranger := setup.builds.Ranger
 	for key in ranger.attributes():
 		for i in 20:
 			ranger.adjust(key,1)
 		var dart := ranger.tuned(setup.rules[&"venom_dart"].skill)
-		t.check(dart.effects[0].amount == 36 and dart.effects[1].damage_per_second == (3 if key == "Marksmanship" else 9),"independent dart scaling")
+		t.check(dart.effects[0].hit.amount == 36 and dart.effects[0].on_hit[0].damage_per_second == (3 if key == "Marksmanship" else 9),"independent dart scaling")
 	t.check(ranger.remaining() == 0 and setup.snapshot().party[0].max_health == 950,"max ranks")
-	t.check(t.ENCOUNTER.enemies[0].max_health == 460 and t.ENCOUNTER.enemies[0].basic_attack.effects[0].amount == 16,"enemy resources immutable")
+	t.check(t.ENCOUNTER.enemies[0].max_health == 460 and t.ENCOUNTER.enemies[0].basic_attack.effects[0].hit.amount == 16,"enemy resources immutable")
 	for level in [1,10,20]:
 		_simulate(t,level)
 	return true

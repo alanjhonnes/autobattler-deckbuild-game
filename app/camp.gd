@@ -21,7 +21,7 @@ func _ready() -> void:
 func _draw() -> void:
 	box(0,0,1280,800,Color("0b1220"))
 	label(90,80,"ADVENTURE    /    %d VICTORIES     ·     LEVEL %d" % [run_state.completed,run_state.party.level],16,GOLD)
-	label(90,139,"Final preparation" if run_state.completed == 76 else "Party camp",44,IVORY,true)
+	label(90,139,"Final preparation" if Adventure.TABLE.preparation_camp(run_state.completed) else "Party camp",44,IVORY,true)
 	label(90,177,"Everyone is back at full health and energy. Cooldowns cleared. Adrenaline reset.",18,MINT)
 	draw_style_box(frame(PANEL,EDGE),Rect2(90,282,1100,370))
 	label(123,333,"Attributes",24,IVORY,true)
@@ -47,7 +47,7 @@ func _refresh() -> void:
 	var party := run_state.party
 	for i in party.formation.size():
 		var hero := party.formation[i]
-		var text := "%s    ·    %d points left" % [hero,party.builds[hero].remaining()]
+		var text := "%s    ·    %d points left" % [party.hero_name(hero),party.builds[hero].remaining()]
 		var tab := button(content,hero,text,Rect2(90+i*370,206,360,56),_pick.bind(hero))
 		style(tab,false,hero == active)
 	var build := party.builds[active]
@@ -55,12 +55,7 @@ func _refresh() -> void:
 	var y := 360
 	for id in party.rules:
 		var skill := build.tuned(party.rules[id].skill)
-		var relevant := false
-		for weights in skill.scaling.values():
-			for key in weights:
-				if key in build.attributes():
-					relevant = true
-		if relevant and not skill.requirement(build.primary,build.secondary,build.weapon_source.weapon):
+		if not skill.scaling_description().is_empty() and not skill.requirement(build.primary,build.secondary,build.equipped):
 			var equipped: bool = id in party.bars[active]
 			caption(content,skill.title,Rect2(592,y,149,26),IVORY if equipped else MUTED,14)
 			caption(content,Rows.description(skill),Rect2(740,y,433,26),GOLD,14)

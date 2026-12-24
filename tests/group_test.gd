@@ -44,11 +44,11 @@ func run(t) -> bool:
 	var warrior := u[0]
 	t.check(not sim.start(warrior,warrior.loadout.get_slot(0),u[1]),"brace self only")
 	sim.start(warrior,warrior.loadout.get_slot(0),warrior)
-	t.check(warrior.guard == 12,"guard applied")
+	t.check(warrior.status_value(&"Guard") == 12,"guard applied")
 	var hit := EffectContext.new(0,u[3],warrior,u[3].definition.basic_attack,sim.events)
 	hit.hit(9,0,&"")
 	hit.hit(9,0,&"")
-	t.check(warrior.guard == 0 and warrior.health == 181,"one guard per hit")
+	t.check(warrior.status_value(&"Guard") == 0 and warrior.health == 181,"one guard per hit")
 	sim.set_focus(3)
 	u[3].health = 1
 	sim.start(warrior,warrior.loadout.get_slot(1),u[3])

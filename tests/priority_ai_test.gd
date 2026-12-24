@@ -22,7 +22,7 @@ func run(t) -> bool:
 		t.check(ai.choose(actor, sim.state).slot.definition.id == &"basic_attack", "cooldown fallback")
 		t.check(not ActionRules.allowed(actor, actor.loadout.slots.back(), actor), "invalid target")
 		data.priorities.reverse()
-	target.statuses[&"Mark"] = true
+	target.apply_status(StatusDefinition.flag(&"Mark"), target.id)
 	t.check(ai.choose(sim.state.units[1], sim.state).slot.definition.id == &"basic_attack", "avoid marked target")
 	sim.state.units[0].health = 0
 	sim.step()

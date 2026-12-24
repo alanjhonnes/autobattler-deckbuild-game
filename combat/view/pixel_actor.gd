@@ -10,8 +10,8 @@ const RED := Color("ba4151")
 const MINT := Color("60dab9")
 
 var enemy := false
-var kind := ""
-var weapon := ""
+var profile: ActorProfile = ActorProfile.new()
+var weapon: WeaponDefinition
 var lunge := 0.0
 var clock := 0.0
 var stride := 0.0
@@ -32,13 +32,13 @@ func _lift() -> int:
 
 
 func chest() -> Vector2:
-	var height := 90 if kind == "Hollow Warden" else (45 if kind == "Burrower" else 67)
+	var height := profile.chest_height
 	return position + Vector2(0,-height)*scale
 
 
 func _feet() -> Transform2D:
-	var pixels := 5 if kind == "Hollow Warden" else 4
-	var dir := -1 if enemy or kind == "Hollow Warden" else 1
+	var pixels := profile.pixel_size
+	var dir := -1 if enemy or profile.reverse else 1
 	return Transform2D(Vector2(dir*pixels,0),Vector2(0,pixels),Vector2(dir*lunge,0))
 
 
@@ -55,19 +55,11 @@ func _pose(pose: Transform2D) -> void:
 
 
 func weapon_tip() -> Vector2:
-	var tip := Vector2(19,-34)
-	match weapon:
-		"Bow": tip = Vector2(21-roundi(6*draw_bow),-17)
-		"Staff": tip = Vector2(13,-31)
-		"Scepter": tip = Vector2(13,-28)
-		"Wand": tip = Vector2(20,-26)
-		"Two-handed hammer": tip = Vector2(16,-30)
-	match kind:
-		"Hollow Warden": tip = Vector2(16,-29)
-		"Bombardier": tip = Vector2(19,-12)
-		"Burrower": tip = Vector2(14,-10)
-		"Escort": tip = Vector2(17,-32)
-	if not enemy:
+	var tip := weapon.tip if weapon else Vector2(19,-34)
+	if weapon and weapon.shape == WeaponDefinition.Shape.BOW:
+		tip.x -= roundi(6*draw_bow)
+	if profile.weapon_tip != Vector2.ZERO and (weapon == null or weapon.shape == WeaponDefinition.Shape.NONE): tip = profile.weapon_tip
+	if not enemy or (weapon and weapon.shape != WeaponDefinition.Shape.NONE):
 		tip = _grip()*tip
 	return position + (_body()*tip)*scale
 
@@ -112,7 +104,7 @@ func _draw() -> void:
 		_sprite()
 		reflecting = false
 	draw_set_transform(_feet().origin,0,Vector2(1,0.24))
-	var radius := 68 if kind == "Hollow Warden" else 51
+	var radius := profile.shadow_radius
 	var shade := 1.0 if alive else 1.0-dissolve
 	for i in 5:
 		draw_circle(Vector2(0,5),radius+10-i*5,Color("03091a",.22*shade))
@@ -130,20 +122,23 @@ func _sprite() -> void:
 		block(foot,-3-step_y,7,3,OUT)
 		block(foot+1,-3-step_y,5,1,STEEL)
 	_pose(_body())
-	if kind == "Bombardier":
+	if profile.shape == ActorProfile.Shape.BOMBARDIER:
 		_bombardier()
-	elif kind == "Burrower":
+	elif profile.shape == ActorProfile.Shape.BURROWER:
 		_burrower()
-	elif kind == "Escort":
+	elif profile.shape == ActorProfile.Shape.ESCORT:
 		_escort()
-	elif kind == "Ranger":
+	elif profile.shape == ActorProfile.Shape.RANGER:
 		_ranger()
-	elif kind == "Cleric":
+	elif profile.shape == ActorProfile.Shape.CLERIC:
 		_cleric()
-	elif kind == "Hollow Warden":
+	elif profile.shape == ActorProfile.Shape.WARDEN:
 		_warden()
 	else:
 		_warrior()
+
+	if profile.shape >= ActorProfile.Shape.WARDEN and weapon and weapon.shape != WeaponDefinition.Shape.NONE:
+		_held_weapon(WeaponDefinition.Shape.NONE)
 
 
 func _cleric() -> void:
@@ -167,33 +162,33 @@ func _cleric() -> void:
 	block(-1,-31,6,1,GOLD)
 	armor(-9,-17,5,6,silk)
 	armor(6,-17,7,4,silk)
-	_held_weapon("Scepter")
+	_held_weapon(WeaponDefinition.Shape.SCEPTER)
 
 
-func _held_weapon(default_type: String) -> void:
+func _held_weapon(default_type: WeaponDefinition.Shape) -> void:
 	_pose(_body()*_grip())
-	match weapon if weapon else default_type:
-		"Two-handed sword":
+	match weapon.shape if weapon else default_type:
+		WeaponDefinition.Shape.SWORD:
 			_sword()
-		"Bow":
+		WeaponDefinition.Shape.BOW:
 			_bow()
-		"Scepter":
+		WeaponDefinition.Shape.SCEPTER:
 			_scepter()
-		"Two-handed hammer":
+		WeaponDefinition.Shape.HAMMER:
 			armor(12,-29,3,24,Color("925135"))
 			armor(5,-31,17,8,STEEL)
 			armor(4,-32,4,10,LIGHT)
 			armor(19,-32,4,10,LIGHT)
 			block(12,-31,3,8,GOLD)
 			armor(11,-17,5,4,DARK)
-		"Staff":
+		WeaponDefinition.Shape.STAFF:
 			armor(12,-30,3,27,Color("934431"))
 			for x in [8,16]:
 				armor(x,-31,3,7,GOLD)
 			armor(11,-33,5,7,Color("ff6936"))
 			block(12,-32,2,4,Color("fff3aa"))
 			armor(11,-17,5,4,DARK)
-		"Wand":
+		WeaponDefinition.Shape.WAND:
 			for i in 11:
 				block(10+i,-15-i,4,3,OUT)
 				block(11+i,-15-i,2,2,GOLD)
@@ -234,7 +229,7 @@ func _warrior() -> void:
 	block(-7,-21,13,2,RED)
 	armor(-9,-21,8,6,LIGHT)
 	armor(5,-18,6,4,STEEL)
-	_held_weapon("Two-handed sword")
+	_held_weapon(WeaponDefinition.Shape.SWORD)
 	armor(-9,-16,6,7,DARK)
 	block(-9,-14,6,1,GOLD)
 
@@ -269,7 +264,7 @@ func _ranger() -> void:
 	block(-6,-21,12,3,MINT)
 	armor(4,-19,9,4,Color("357475"))
 	armor(-7,-18,5,6,Color("754736"))
-	_held_weapon("Bow")
+	_held_weapon(WeaponDefinition.Shape.BOW)
 
 
 func _bow() -> void:
@@ -307,15 +302,16 @@ func _warden() -> void:
 		armor(side*9-4,-24,8,6,DARK)
 		block(side*9-3,-24,6,1,GOLD)
 		armor(side*10-3,-17,6,8,Color("3d3861"))
-	block(14,-33,3,33,OUT)
-	block(15,-33,1,31,GOLD)
-	block(12,-17,6,4,STEEL)
-	for i in 9:
-		block(10-i/3,-34+i,12+i/2,1,DARK)
-		block(20+i/3,-34+i,2,1,LIGHT)
-		block(10-i/3,-34+i,1,1,violet)
-	block(14,-34,3,10,GOLD)
-	block(14,-31,3,4,Color("de86ff"))
+	if weapon == null or weapon.shape == WeaponDefinition.Shape.NONE:
+		block(14,-33,3,33,OUT)
+		block(15,-33,1,31,GOLD)
+		block(12,-17,6,4,STEEL)
+		for i in 9:
+			block(10-i/3,-34+i,12+i/2,1,DARK)
+			block(20+i/3,-34+i,2,1,LIGHT)
+			block(10-i/3,-34+i,1,1,violet)
+		block(14,-34,3,10,GOLD)
+		block(14,-31,3,4,Color("de86ff"))
 
 
 func _escort() -> void:
@@ -328,9 +324,10 @@ func _escort() -> void:
 	block(3,-19,10,12,Color("773c7a"))
 	block(7,-19,2,12,GOLD)
 	block(3,-14,10,2,GOLD)
-	block(16,-29,2,28,OUT)
-	block(16,-32,2,7,LIGHT)
-	block(15,-30,4,4,STEEL)
+	if weapon == null or weapon.shape == WeaponDefinition.Shape.NONE:
+		block(16,-29,2,28,OUT)
+		block(16,-32,2,7,LIGHT)
+		block(15,-30,4,4,STEEL)
 
 
 func _bombardier() -> void:
@@ -343,10 +340,13 @@ func _bombardier() -> void:
 		block(x,-27,4,4,GOLD)
 		block(x+1,-26,2,2,RED)
 	armor(-10,-18,7,9,DARK)
-	armor(2,-17,14,10,STEEL)
-	armor(11,-19,8,14,DARK)
-	block(16,-17,3,10,GOLD)
-	block(12,-15,3,6,OUT)
+	if weapon == null or weapon.shape == WeaponDefinition.Shape.NONE:
+		armor(2,-17,14,10,STEEL)
+		armor(11,-19,8,14,DARK)
+		block(16,-17,3,10,GOLD)
+		block(12,-15,3,6,OUT)
+	else:
+		armor(5,-18,6,4,STEEL)
 	block(-10,-28,2,5,GOLD)
 	block(-11,-30,4,3,RED)
 

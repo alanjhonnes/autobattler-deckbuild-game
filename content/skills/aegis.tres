@@ -4,15 +4,27 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/protection_effect.gd" id="3"]
 
+[ext_resource type="Resource" path="res://content/visuals/aegis.tres" id="visual"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="profession"]
+
+[sub_resource type="Resource" id="Scale_0_reduction"]
+script = ExtResource("scaling_type")
+weights = {"Protection":1}
+
 [sub_resource type="Resource" id="Support"]
 script = ExtResource("3")
+reduction_scaling = SubResource("Scale_0_reduction")
 duration = 6.0
 reduction = 6
 
 [resource]
 script = ExtResource("1")
+visual = ExtResource("visual")
 id = &"aegis"
-profession = "Cleric"
+profession = ExtResource("profession")
 title = "Aegis"
 targets_ally = true
 timing = 1
@@ -21,4 +33,3 @@ cooldown = 9.0
 energy_cost = 10
 aftercast = 0.3
 effects = Array[ExtResource("2")]([SubResource("Support")])
-scaling = {"0.reduction":{"Protection":1}}

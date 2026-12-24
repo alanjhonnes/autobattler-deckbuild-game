@@ -11,7 +11,7 @@ func run(t) -> bool:
 	var support := EffectContext.new(0,u[2],u[0],u[2].definition.basic_attack,sim.events)
 	var incoming := EffectContext.new(0,u[3],u[0],u[3].definition.basic_attack,sim.events)
 	support.protect(6,6.0)
-	u[0].guard = 12
+	u[0].apply_status(preload("res://content/statuses/guard.tres"), 0, 12)
 	incoming.hit(15,0,&"")
 	incoming.hit(10,0,&"")
 	support.heal(30)
