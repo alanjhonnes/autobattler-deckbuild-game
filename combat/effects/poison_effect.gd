@@ -42,6 +42,8 @@ func describe() -> String:
 
 
 func glossary() -> String:
+	if status.stacking == StatusDefinition.Stacking.REFRESH:
+		return "%s deals %d damage per second for %d seconds. Reapplying refreshes the duration." % [status.title, damage_per_second, seconds]
 	return "%s deals %d damage per second for %d seconds per stack." % [status.title, damage_per_second, seconds]
 
 

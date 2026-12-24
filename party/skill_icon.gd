@@ -9,6 +9,25 @@ func _draw() -> void:
 	draw_rect(Rect2(-20,-20,40,40),Color("0c1526"))
 	draw_rect(Rect2(-20,-20,40,40),Color(color,0.54),false,1)
 	match visual.icon:
+		&"ward":
+			draw_arc(Vector2.ZERO,12,0,TAU,32,color,2,true)
+			draw_rect(Rect2(-2,-8,4,16),color)
+			draw_rect(Rect2(-7,-4,14,4),color)
+		&"barrier":
+			for r in [7,13]:
+				draw_arc(Vector2(0,5),r,PI,TAU,24,color,2,true)
+			draw_line(Vector2(-14,8),Vector2(14,8),color,2)
+		&"lance":
+			draw_colored_polygon(PackedVector2Array([Vector2(-13,13),Vector2(1,-6),Vector2(13,-14),Vector2(7,-1)]),color)
+			draw_line(Vector2(-13,4),Vector2(-5,-5),color,2)
+		&"hex":
+			draw_polyline(PackedVector2Array([Vector2(-14,0),Vector2(0,-9),Vector2(14,0),Vector2(0,9),Vector2(-14,0)]),color,2,true)
+			draw_circle(Vector2.ZERO,5,color)
+			draw_line(Vector2(0,-3),Vector2(0,3),Color("11142b"),2)
+		&"drain":
+			draw_circle(Vector2(0,5),8,color)
+			draw_colored_polygon(PackedVector2Array([Vector2(-8,4),Vector2(0,-13),Vector2(8,4)]),color)
+			draw_arc(Vector2(0,5),5,1.6,3,10,Color("145950"),2,true)
 		&"cross":
 			draw_rect(Rect2(-4,-12,8,24),color)
 			draw_rect(Rect2(-12,-4,24,8),color)

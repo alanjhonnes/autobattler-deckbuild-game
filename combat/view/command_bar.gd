@@ -16,35 +16,47 @@ var cancel: Button
 var message := ""
 var until := 0
 var failed := false
+var skills := Panel.new()
+
+
+func fit(width: float) -> void:
+	skills.position.x = roundf((width-skills.size.x)*.5)
 
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	cancel = button(self,"Cancel","Clear queue",Rect2(1092,634,163,54),cancel_selection)
+	skills.name = "Skills"
+	skills.add_theme_stylebox_override("panel",frame(DEEP,EDGE))
+	skills.size.x = 244
+	skills.position.y = -548
+	add_child(skills)
+	skills.hide()
+	cancel = button(skills,"Cancel","Clear queue",Rect2(8,0,228,34),cancel_selection)
 	cancel.focus_mode = FOCUS_NONE
 
 
 func _create_controls(count: int) -> void:
 	for control in controls:
-		remove_child(control)
+		skills.remove_child(control)
 		control.queue_free()
 	controls.clear()
-	var stride := 905.0 / maxi(1, count)
 	for i in count:
-		var item := button(self,"Skill%d" % i,"",Rect2(182+i*stride,634,stride-6,54),choose.bind(i))
+		var item := button(skills,"Skill%d" % i,"",Rect2(8,8+i*58,228,54),choose.bind(i))
 		item.focus_mode = FOCUS_ALL
 		var icon := Icon.new()
 		icon.position = Vector2(23,27)
 		icon.scale = Vector2(0.83,0.83)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		item.add_child(icon)
-		var title := caption(item,"",Rect2(45,3,maxf(20,stride-55),24),IVORY,14)
+		var title := caption(item,"",Rect2(45,3,148,24),IVORY,14)
 		title.clip_text = true
-		caption(item,"",Rect2(45,26,maxf(20,stride-55),22),MUTED,13)
+		caption(item,"",Rect2(45,26,179,22),MUTED,13)
+		caption(item,str(i+1),Rect2(195,5,23,20),GOLD,13).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		controls.append(item)
 
 
 func bind(battle: BattleState) -> void:
+	skills.hide()
 	state = battle
 	_create_controls(state.active_capacity)
 	message = ""
@@ -55,6 +67,8 @@ func select_hero(id: int) -> void:
 	if id < 0 or id >= state.party_size or not state.units[id].health:
 		return
 	hero = state.units[id]
+	cancel.position.y = 8+hero.definition.priorities.size()*58
+	skills.size.y = cancel.position.y+42
 	message = ""
 	aiming = -1
 	selection_changed.emit()
@@ -75,6 +89,7 @@ func select_hero(id: int) -> void:
 func refresh() -> void:
 	visible = not state.outcome
 	if not visible:
+		skills.hide()
 		aiming = -1
 		return
 	if hero.health <= 0:
@@ -114,6 +129,7 @@ func refresh() -> void:
 func choose(index: int) -> void:
 	if not visible or index < 0 or index >= hero.definition.priorities.size() or controls[index].disabled:
 		return
+	skills.hide()
 	message = ""
 	var skill := hero.loadout.get_slot(index).definition
 	if not skill.targeting.needs_anchor():
@@ -130,8 +146,11 @@ func click_unit(id: int) -> void:
 	if aiming >= 0:
 		requested.emit(hero.id,aiming,id)
 	elif id < state.party_size:
+		var close := skills.visible and id == hero.id
 		select_hero(id)
+		skills.visible = not close
 	else:
+		skills.hide()
 		focus_requested.emit(id)
 
 
@@ -145,6 +164,7 @@ func feedback(text: String, error: bool) -> void:
 
 
 func cancel_selection() -> void:
+	skills.hide()
 	if aiming >= 0:
 		aiming = -1
 		message = ""
@@ -156,9 +176,7 @@ func cancel_selection() -> void:
 func _draw() -> void:
 	if not hero:
 		return
-	label(26,653,hero.display_name,20,GOLD,true)
-	label(26,678,"F%d    ·    %d skills" % [hero.id+1, controls.size()],14,MUTED)
-	var hint := "Click a hero or use F1–F3 to switch   ·   Select a skill to give an order"
+	var hint := "%s   ·   %d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [hero.display_name,floori(hero.energy),hero.definition.max_energy]
 	var tint := MUTED
 	if aiming >= 0:
 		var skill := hero.loadout.get_slot(aiming).definition
@@ -167,4 +185,4 @@ func _draw() -> void:
 	if message and state.tick < until:
 		hint = message + ("   ·   Retry or Esc to cancel" if aiming >= 0 else "")
 		tint = ROSE if failed else MINT
-	label(182,707,hint,14,tint)
+	label(182,17,hint,14,tint,false,720)

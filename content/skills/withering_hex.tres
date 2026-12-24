@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/withering_hex.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/statuses/withering_hex.tres" id="status"]
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = {"Hexes":1}
+
+[sub_resource type="Resource" id="Speed"]
+script = ExtResource("scale")
+weights = {"Disruption":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("effect")
+damage_per_second = 5
+damage_per_second_scaling = SubResource("Magnitude")
+status = ExtResource("status")
+
+[resource]
+script = ExtResource("script")
+id = &"withering_hex"
+title = "Withering Hex"
+profession = ExtResource("profession")
+visual = ExtResource("visual")
+cooldown_scaling = SubResource("Speed")
+timing = 1
+cast_time = 0.7
+aftercast = 0.35
+cooldown = 6
+energy_cost = 8
+effects = Array[ExtResource("base")]([SubResource("Impact")])

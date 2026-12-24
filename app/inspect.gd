@@ -1,6 +1,8 @@
 ## A hover preview can be temporarily locked or promoted to a movable snapshot.
 extends CanvasLayer
 
+signal pinned(info: Dictionary)
+
 const Icon = preload("res://party/skill_icon.gd")
 const Content = preload("res://app/tooltip_content.gd")
 const GOLD = Color("efc579")
@@ -261,6 +263,13 @@ func _tool(parent,id):
 	return b
 
 
+func pin_snapshot(info: Dictionary, origin: Control) -> void:
+	_dismiss()
+	source = origin
+	_show_card(info)
+	_pin(preview)
+
+
 func _pin(card):
 	if card == preview:
 		suppressed = source
@@ -272,6 +281,7 @@ func _pin(card):
 		card.get_node("%Pin").button_pressed = true
 		card.get_node("%Pin").text = "Pinned"
 		card.add_theme_stylebox_override("panel",_style(Color("0c1721fc"),MINT))
+		pinned.emit(shown)
 
 
 func _drag(event,card):

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="primary"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
+
+[ext_resource type="Resource" path="res://content/actors/sorcerer.tres" id="appearance"]
+
+[ext_resource type="Resource" path="res://content/ai/arcane_barrier.tres" id="arcane_barrier"]
+[ext_resource type="Resource" path="res://content/ai/fireball.tres" id="fireball"]
+[ext_resource type="Resource" path="res://content/ai/flame_lance.tres" id="flame_lance"]
+
+[resource]
+script = ExtResource("1")
+id = &"Sorcerer"
+title = "Sorcerer"
+appearance = ExtResource("appearance")
+primary = ExtResource("primary")
+max_health = 110
+max_energy = 80
+priorities = Array[ExtResource("2")]([ExtResource("arcane_barrier"), ExtResource("fireball"), ExtResource("flame_lance")])
+basic_attack = ExtResource("3")

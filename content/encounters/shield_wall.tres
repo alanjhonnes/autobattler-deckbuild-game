@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
+[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
+[ext_resource type="Resource" path="res://content/units/guard.tres" id="guard"]
+
+[resource]
+script = ExtResource("1")
+id = &"shield_wall"
+title = "Shield Wall"
+scouting = "Nine guards in three ranks.\nSweep hits all nine at once.\nFocus one to thin the ranks."
+party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
+enemies = Array[ExtResource("2")]([ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard"), ExtResource("guard")])

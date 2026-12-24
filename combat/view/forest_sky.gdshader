@@ -2,10 +2,12 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 uniform float clock;
 uniform float drift;
+uniform float field_height = 500.;
+uniform float field_width = 1280.;
 #include "forest_noise.gdshaderinc"
 
 void fragment(){
-	vec2 p=UV*vec2(1280.,394.);
+	vec2 p=vec2((UV.x-.5)*field_width+640.,((UV.y-.5)*field_height+250.)*1.26);
 	float x=p.x+drift;
 	float y=p.y;
 	float cloud=fbm(vec2(x*.006-clock*.024,y*.023));

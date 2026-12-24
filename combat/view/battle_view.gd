@@ -19,13 +19,96 @@ var stage_index := 0
 var stage_count := 0
 var next_title := ""
 var walking := false
+var header_zoom := 1.
+var hud_width := 1280.
+var focus_bounds := Rect2()
+var discoveries: Array[SkillDefinition] = []
+var discovery_tints: Array[Color] = []
+var notification_time := 0.
+var notice_icon := preload("res://party/skill_icon.gd").new()
+
+
+func notify_discovery(skill: SkillDefinition, tint: Color) -> void:
+	discoveries.append(skill)
+	discovery_tints.append(tint)
+	if discoveries.size() == 1:
+		_next_notice()
+
+
+func _next_notice() -> void:
+	notice_icon.visible = not discoveries.is_empty()
+	if notice_icon.visible:
+		notification_time = 2.4
+		notice_icon.visual = discoveries[0].visual
+		notice_icon.queue_redraw()
+	set_process(notice_icon.visible)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	notification_time -= delta
+	if notification_time <= 0 and discoveries:
+		discoveries.pop_front()
+		discovery_tints.pop_front()
+		_next_notice()
+
+
+func _layout() -> void:
+	# Keep the 16:9 composition and extend the camera on wider displays.
+	var header := roundf(minf(size.y/12.,size.x*.054))
+	header_zoom = header/76.
+	notice_icon.scale = Vector2.ONE*.73*header_zoom
+	notice_icon.position = Vector2(381+(size.x/header_zoom-1280)*.46,21)*header_zoom
+	var ui := minf((size.y-header)/660.,size.x/1280.)
+	var height := size.y-header-roundf(100*ui)
+	var field := Rect2(0,header,size.x,height)
+	$Arena.fit(field)
+	var zoom: float = $Arena.zoom
+	var previous_offset: Vector2 = $Field/Actors.position
+	$Field.position = field.position
+	$Field.scale = Vector2.ONE*zoom
+	$Field.size = field.size/zoom
+	$Field/Foreground.size = $Field.size
+	for layer in [$Field/Ground,$Field/Actors,$Field/Bursts]:
+		layer.position = Vector2($Arena.margin,$Arena.vertical_margin-76)
+	$Units.position = field.position
+	$Units.size = field.size
+	$Units.clip_contents = true
+	hud_width = size.x/ui
+	for panel in [$Orders,$Performance,$Result]:
+		panel.position = Vector2(0,field.end.y)
+		panel.scale = Vector2.ONE*ui
+		panel.queue_redraw()
+	$Orders.fit(hud_width)
+	$Performance.panel_width = hud_width
+	for card in cards:
+		card.align_overlay()
+		card.queue_redraw()
+	if state:
+		for i in $Field.lit:
+			$Field.lights[i].position += $Field/Actors.position-previous_offset
+		$Field/Ground.queue_redraw()
+		$Field/Bursts.queue_redraw()
+	queue_redraw()
 
 
 func _ready() -> void:
+	add_child(notice_icon)
+	notice_icon.mouse_filter = MOUSE_FILTER_IGNORE
+	notice_icon.hide()
+	set_process(false)
+	resized.connect(_layout)
+	_layout()
 	$Performance.mode_changed.connect(queue_redraw)
 	$Result.draw.connect(_result)
 	$Orders.focus_requested.connect(focus_requested.emit)
-	$Orders.selection_changed.connect($Result.queue_redraw)
+	$Orders.selection_changed.connect(_show_selection)
+
+
+func _show_selection() -> void:
+	for card in cards:
+		card.selected = card.unit == $Orders.hero
+		card.get_node("Overlay").queue_redraw()
 
 
 func set_stage(index: int, route: Array[EncounterDefinition], level = null) -> void:
@@ -73,12 +156,8 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	for unit in state.units:
 		var card := CARD.instantiate()
 		$Units.add_child(card)
-		if unit.hostile:
-			var i := unit.id - state.party_size
-			card.position = Vector2(961,479+i*48)
-			card.compact = enemies > 1
-		else:
-			card.position = Vector2(25+312*(2 if unit.id == 0 else unit.id-1),479)
+		card.grid = unit.hostile and enemies > 3
+		card.compact = unit.hostile and enemies > 1
 		var color: Color = unit.definition.appearance.tint if unit.definition.appearance else (PURPLE if unit.hostile else GOLD)
 		tints.append(color)
 		$Field/Actors.add_child(card.actor)
@@ -89,8 +168,10 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	depth_order.sort_custom(func(a, b): return places[a.unit.id].y > places[b.unit.id].y)
 	for card in depth_order:
 		$Field/Actors.move_child(card.actor, 0)
+	_show_selection()
 	$Field.bind(state,cards,$Arena)
 	$Performance.bind(state,tints)
+	_layout()
 	queue_redraw()
 	$Result.queue_redraw()
 
@@ -121,21 +202,22 @@ func refresh(events: Array[BattleEvent]) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if state.focus_id >= 0 and Rect2(383,18,230,40).has_point(event.position):
+		if state.focus_id >= 0 and focus_bounds.has_point(event.position/header_zoom):
 			focus_requested.emit(-1)
 			return
 		for card in depth_order:
 			if card.is_unit_at(event.position):
 				$Orders.click_unit(card.unit.id)
 				return
-	if $Performance.showing_log and event is InputEventMouseButton and event.pressed and event.position.y > 625:
+		$Orders.skills.hide()
+	if $Performance.showing_log and event is InputEventMouseButton and event.pressed and event.position.y > $Performance.position.y:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			scroll = clampi(scroll + (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,maxi(0,history.size()-_rows()))
 			queue_redraw()
 
 
 func _rows() -> int:
-	return 3 if not state.outcome else 5
+	return 3 if not state.outcome else 4
 
 
 func _description(event: BattleEvent) -> String:
@@ -188,25 +270,16 @@ func _description(event: BattleEvent) -> String:
 
 
 func _result() -> void:
+	var center := (hud_width-1280)*.5
+	var top: float = ($Field.position.y-$Result.position.y)/$Result.scale.y-76
+	$Result.draw_set_transform(Vector2(center,top))
 	if walking:
 		$Result.box(442,94,396,65,Color("0b1022df"))
 		$Result.label(442,117,"APPROACHING   ·   %d / %d" % [stage_index+1,stage_count],13,GOLD,false,396,HORIZONTAL_ALIGNMENT_CENTER)
 		$Result.label(442,146,state.title,22,IVORY,true,396,HORIZONTAL_ALIGNMENT_CENTER)
-	if state and not state.outcome:
-		for card in cards:
-			if card.unit.hostile:
-				continue
-			var p: Vector2 = card.position
-			if card.unit == $Orders.hero:
-				$Result.draw_rect(Rect2(p,Vector2(294,145)),GOLD,false,2)
-			var order: CombatantState.Pending = card.unit.pending
-			if order:
-				var title := state.units[order.target_id].display_name
-				var group := order.slot.definition.targeting.order_detail(order.slot.definition.targets_ally)
-				if group: title = group
-				$Result.box(p.x,445,294,30,Color("11283bf5"))
-				$Result.label(p.x+9,465,"Next  ·  %s → %s" % [order.slot.definition.title,title],14,MINT)
+	$Result.draw_set_transform(Vector2.ZERO)
 	if state != null and not state.outcome.is_empty():
+		$Result.draw_set_transform(Vector2(center,top))
 		var height := 100 if previous.is_empty() else 130
 		$Result.box(422,85,436,height,Color("0b1022ee"))
 		$Result.draw_rect(Rect2(422,85,436,height),GOLD,false,1)
@@ -230,10 +303,12 @@ func _result() -> void:
 
 
 func _draw() -> void:
-	box(0,0,1280,800,Color("0d1423"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0d1423"))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*header_zoom)
+	var head_width := size.x/header_zoom
 	if state == null:
 		return
-	box(0,75,1280,1,Color("756042"))
+	box(0,75,head_width,1,Color("756042"))
 	diamond(47,37,21,GOLD)
 	diamond(47,37,17,Color("0d1423"))
 	for d in [-1,1]:
@@ -244,6 +319,8 @@ func _draw() -> void:
 	var hint := "Click an enemy to focus"
 	if state.focus_id >= 0:
 		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"
+	var info_x := roundf(365+(head_width-1280)*.46)
+	focus_bounds = Rect2(info_x-4,38 if adventure else 14,270,36)
 	if adventure:
 		var level := adventure.party.level
 		var base: int = Adventure.TABLE.thresholds[level-1]
@@ -252,31 +329,37 @@ func _draw() -> void:
 		var points := 0
 		for build in adventure.party.builds.values():
 			points += build.remaining()
-		label(365,23,"Lv %d    %s    ·    %d pts" % [level,progress,points],14,GOLD)
-		box(365,31,239,4,LINE)
-		box(365,31,239 * (float(adventure.xp-base)/goal if goal else 1.0),4,MINT)
+		if discoveries:
+			var skill := discoveries[0]
+			var color := discovery_tints[0]
+			label(info_x+38,15,"NEW SKILL DISCOVERED",11,color)
+			label(info_x+38,34,skill.title,16,IVORY,true)
+		else:
+			label(info_x,23,"Lv %d    %s    ·    %d pts" % [level,progress,points],14,GOLD)
+			box(info_x,31,239,4,LINE)
+			box(info_x,31,239 * (float(adventure.xp-base)/goal if goal else 1.0),4,MINT)
 		var message := reward_text if reward_text else hint
-		label(365,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
+		label(info_x,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
 		label(235,57,"ENEMY LV  %d" % adventure.fights[stage_index].enemy_level,12,PURPLE)
 	elif not state.outcome:
-		label(388,45,hint,15,MINT if state.focus_id >= 0 else MUTED)
+		label(info_x,45,hint,15,MINT if state.focus_id >= 0 else MUTED)
 	var seconds := state.tick / BattleState.HZ
-	label(626,46,"%02d:%02d" % [seconds/60,seconds%60],20,IVORY)
+	if state.outcome:
+		label(head_width-661,46,"%.2f s" % (float(state.tick)/BattleState.HZ),16,IVORY)
+	else:
+		label(head_width-654,46,"%02d:%02d" % [seconds/60,seconds%60],20,IVORY)
 	if not $Performance.showing_log:
 		return
-	var shift := 0 if state.outcome else 54
-	if state.outcome:
-		label(185,659,"Battle log",21,IVORY,true)
-	label(954,657+shift,"Scroll to review    ·    M for meter",14,MUTED,false,298,HORIZONTAL_ALIGNMENT_RIGHT)
-	if state.outcome:
-		box(318,652,607,1,LINE)
+	draw_set_transform($Performance.position,0,$Performance.scale)
+	if not state.outcome:
+		label(hud_width-326,17,"Scroll to review    ·    M for meter",14,MUTED,false,298,HORIZONTAL_ALIGNMENT_RIGHT)
 	var last := history.size()-scroll
 	var first := maxi(0,last-_rows())
 	for i in range(first,last):
 		var e := history[i]
-		var y := 685 + shift + (i-first)*(24 if state.outcome else 22)
+		var y := (20 if state.outcome else 45) + (i-first)*22
 		if i == last-1:
-			box(182,y-18,1071,23,Color("19253a"))
+			box(182,y-18,hud_width-209,23,Color("19253a"))
 		label(189,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
 		diamond(260,y-5,4,tints[e.actor_id])
 		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id])

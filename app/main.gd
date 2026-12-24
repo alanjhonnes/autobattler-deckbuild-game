@@ -2,6 +2,9 @@ extends Control
 
 const Adventure = preload("res://party/adventure.gd")
 const Store = preload("res://app/save_store.gd")
+const Knowledge = preload("res://app/skill_knowledge.gd")
+const Codex = preload("res://app/skill_codex.gd")
+var knowledge: Knowledge
 var checkpoint: Adventure
 var run_path: String:
 	get: return save_path + ".run" if save_path else ""
@@ -22,14 +25,29 @@ var save_error := false
 var last_results := {}
 
 
+func _fit_desktop() -> void:
+	var window := get_window()
+	if DisplayServer.get_name() == "headless" or window.is_embedded() or window.mode != Window.MODE_WINDOWED:
+		return
+	var desktop := DisplayServer.screen_get_usable_rect(window.current_screen)
+	var borders := window.get_size_with_decorations() - window.size
+	var available := desktop.size - borders
+	if available.x > 0 and available.y > 0 and (window.size.x > available.x or window.size.y > available.y):
+		window.size = window.size.min(available)
+		window.position = desktop.position + (desktop.size-window.size)/2
+
+
 func _ready() -> void:
+	_fit_desktop()
 	var errors := Setup.CATALOG.validate()
 	assert(errors.is_empty(), "\n".join(errors))
 	setup = Setup.new(encounter)
+	var migrated := []
 	if save_path:
 		for suffix in ["",".bak"]:
 			var data := Store.read(save_path + suffix)
 			if setup.restore(data):
+				migrated.append(setup)
 				speed = 2 if data.get("speed") == 2 else 1
 				break
 		for suffix in ["",".bak"]:
@@ -40,7 +58,10 @@ func _ready() -> void:
 				var candidate := Adventure.new(setup)
 				if candidate.restore(saved):
 					checkpoint = candidate
+					migrated.append(candidate.party)
 					break
+	knowledge = Knowledge.new(setup.catalog)
+	knowledge.load_profile(save_path+".knowledge" if save_path else "",migrated)
 	selected = setup.formation[0]
 	show_menu()
 
@@ -99,7 +120,9 @@ func show_menu() -> void:
 	menu.can_resume = suspended != null or checkpoint != null
 	menu.resume.connect(_resume)
 	menu.speed = speed
-	menu.save_error = save_error
+	menu.save_error = save_error or knowledge.save_error
+	menu.unread = knowledge.unread.size()
+	menu.codex.connect(show_codex)
 	menu.configure.connect(show_party)
 	menu.play.connect(start_battle)
 	menu.speed_changed.connect(_set_speed)
@@ -110,6 +133,14 @@ func _set_speed(value: int) -> void:
 	speed = value
 	_save()
 	screen.save_error = save_error
+
+
+func show_codex() -> void:
+	var page := Codex.new()
+	page.name = "SkillCodex"
+	page.knowledge = knowledge
+	page.back.connect(show_menu)
+	_show(page)
 
 
 func show_party() -> void:
@@ -142,6 +173,7 @@ func _open_run(run_state: Adventure) -> void:
 	_discard_suspended()
 	var arena := BATTLE.instantiate()
 	arena.adventure = run_state
+	arena.knowledge = knowledge
 	arena.checkpoint.connect(_checkpoint)
 	arena.last_results = last_results
 	arena.edit_party.connect(_leave_battle)

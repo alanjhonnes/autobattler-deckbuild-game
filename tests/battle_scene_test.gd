@@ -27,7 +27,7 @@ func test_arena(view) -> void:
 			var points: Array[Vector2] = arena.side(ranks,hostile)
 			for i in points.size():
 				var p := points[i]
-				check(p.y >= 330 and p.y <= 430,"feet on the quay")
+				check(p.y >= 380 and p.y <= 510,"feet on the quay")
 				check(p.x >= 90 and p.x <= 1190 and (p.x > 640) == hostile,"stay on own side")
 				for j in i:
 					check(absf(p.x-points[j].x) >= 180,"separate labels and popups")
@@ -39,13 +39,50 @@ func test_arena(view) -> void:
 	view.travel(0.5)
 	var moved: Vector2 = view.cards[0].actor.global_position
 	check(moved.x > original.x and view.cards[0].is_unit_at(moved-Vector2(0,60)),"moving actor clickable")
-	check(view.state.tick == 0 and view.cards[0].position.y == 479,"travel leaves combat and HUD fixed")
+	check(view.state.tick == 0 and arena.camera.size == 560,"travel leaves combat and lens fixed")
 	view.travel(1.0)
 	check(view.cards[0].actor.global_position == original,"travel settles on projected foot")
 
 
+func test_display_resize() -> void:
+	var port := SubViewport.new()
+	port.size = Vector2i(1920,1080)
+	root.add_child(port)
+	var main = preload("res://app/main.tscn").instantiate()
+	main.save_path = ""
+	port.add_child(main)
+	main.setup.encounter_index = 1
+	main.start_battle()
+	var scene = main.screen
+	scene.set_process(false)
+	scene._process(.32)
+	scene._pause()
+	var view = scene.get_node("BattleView")
+	var arena = view.get_node("Arena")
+	var tick: int = view.state.tick
+	for dims in [Vector2i(1920,1080), Vector2i(2560,1080), Vector2i(1920,1200), Vector2i(1920,1080)]:
+		if dims.x == 2560:
+			scene.get_node("Controls/Menu").pressed.emit()
+		port.size = dims
+		await process_frame
+		if main.suspended:
+			main.screen.get_node("Buttons/Resume").pressed.emit()
+		await process_frame
+		var field := Vector2i(dims.x,950 if dims.y == 1200 else 840)
+		check(main.screen == scene and scene.paused and view.state.tick == tick,"resize preserves paused battle")
+		check(view.size == Vector2(dims) and arena.size == Vector2(field),"battle fills resized display")
+		check(arena.get_node("Stage").size == field and arena.foreground.size == field,"matching render layers")
+		for card in view.cards:
+			var foot: Vector2 = card.actor.global_position
+			check(foot.distance_to(card.get_node("Overlay").global_position) < .01,"label follows resized actor")
+			check(card.is_unit_at(foot-Vector2(0,55)),"resized actor clickable")
+			check(view.get_global_rect().encloses(card.get_global_rect()),"card within display")
+	port.queue_free()
+	await process_frame
+
+
 func test_presentation_parity(scene) -> void:
-	for fight in ["mark_and_execute", "bombardier", "burrowers"]:
+	for fight in ["mark_and_execute", "bombardier", "burrowers", "shield_wall"]:
 		scene.encounter = load("res://content/encounters/" + fight + ".tres")
 		scene.restart()
 		var baseline := BattleSimulation.new(scene.encounter, PriorityAI.new())
@@ -136,13 +173,43 @@ func test_route(scene,view) -> void:
 	setup.opening_focus = 1
 	setup.toggle_manual(&"mark")
 	scene.route = setup.route(3,true)
-	check(scene.route[0].title == "Burrower swarm" and scene.route[1].title == "Hollow Crossing","rotate route")
+	check(scene.route[0].title == "Burrower swarm" and scene.route[1].title == "Shield Wall" and scene.route[2].title == "Hollow Crossing","rotate route")
 	check(scene.route[1].opening_focus == -1 and scene.route[1].party[1].priorities[0].manual_only,"preserve build and clear focus")
 	scene.restart()
 	for i in 3:
 		view.state.units[i].health = 1
 	scene._process(90)
 	check(view.state.outcome == "Defeat" and scene.stage == 0 and not scene.can_resume(),"defeat stops travel")
+
+
+func test_camera_travel(scene, view) -> void:
+	var setup := preload("res://party/party_setup.gd").new(load("res://content/encounters/mark_and_execute.tres"))
+	setup.encounter_index = 2
+	scene.route = setup.route(4,true)
+	scene.set_speed(1)
+	scene.restart()
+	var arena = view.get_node("Arena")
+	var standard: Transform3D = arena.camera.transform
+	for leg in 3:
+		var start: Transform3D = arena.camera.transform
+		view.state.outcome = "Victory"
+		scene.recap_left = scene.RECAP_SECONDS
+		scene._process(scene.RECAP_SECONDS)
+		check(view.walking and arena.camera.transform.is_equal_approx(start),"walk begins at previous framing")
+		scene._process(.75)
+		var quarter: Transform3D = arena.camera.transform
+		scene._pause()
+		scene._process(5)
+		check(arena.camera.transform.is_equal_approx(quarter),"paused camera")
+		scene._pause()
+		scene.set_speed(2)
+		scene._process(.375)
+		check(arena.camera.transform.is_equal_approx(standard),"unchanged camera halfway through walk")
+		check(arena.near_camera.transform.is_equal_approx(arena.camera.transform),"foreground tracks camera")
+		scene._process(.75)
+		scene.set_speed(1)
+		check(not view.walking and view.state.tick == 0,"walk finishes before combat")
+		check(quarter.is_equal_approx(standard) and arena.camera.transform.is_equal_approx(standard),"fixed framing for every formation")
 
 
 func run() -> void:
@@ -213,7 +280,7 @@ func run() -> void:
 			check(view.cards[4].actor.global_position.x > view.cards[5].actor.global_position.x,"escorts screen Bombardier")
 			for card in view.cards:
 				var point: Vector2 = card.actor.global_position-Vector2(0,55)
-				check(card.is_unit_at(point) and card.is_unit_at(card.position+Vector2(12,12)),"matching actor and card")
+				check(card.is_unit_at(point) and card.is_unit_at(card.get_global_rect().get_center()),"matching actor and nameplate")
 				for other in view.cards:
 					if other != card:
 						check(not other.is_unit_at(point),"distinct actor targets")
@@ -251,12 +318,37 @@ func run() -> void:
 		check(view.state.focus_id == -1,"clear focus")
 		scene._process(90.0)
 		check(not view.state.outcome.is_empty(),"group encounter completes")
+	scene.encounter = preload("res://content/encounters/shield_wall.tres")
+	scene.restart()
+	check(view.cards.size() == 12,"three heroes and nine guards")
+	for i in range(3,12):
+		var guard = view.cards[i]
+		var foot: Vector2 = guard.actor.global_position
+		var point := foot-Vector2(0,45)
+		check(view.get_node("Arena").get_global_rect().has_point(foot),"guard inside field")
+		check(view.get_node("Arena").get_global_rect().encloses(guard.get_global_rect()),"guard nameplate inside field")
+		check(guard.is_unit_at(guard.get_global_rect().get_center()),"guard nameplate clickable")
+		check(guard.is_unit_at(point),"guard clickable")
+		for other in view.cards:
+			if other != guard:
+				check(not other.is_unit_at(point),"distinct guard targets")
+				check(not other.is_unit_at(guard.get_global_rect().get_center()),"unambiguous nameplate target")
+				check(not other.get_global_rect().intersects(guard.get_global_rect()),"distinct guard nameplates")
+		if i >= 6:
+			check(guard.anchor.x > view.cards[i-3].anchor.x and guard.anchor.y == view.cards[i-3].anchor.y,"three ranks")
+		if i%3 != 0:
+			check(guard.anchor.y > view.cards[i-1].anchor.y,"three depth slots")
+		scene._focus(i)
+		check(view.state.focus_id == i,"focus guard")
+	await capture("shield_wall")
 	test_presentation_parity(scene)
 	scene.preview_arena = preload("res://content/arenas/forest.tres")
 	test_presentation_parity(scene)
 	scene.preview_arena = null
 	await test_route(scene,view)
+	test_camera_travel(scene,view)
 	scene.queue_free()
 	await process_frame
+	await test_display_resize()
 	print("Scene checks finished. Failed = ",failed)
 	quit(1 if failed else 0)

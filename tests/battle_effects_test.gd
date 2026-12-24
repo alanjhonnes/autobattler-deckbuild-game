@@ -52,7 +52,7 @@ func _check_lights() -> void:
 		check(sprite_light.range_item_cull_mask == 2 and view.cards[0].actor.light_mask == 2, "light mask excludes HUD")
 		if bulb.visible:
 			var projection: Vector2 = arena.camera.unproject_position(bulb.position)+arena.position
-			check(projection.distance_to(sprite_light.position+field.position)<.25, "3D and 2D spell positions match")
+			check(projection.distance_to(sprite_light.global_position)<.25, "3D and 2D spell positions match")
 
 
 func _interruption() -> void:
@@ -116,8 +116,9 @@ func _light_comparison() -> void:
 	var changed := 0
 	var sky := 0
 	for x in range(0,1280,4):
-		for y in range(0,394,4):
-			var gain := (lit.get_pixel(x,y)-dark.get_pixel(x,y)).v
+		for y in range(0,int(arena.FIELD.y),4):
+			var pixel := Vector2i(Vector2(x+arena.margin,y)*arena.zoom)
+			var gain := (lit.get_pixelv(pixel)-dark.get_pixelv(pixel)).v
 			if gain > .075:
 				if y >= 250 and x >= 640:
 					changed += 1
@@ -135,13 +136,15 @@ func _mushroom_comparison() -> void:
 	var amber := 0
 	var path := 0
 	for x in range(0,1280,4):
-		for y in range(136,394,4):
-			var gain := pair[0].get_pixel(x,y)-pair[1].get_pixel(x,y)
+		for y in range(136,int(arena.FIELD.y),4):
+			var pixel := Vector2i(Vector2(x+arena.margin,y)*arena.zoom)
+			var gain := pair[0].get_pixelv(pixel)-pair[1].get_pixelv(pixel)
 			if gain.b-gain.r > .075:
 				cyan += 1
 			if gain.r-gain.b > .075:
 				amber += 1
-			if y >= 260 and y < 300 and gain.v > .06:
+			# Sample the open path just inside the far row, clear of the mushrooms.
+			if y >= 241 and y < 281 and gain.v > .06:
 				path += 1
 	print("Mushroom lighting samples, cyan / amber / path = ",cyan," / ",amber," / ",path)
 	check(cyan > 30 and amber > 30,"both mushroom colors illuminate scenery")
@@ -162,9 +165,9 @@ func _foreground() -> void:
 	for x in range(0,image.get_width(),4):
 		for y in range(0,image.get_height(),4):
 			var alpha := image.get_pixel(x,y).a
-			if alpha>.9 and y>=280:
+			if alpha>.9 and y>=280*arena.zoom:
 				covered += 1
-			if alpha<.01 and y<250:
+			if alpha<.01 and y<250*arena.zoom:
 				clear += 1
 	check(covered>50 and clear>19000,"opaque near props and transparent field on "+str(arena.level.id))
 
@@ -208,6 +211,33 @@ func _fireball() -> void:
 	check(is_equal_approx(field.clock,before+1.0/BattleState.HZ),"weather remains continuous as battle begins")
 
 
+func _primary_party() -> void:
+	var setup := Setup.new(BASE)
+	for i in 3:
+		setup.set_primary(setup.formation[i],["Paladin","Sorcerer","Warlock"][i])
+	setup.unequip(&"mark")
+	setup.encounter_index = 3
+	_load(setup)
+	view.state.units[2].health -= 45
+	_advance_to(1)
+	for i in 3:
+		var actor = view.cards[i].actor
+		check(actor.profile == setup.roster[setup.formation[i]].appearance,"new primary sprite")
+		check(actor.weapon == setup.builds[setup.formation[i]].primary.default_weapon,"primary weapon displayed")
+	_advance_to(75)
+	check(_count(field.pulses,&"barrier") == 3,"barrier reaches all allies")
+	check(field.lit >= 3,"barrier lights the battlefield")
+	_check_lights()
+	for i in 3:
+		var hero := setup.formation[i]
+		setup.set_secondary(hero,["Warrior","Ranger","Cleric"][i])
+		setup.set_weapon(hero,setup.builds[hero].secondary.default_weapon.id)
+	_load(setup)
+	for i in 3:
+		var actor = view.cards[i].actor
+		check(actor.weapon == setup.builds[setup.formation[i]].secondary.default_weapon and actor.weapon_tip().is_finite(),"secondary weapon anchor")
+
+
 func _run() -> void:
 	scene = load("res://app/battle.tscn").instantiate()
 	root.add_child(scene)
@@ -226,6 +256,9 @@ func _run() -> void:
 	await _fireball()
 	if DisplayServer.get_name() != "headless":
 		await _mushroom_comparison()
+	_primary_party()
+	scene.preview_arena = null
+	_primary_party()
 	scene.queue_free()
 	await process_frame
 	print("Effect checks = ",checks,", failures = ",failed)

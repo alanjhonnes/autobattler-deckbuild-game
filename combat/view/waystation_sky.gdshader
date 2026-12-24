@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 
 uniform float clock;
+uniform float field_height = 500.;
 uniform float drift;
+uniform float field_width = 1280.;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -27,7 +29,7 @@ float ridge(float x) {
 }
 
 vec3 moonlight(vec3 sky, vec2 p) {
-	vec2 q = p-vec2(643.,62.);
+	vec2 q = p-vec2(643.,48.);
 	float d = length(q);
 	sky += vec3(.14,.33,.38)*exp(-d*.009) + vec3(.42,.5,.44)*exp(-abs(d-37.)*.11);
 	// High cloud veils cross the lunar surface separately from the slow cloud bank.
@@ -63,7 +65,7 @@ vec3 peaks(vec2 p, vec3 sky) {
 }
 
 void fragment() {
-	vec2 p = floor(UV*vec2(1280.,394.));
+	vec2 p = floor(vec2((UV.x-.5)*field_width+640.,(UV.y-.5)*field_height+250.));
 	vec3 c = mix(vec3(.04,.067,.19),vec3(.16,.37,.56),smoothstep(-6.,99.,p.y));
 	c += vec3(.39,.37,.31)*smoothstep(61.,157.,p.y);
 	vec2 sky = p*vec2(.005,.023) + vec2(clock*.012,0.);

@@ -1,6 +1,8 @@
 class_name BattleSimulation
 extends RefCounted
 
+signal skill_resolved(actor_id: int, skill_id: StringName)
+
 var state: BattleState
 var events: Array[BattleEvent] = []
 var _policy: PriorityAI
@@ -163,6 +165,8 @@ func _resolve(actor: CombatantState) -> void:
 	if resolved and last_target:
 		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, EffectContext.new(state.tick, actor, last_target, action.skill, events), action)
 	actor.end_action(resolved)
+	if resolved:
+		skill_resolved.emit(actor.id,action.skill.id)
 	if last_target:
 		_check_end(last_target, actor.id)
 

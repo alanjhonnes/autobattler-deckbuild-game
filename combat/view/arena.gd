@@ -6,41 +6,75 @@ const DEFAULT = preload("res://content/arenas/waystation.tres")
 const Rank = ActorProfile.Rank
 @export var layout: FormationProfile = preload("res://content/formation.tres")
 const LEG := 1280.0
+const PITCH_SINE := .30
 @onready var camera: Camera3D = $Stage/Camera
 @onready var foreground: SubViewport = $Stage/Foreground
+var near_camera: Camera3D
 var sky := ShaderMaterial.new()
 var floor_material := ShaderMaterial.new()
 var level: Definition
 var world: Scenery
+# Coordinates used by formations, the sprite canvas and combat effects.
+const FIELD := Vector2(1280,560)
+const ORIGIN := Vector2(0,76)
+var backdrop_size := QuadMesh.new()
+var court_size := PlaneMesh.new()
+var court := MeshInstance3D.new()
+var margin := 0.
+var vertical_margin := 0.
+var zoom := 1.5
 var distance := 0.0
 var lights: Array[OmniLight3D] = []
 
 
 func _ready() -> void:
-	# One world unit spans one design pixel horizontally. Depth projects at 1:4.
-	camera.rotation.x = -asin(0.25)
-	camera.position = Vector3(640, 123, 0) + camera.basis.z * 2000
+	# A single shallow projection keeps the horizon stable between encounters.
+	camera.rotation.x = -asin(PITCH_SINE)
+	camera.position = Vector3(640,98,0) + camera.basis.z*2000
 	# Two cameras share scenery, lights and projection. Only the near
 	# geometry is composited after the 2D actors.
-	var near_camera := camera.duplicate() as Camera3D
+	near_camera = camera.duplicate() as Camera3D
 	near_camera.cull_mask = Scenery.FOREGROUND
 	camera.cull_mask &= ~Scenery.FOREGROUND
 	foreground.add_child(near_camera)
 	material = ShaderMaterial.new()
 	var backdrop := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2($Stage.size)
-	backdrop.mesh = quad
+	backdrop_size.size = FIELD
+	backdrop.mesh = backdrop_size
 	backdrop.material_override = sky
 	camera.add_child(backdrop)
 	backdrop.position.z = -4000
-	var court := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1300, 1024)
-	court.mesh = plane
+	court_size.size = Vector2(1300,1400)
+	court.mesh = court_size
 	court.material_override = floor_material
 	$Stage.add_child(court)
-	court.position = Vector3(640,0,-176)
+	court.position = Vector3(640,0,-50)
+
+
+func fit(bounds: Rect2) -> void:
+	position = bounds.position
+	$Stage.size = Vector2i(bounds.size)
+	size = bounds.size
+	foreground.size = $Stage.size
+	zoom = minf(bounds.size.y/FIELD.y,bounds.size.x/FIELD.x)
+	camera.size = bounds.size.y/zoom
+	near_camera.size = camera.size
+	vertical_margin = (camera.size-FIELD.y)*.5
+	backdrop_size.size.y = camera.size
+	var width := bounds.size.x/zoom
+	margin = (width-FIELD.x)*.5
+	backdrop_size.size.x = width
+	court_size.size.x = width+20
+	# Extend only the near edge on taller screens so the horizon stays put.
+	var extra_depth := vertical_margin/PITCH_SINE
+	court_size.size.y = 1400+extra_depth
+	court.position.z = -50+extra_depth*.5
+	material.set_shader_parameter("field_height",camera.size)
+	material.set_shader_parameter("field_width",width)
+	sky.set_shader_parameter("field_height",camera.size)
+	sky.set_shader_parameter("field_width",width)
+	$Stage.render_target_update_mode = SubViewport.UPDATE_ONCE
+	foreground.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func mount(definition: Definition) -> void:
@@ -57,8 +91,12 @@ func mount(definition: Definition) -> void:
 	world = level.scenery.instantiate()
 	$Stage.add_child(world)
 	sky.shader = level.sky
+	sky.set_shader_parameter("field_height",camera.size)
+	sky.set_shader_parameter("field_width",FIELD.x+margin*2)
 	floor_material.shader = level.ground
 	material.shader = level.lens
+	material.set_shader_parameter("field_height",camera.size)
+	material.set_shader_parameter("field_width",FIELD.x+margin*2)
 	world.mount()
 
 
@@ -82,7 +120,7 @@ func illuminate(index: int, point: Vector2, foot: Vector2, tint: Color, radius: 
 		lights.append(light)
 	# Intersect the ray through the feet with the court. The light itself may
 	# be at the tip of a weapon or part way through a projectile's arc.
-	var pixel := (foot-position) * Vector2($Stage.size) / size
+	var pixel := (foot-ORIGIN+Vector2(margin,vertical_margin))*zoom
 	var ray := camera.project_ray_normal(pixel)
 	var origin := camera.project_ray_origin(pixel)
 	var base := origin - ray * origin.y / ray.y
@@ -119,6 +157,16 @@ func formation(state: BattleState) -> Array[Vector2]:
 
 
 func side(ranks: Array, hostile: bool) -> Array[Vector2]:
+	# Larger companies fill three depth slots per rank, front to back.
+	if ranks.size() > 3:
+		var grid: Array[Vector2] = []
+		for i in ranks.size():
+			var slot := i % 3
+			var x := 730.0 + floori(i/3.)*204 + slot*16
+			var ground := Vector3(x if hostile else 1280-x,0,-460+slot*465)
+			var projected := camera.unproject_position(ground)
+			grid.append((ORIGIN+projected/zoom-Vector2(margin,vertical_margin)).round())
+		return grid
 	# Keep roster indices stable. Pack ranks from the center outwards, with a
 	# horizontal stagger wide enough for 174 px plates even in a full rank.
 	var points: Array[Vector2] = []
@@ -127,7 +175,7 @@ func side(ranks: Array, hostile: bool) -> Array[Vector2]:
 	for i in ranks.size():
 		var rank: int = ranks[i]
 		var same := ranks.slice(0, i).count(rank)
-		# The first rear hero also owns the leftmost HUD card.
+		# Keep rear heroes in roster order from the left.
 		var count := ranks.count(rank)
 		var column := count-1-same if rank == Rank.BACK and count == 2 and not hostile else same
 		for other in ranks:
@@ -143,5 +191,5 @@ func side(ranks: Array, hostile: bool) -> Array[Vector2]:
 			z = 72
 		var ground := Vector3(1280-x if hostile else x, 0, z)
 		var projected := camera.unproject_position(ground)
-		points.append((position + projected * size / Vector2($Stage.size)).round())
+		points.append((ORIGIN+projected/zoom-Vector2(margin,vertical_margin)).round())
 	return points

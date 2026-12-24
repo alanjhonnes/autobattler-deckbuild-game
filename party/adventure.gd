@@ -21,6 +21,7 @@ func _init(setup: Setup) -> void:
 
 func restart() -> void:
 	party.restore(initial)
+	party.primary_locked = true
 	fights = party.route()
 	xp = TABLE.thresholds[party.level-1]
 	completed = 0
@@ -104,6 +105,9 @@ func restore(data: Dictionary) -> bool:
 		return false
 	if not data.get("resources") is Dictionary or start.formation != saved.formation:
 		return false
+	for hero in start.formation:
+		if start.builds[hero].primary.id != saved.builds[hero].primary.id:
+			return false
 	var carry: Dictionary = data.resources
 	if count == 0 or TABLE.camp(count):
 		if not carry.is_empty():
@@ -128,6 +132,7 @@ func restore(data: Dictionary) -> bool:
 			return false
 	initial = start.serialize()
 	party = saved
+	party.primary_locked = true
 	fights = start.route()
 	completed = count
 	xp = expected

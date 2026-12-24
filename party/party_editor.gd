@@ -8,7 +8,7 @@ signal selected(hero: String)
 const Rows = preload("res://party/attribute_rows.gd")
 const Setup = preload("res://party/party_setup.gd")
 const Actor = preload("res://combat/view/pixel_actor.gd")
-const Icon = preload("res://party/skill_icon.gd")
+const Library = preload("res://party/skill_library.gd")
 const FILTERS := ["All","Available","Produces","Exploits","Consumes","Support"]
 var setup: Setup
 var active: String
@@ -22,6 +22,33 @@ var notice := ""
 var resetting := false
 var library: Control
 var scroll: ScrollContainer
+
+
+var build_extra := 0.
+var skill_left := 835.
+var skill_width := 381.
+var columns := 1
+var opening_y := 677.
+
+
+func _layout() -> void:
+	fit_screen(864,1360)
+	build_extra = minf(180.,(size.x-1280)*.36)
+	skill_left = 835+build_extra
+	opening_y = size.y-125
+	var room := size.x-skill_left-45
+	columns = 2 if room>=812 else 1
+	skill_width = floorf((room-19)/columns)
+	scroll.position.x = skill_left
+	scroll.size = Vector2(room,size.y-296)
+	library.custom_minimum_size.x = skill_width*columns
+	search.position.x = skill_left
+	search.size.x = room-136
+	$Filter.position.x = size.x-172
+	$Reset.position.x = size.x-426
+	$Start.position.x = size.x-262
+	$Encounter.size.x = minf(420.,size.x-1006)
+	_refresh()
 
 
 func _ready() -> void:
@@ -84,7 +111,8 @@ func _ready() -> void:
 	style(options)
 	options.item_selected.connect(_filter)
 	add_child(options)
-	_pick(active)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 
 
 func _encounter(index: int) -> void:
@@ -202,13 +230,7 @@ func _wire(item: Button, id: StringName, hero: String, index := -1) -> void:
 
 
 func _icon(item: Button, id: StringName, center: Vector2) -> void:
-	var icon := Icon.new()
-	icon.visual = setup.rules[id].skill.visual
-	icon.position = center
-	if center.x < 40:
-		icon.scale = Vector2(0.85,0.85)
-	icon.mouse_filter = MOUSE_FILTER_IGNORE
-	item.add_child(icon)
+	Library.icon(item,setup.rules[id].skill,center,.85 if center.x<40 else 1.)
 
 
 func _refresh() -> void:
@@ -218,10 +240,11 @@ func _refresh() -> void:
 		$Items.remove_child(node)
 		node.queue_free()
 	var fight := setup.encounters[setup.encounter_index]
+	_scout(fight)
 	if fight.enemies.size() > 1:
 		var focus := OptionButton.new()
 		focus.name = "OpeningFocus"
-		focus.position = Vector2(46,677)
+		focus.position = Vector2(46,opening_y)
 		focus.size = Vector2(286,39)
 		focus.add_item("Opening focus   ·   Auto")
 		for i in fight.enemies.size():
@@ -240,6 +263,25 @@ func _refresh() -> void:
 
 
 
+func _scout(fight: EncounterDefinition) -> void:
+	var count := fight.enemies.size()
+	var foot := opening_y-12 if count>1 else size.y-99
+	var room := foot-601-fight.preview(setup.level).count("\n")*22
+	if room < 40:
+		return
+	for i in count:
+		var enemy := fight.enemies[i]
+		if not enemy.appearance:
+			continue
+		var portrait := Actor.new()
+		portrait.profile = enemy.appearance
+		portrait.weapon = enemy.equipment
+		portrait.enemy = true
+		portrait.scale = Vector2.ONE*minf(.63,minf(room/210.,272./count/192.))
+		portrait.position = Vector2(46+286*(i+.5)/count,foot)
+		$Items.add_child(portrait)
+
+
 func _member(index: int) -> void:
 	var hero := setup.formation[index]
 	var data := setup.builds[hero].configure(setup.roster[hero])
@@ -249,8 +291,8 @@ func _member(index: int) -> void:
 	var actor := Actor.new()
 	actor.profile = data.appearance
 	actor.weapon = data.equipment
-	actor.scale = Vector2(0.48,0.48)
-	actor.position = Vector2(36,87)
+	actor.scale = Vector2.ONE*.44
+	actor.position = Vector2(34,85)
 	item.add_child(actor)
 	caption(item,"FRONT" if index==0 else "REAR  %d" % index,Rect2(80,4,155,20),tint,13)
 	caption(item,setup.hero_name(hero),Rect2(79,22,150,30),IVORY,23,true)
@@ -267,17 +309,39 @@ func _member(index: int) -> void:
 		Inspect.hint(control,"Move " + setup.hero_name(hero) + (" forward" if up else " back"))
 
 
+func _profession_width() -> float:
+	return floorf((390+build_extra-184)*.5)
+
+
 func _profession_controls() -> void:
 	var build := setup.builds[active]
+	var span := _profession_width()
+	var primary := OptionButton.new()
+	primary.name = "Primary"
+	primary.position = Vector2(386,148)
+	primary.size = Vector2(span,36)
+	primary.add_theme_font_size_override("font_size",14)
+	for option in setup.catalog.professions:
+		if not setup.templates.has(option.id):
+			continue
+		var index := primary.item_count
+		primary.add_item(option.title)
+		primary.set_item_metadata(index,option.id)
+		if option.id == build.primary.id:
+			primary.select(index)
+	style(primary)
+	Inspect.hint(primary,"Primary profession","Changes stats, appearance and default weapon. Keeps compatible skills and refunds unavailable ranks. Locked after departure.")
+	primary.item_selected.connect(_primary.bind(primary))
+	$Items.add_child(primary)
 	var picker := OptionButton.new()
 	picker.name = "Secondary"
-	picker.position = Vector2(583,148)
-	picker.size = Vector2(193,36)
+	picker.position = Vector2(392+span,148)
+	picker.size = Vector2(span,36)
 	picker.add_theme_font_size_override("font_size",14)
 	picker.add_item("None")
 	picker.set_item_metadata(0,"")
 	for option in setup.catalog.professions:
-		if option == build.primary:
+		if option.id == build.primary.id:
 			continue
 		var index := picker.item_count
 		picker.add_item(option.title)
@@ -290,14 +354,32 @@ func _profession_controls() -> void:
 	$Items.add_child(picker)
 	var weapons := WeaponPicker.new()
 	weapons.name = "Weapon"
-	weapons.position = Vector2(386,148)
-	weapons.size = Vector2(188,36)
-	weapons.add_theme_font_size_override("font_size",14)
+	weapons.position = Vector2(398+2*span,148)
+	weapons.size = Vector2(172,36)
+	weapons.add_theme_font_size_override("font_size",13)
 	weapons.configure(build,style)
 	style(weapons)
 	weapons.item_selected.connect(_weapon.bind(weapons))
 	$Items.add_child(weapons)
-	Rows.draw_rows(self,$Items,build,Vector2(386,455),_adjust)
+	var rows := Rows.draw_rows(self,$Items,build,Vector2(386,455),_adjust,build_extra)
+	var y := 478+32*rows
+	if y+50 < size.y-71:
+		caption($Items,"Equipped skill effects",Rect2(386,y,330,26),GOLD,16)
+		y += 32
+		var bar: Array = setup.bars[active]
+		if bar.is_empty():
+			caption($Items,"Equip a skill from the library to preview its effects.",Rect2(386,y,390+build_extra,24),MUTED,14)
+		for id in bar:
+			if y+25>size.y-71:
+				break
+			var skill: SkillDefinition = build.tuned(setup.rules[id].skill)
+			caption($Items,skill.title,Rect2(386,y,145,24),IVORY,14)
+			var detail := Rows.description(skill)
+			if detail.is_empty():
+				detail = Inspect.Content.summary(skill,setup.rules[id])
+			var line := caption($Items,detail,Rect2(531,y,245+build_extra,24),MINT,14)
+			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			y += 26
 
 
 func _adjust(key: String, step: int) -> void:
@@ -311,13 +393,20 @@ func _weapon(index: int, picker: WeaponPicker) -> void:
 		_build_changed(before)
 
 
+func _primary(index: int, picker: OptionButton) -> void:
+	var before: Array = setup.bars[active].duplicate()
+	var points := setup.builds[active].remaining()
+	if setup.set_primary(active,picker.get_item_metadata(index)):
+		_build_changed(before,"%s   ·   %d points refunded   ·   " % [setup.hero_name(active),setup.builds[active].remaining()-points])
+
+
 func _secondary(index: int, picker: OptionButton) -> void:
 	var before: Array = setup.bars[active].duplicate()
 	if setup.set_secondary(active,picker.get_item_metadata(index)):
 		_build_changed(before)
 
 
-func _build_changed(before: Array) -> void:
+func _build_changed(before: Array, prefix := "") -> void:
 	var returned := PackedStringArray()
 	for id in before:
 		if not setup.owner(id):
@@ -326,7 +415,7 @@ func _build_changed(before: Array) -> void:
 	filter = 0
 	$Filter.select(0)
 	scroll.scroll_vertical = 0
-	_save("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].equipped.title,setup.builds[active].equipped.attack_time])
+	_save(prefix + ("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].equipped.title,setup.builds[active].equipped.attack_time]))
 
 
 func _manual(id: StringName) -> void:
@@ -343,23 +432,23 @@ func _slot(index: int) -> void:
 	var bar: Array = setup.bars[active]
 	var empty := index >= bar.size()
 	var id: StringName = &"" if empty else bar[index]
-	var item := button($Items,"Slot%d" % index,"",Rect2(386,y,390 if empty else 182,43),search.grab_focus if empty else _focus_slot.bind(index))
+	var item := button($Items,"Slot%d" % index,"",Rect2(386,y,(390 if empty else 182)+build_extra,43),search.grab_focus if empty else _focus_slot.bind(index))
 	_wire(item,id,active,index)
 	caption(item,str(index+1),Rect2(11,0,21,43),MUTED)
 	if empty:
 		caption(item,"Empty slot",Rect2(43,0,220,43),MUTED)
 		return
 	_icon(item,id,Vector2(45,22))
-	caption(item,setup.rules[id].skill.title,Rect2(71,0,111,43),IVORY,13)
+	caption(item,setup.rules[id].skill.title,Rect2(71,0,111+build_extra,43),IVORY,15)
 	var manual := id in setup.reserved
-	var mode := button($Items,"Mode"+str(index),"Manual" if manual else "Auto",Rect2(574,y,70,43),_manual.bind(id))
+	var mode := button($Items,"Mode"+str(index),"Manual" if manual else "Auto",Rect2(574+build_extra,y,70,43),_manual.bind(id))
 	mode.add_theme_font_size_override("font_size",14)
 	style(mode,false,manual)
 	Inspect.hint(mode,"Allow automatic use" if manual else "Reserve for manual use")
 	for i in 3:
 		var offset := -1 if i == 0 else 1
 		var action := _toggle.bind(id) if i == 2 else _equip.bind(id,active,index+offset)
-		var control := button($Items,["Up","Down","Remove"][i]+str(index),["↑","↓","×"][i],Rect2(650+i*44,y,39,43),action)
+		var control := button($Items,["Up","Down","Remove"][i]+str(index),["↑","↓","×"][i],Rect2(650+build_extra+i*44,y,39,43),action)
 		control.disabled = i != 2 and (index+offset < 0 or index+offset >= bar.size())
 		Inspect.hint(control,["Move up","Move down","Unequip"][i])
 
@@ -371,6 +460,9 @@ func _library() -> void:
 	var row := 0
 	var secondary := setup.builds[active].secondary
 	var ids := setup.rules.keys()
+	var primary := setup.builds[active].primary
+	var starters := ids.filter(func(id): return setup.rules[id].skill.profession == primary)
+	ids = starters + ids.filter(func(id): return id not in starters)
 	if secondary:
 		var preferred := ids.filter(func(id): return setup.rules[id].skill.profession == secondary)
 		ids = preferred + ids.filter(func(id): return id not in preferred)
@@ -380,38 +472,32 @@ func _library() -> void:
 		var holder := setup.owner(id)
 		if filter == 1 and (reason or holder):
 			continue
-		if filter == 5 and not skill.targets_ally:
-			continue
-		if filter in [2,3,4] and not skill.relationships().has(StringName(FILTERS[filter].to_lower())):
-			continue
 		var description := Inspect.Content.summary(setup.builds[active].tuned(skill),setup.rules[id])
-		if not search.text.strip_edges().is_empty() and not (skill.title + " " + (skill.profession.title if skill.profession else "") + " " + description).containsn(search.text.strip_edges()):
+		if not Library.matches(skill,description,search.text,"All" if filter==1 else FILTERS[filter]):
 			continue
-		var item := button(library,"Skill_"+str(id),"",Rect2(0,row*46,381,43),_toggle.bind(id))
+		var rect := Rect2((row%columns)*skill_width,floori(float(row)/columns)*46,skill_width-7,43)
+		var item := Library.row(self,library,"Skill_"+str(id),rect,_toggle.bind(id),skill,description)
 		_wire(item,id,active)
-		_icon(item,id,Vector2(28,22))
-		caption(item,skill.title,Rect2(56,0,210,21),IVORY,17)
-		caption(item,description,Rect2(56,20,322,21),MUTED,14)
 		var tag := reason if reason else ("Remove" if holder == active else ("Move here" if holder else "+ Equip"))
-		var pill := caption(item,tag,Rect2(228,0,144,21),MUTED if reason else (GOLD if holder else MINT),14)
+		var pill := caption(item,tag,Rect2(skill_width-202,0,184,21),MUTED if reason else (GOLD if holder else MINT),14)
 		pill.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		if reason:
 			item.mouse_default_cursor_shape = CURSOR_FORBIDDEN
 		elif holder:
 			style(item,false,holder == active)
 		row += 1
-	library.custom_minimum_size.y = row*46
+	library.custom_minimum_size.y = ceilf(float(row)/columns)*46
 	if row == 0:
 		caption(library,"No matches. Try another filter or search.",Rect2(5,10,370,35),MUTED)
 
 
 func _draw() -> void:
-	box(0,0,1280,800,Color("0b1220"))
-	box(0,0,1280,108,DEEP)
+	box(0,0,size.x,size.y,Color("0b1220"))
+	box(0,0,size.x,108,DEEP)
 	label(186,64,"Party setup",26,IVORY,true)
 	label(480,61,"Start at",15,GOLD)
-	for span in [Vector2(28,322),Vector2(368,427),Vector2(816,436)]:
-		draw_style_box(frame(PANEL,EDGE),Rect2(span.x,116,span.y,480 if span.x == 368 else 613))
+	for span in [Vector2(28,322),Vector2(368,427+build_extra),Vector2(skill_left-19,size.x-skill_left-9)]:
+		draw_style_box(frame(PANEL,EDGE),Rect2(span.x,116,span.y,size.y-187))
 	label(46,151,"Formation",21,IVORY,true)
 	label(46,533,"Front takes enemy attacks first.",16,MUTED)
 	label(46,507,"%d fights   ·   Camp every %d" % [Setup.TABLE.length, Setup.TABLE.camp_interval],15,GOLD)
@@ -421,19 +507,21 @@ func _draw() -> void:
 	var lines := fight.preview(setup.level).split("\n")
 	for i in lines.size():
 		label(46,605+i*22,lines[i],15,IVORY if i < 2 else MINT)
-	label(386,139,"%s weapon" % setup.hero_name(active),15,IVORY,true)
-	label(515,139,"%.2fs" % setup.builds[active].equipped.attack_time,13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
-	label(583,139,"Secondary profession",15,IVORY,true)
+	var span := _profession_width()
+	label(386,139,"Primary",15,GOLD,true)
+	label(392+span,139,"Secondary",15,IVORY,true)
+	label(398+2*span,139,"Weapon",15,IVORY,true)
+	label(512+2*span,139,"%.2fs" % setup.builds[active].equipped.attack_time,13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
 
 	label(386,447,"Attributes   ·   %d points left" % setup.builds[active].remaining(),16,GOLD)
-	label(618,446,"Secondary in blue",14,BLUE)
+	label(618+build_extra,446,"Secondary in blue",14,BLUE)
 
-	label(835,151,"Skill library",21,IVORY,true)
-	label(1062,149,"One copy per skill",14,MUTED,false,172,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(skill_left,151,"Skill library",21,IVORY,true)
+	label(size.x-218,149,"One copy per skill",14,MUTED,false,172,HORIZONTAL_ALIGNMENT_RIGHT)
 	var hint := "Select a hero, then click a skill to equip or remove it. Drag a skill to a hero to transfer it."
 	if notice:
 		hint = notice
 	if save_error:
 		hint = "Could not save. Changes last for this session."
-	label(32,771,hint,16,IVORY if not notice else GOLD)
-	label(1060,771,"Esc    /    Main menu",15,MUTED,false,190,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(32,size.y-29,hint,16,IVORY if not notice else GOLD,false,size.x-265)
+	label(size.x-220,size.y-29,"Esc    /    Main menu",15,MUTED,false,190,HORIZONTAL_ALIGNMENT_RIGHT)

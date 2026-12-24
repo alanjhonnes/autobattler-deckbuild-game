@@ -60,3 +60,13 @@ func caption(parent: Node, text: String, bounds: Rect2, color: Color, px := 15, 
 		line.add_theme_font_override("font",serif)
 	parent.add_child(line)
 	return line
+
+
+# A uniform type and icon scale keeps the panels sharp. Screens can spend
+# the remaining width on longer rows and the remaining height on more rows.
+func fit_screen(design_height: float, minimum_width: float) -> void:
+	var bounds := get_viewport_rect().size
+	var factor := minf(bounds.y/design_height,bounds.x/minimum_width)
+	scale = Vector2.ONE*factor
+	size = bounds/factor
+	queue_redraw()

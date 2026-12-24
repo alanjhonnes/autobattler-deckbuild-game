@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+[ext_resource type="Script" path="res://combat/effects/mitigation_behavior.gd" id="behavior"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("behavior")
+
+[resource]
+script = ExtResource("script")
+id = &"ArcaneBarrier"
+title = "Arcane Barrier"
+tint = Color(0.27,0.68,1,1)
+category = 1
+stacking = 1
+duration = 4
+priority = 0
+apply_event = &"protect"
+amount_mode = 1
+report_expiry = true
+behaviors = Array[ExtResource("behavior_type")]([SubResource("Behavior")])

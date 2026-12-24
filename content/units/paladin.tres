@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="primary"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
+
+[ext_resource type="Resource" path="res://content/actors/paladin.tres" id="appearance"]
+
+[ext_resource type="Resource" path="res://content/ai/hammerfall.tres" id="hammerfall"]
+[ext_resource type="Resource" path="res://content/ai/rally.tres" id="rally"]
+[ext_resource type="Resource" path="res://content/ai/sacred_ward.tres" id="sacred_ward"]
+
+[resource]
+script = ExtResource("1")
+id = &"Paladin"
+title = "Paladin"
+appearance = ExtResource("appearance")
+primary = ExtResource("primary")
+max_health = 175
+max_energy = 55
+priorities = Array[ExtResource("2")]([ExtResource("hammerfall"), ExtResource("rally"), ExtResource("sacred_ward")])
+basic_attack = ExtResource("3")

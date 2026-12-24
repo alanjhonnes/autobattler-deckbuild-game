@@ -8,6 +8,8 @@ signal open_menu
 signal checkpoint(run_state)
 const Adventure = preload("res://party/adventure.gd")
 const Camp = preload("res://app/camp.gd")
+const Knowledge = preload("res://app/skill_knowledge.gd")
+var knowledge: Knowledge
 var adventure: Adventure
 var camp: Camp
 var save_error := false:
@@ -38,6 +40,8 @@ var speed_button: Button
 
 
 func _ready() -> void:
+	resized.connect(_layout_header)
+	_layout_header()
 	add_child(tips)
 	_button("Menu", 87, open_menu.emit)
 	_button("Party", 94, edit_party.emit)
@@ -55,6 +59,12 @@ func _ready() -> void:
 			_open_camp()
 	else:
 		restart()
+
+
+func _layout_header() -> void:
+	var zoom: float = $BattleView.header_zoom
+	$Controls.scale = Vector2.ONE*zoom
+	$Controls.position = Vector2(size.x-565*zoom,17*zoom)
 
 
 func _open_camp() -> void:
@@ -152,6 +162,8 @@ func _load_stage() -> void:
 	pause_button.disabled = false
 	var previous := battle.state if stage > 0 and not adventure else null
 	battle = BattleSimulation.new(encounter,PriorityAI.new())
+	if knowledge:
+		battle.skill_resolved.connect(_resolved)
 	if adventure:
 		adventure.apply_resources(battle.state)
 		$BattleView.adventure = adventure
@@ -164,6 +176,13 @@ func _load_stage() -> void:
 	if keep_log:
 		$BattleView/Performance.switch_mode()
 	$BattleView.refresh(battle.events)
+
+
+func _resolved(actor_id: int, id: StringName) -> void:
+	if actor_id < battle.state.party_size and knowledge.discover(id):
+		var skill := knowledge.entries[id].skill
+		var template: CombatantDefinition = knowledge.catalog.playable().get(knowledge.group(skill))
+		$BattleView.notify_discovery(skill,template.appearance.tint if template else Color("efc37b"))
 
 
 func _pause() -> void:
@@ -188,7 +207,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if orders.aiming >= 0:
+		if orders.skills.visible:
+			orders.skills.hide()
+		elif orders.aiming >= 0:
 			orders.cancel_selection()
 		else:
 			open_menu.emit()

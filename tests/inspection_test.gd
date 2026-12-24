@@ -152,6 +152,8 @@ func run():
 	arena.set_process(false)
 	tips = arena.tips
 	await settle()
+	arena.orders.click_unit(0)
+	await settle()
 	await hover(arena.orders.controls[0])
 	check(tips.shown.get("title") == "Execute","battle preview")
 	key(KEY_ALT,true)

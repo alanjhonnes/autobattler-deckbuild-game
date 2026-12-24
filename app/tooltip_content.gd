@@ -12,7 +12,13 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 		costs.append("%d adrenaline" % skill.adrenaline_cost)
 	if costs.is_empty():
 		costs.append("Free")
-	costs.append("%.2fs activation" % skill.duration(hero))
+	if not hero and skill.timing == SkillDefinition.Timing.WEAPON:
+		if skill.weapon:
+			costs.append("%.2fs activation" % (skill.weapon.attack_time/skill.weapon_speed))
+		else:
+			costs.append("Weapon time × %.2f" % (1./skill.weapon_speed))
+	else:
+		costs.append("%.2fs activation" % (skill.duration(hero) if hero else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.)))
 	var timing := "%.2fs cooldown  ·  %.2fs aftercast" % [skill.cooldown,skill.aftercast]
 	var requirements: String = skill.profession.title if skill.profession else "Shared"
 	if skill.weapon:
@@ -29,7 +35,7 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 				&"produces": glossary.append("Applies %s to the target." % status)
 				&"exploits": glossary.append("Grants bonus damage and leaves %s on the target." % status)
 				&"consumes": glossary.append("Removes %s from the target to deal bonus damage." % status)
-	if not skill.profession or not hero.primary or hero.primary.id != skill.profession.id:
+	if hero and (not skill.profession or not hero.primary or hero.primary.id != skill.profession.id):
 		requirements = hero.title + "  /  " + requirements
 	return {"kind":requirements, "title":skill.title, "icon":skill.visual.duplicate(),
 		"cost":"  ·  ".join(costs) + "\n" + timing, "body":summary(skill,rule), "traits":Rows.description(skill),

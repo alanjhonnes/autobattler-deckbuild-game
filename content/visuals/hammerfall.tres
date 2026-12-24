@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+motif = &"quake"
+tint = Color(1,0.72,0.22,1)
+power = 1.45
+flight = 0
+icon = &"hammer"

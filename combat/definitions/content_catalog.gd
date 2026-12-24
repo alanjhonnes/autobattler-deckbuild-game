@@ -6,9 +6,22 @@ extends Resource
 @export var skills: Array[SkillDefinition] = []
 @export var units: Array[CombatantDefinition] = []
 @export var encounters: Array[EncounterDefinition] = []
+## Player-facing entries are independent of the number of copies in a party.
+@export var collectibles: Array[SkillRule] = []
+@export var starting_knowledge := PackedStringArray()
+@export var discovery_hints: Dictionary[StringName, String] = {}
 @export var reserve: Array[SkillRule] = []
 @export var loadout: LoadoutPolicy
 @export var progression: Resource
+
+## Registered units with a primary double as playable templates.
+func playable() -> Dictionary[StringName, CombatantDefinition]:
+	var result: Dictionary[StringName, CombatantDefinition] = {}
+	for unit in units:
+		if unit and unit.primary:
+			result[unit.primary.id] = unit
+	return result
+
 
 func find_profession(id: StringName) -> ProfessionDefinition:
 	for entry in professions:
@@ -54,8 +67,13 @@ func validate() -> PackedStringArray:
 		for effect in skill.all_effects():
 			for status in effect.referenced_statuses():
 				if status not in statuses: errors.append(skill.resource_path + ": status not registered")
+	var templates := {}
 	for entry in units:
 		if not entry: continue
+		if entry.primary:
+			if templates.has(entry.primary.id):
+				errors.append(entry.resource_path + ": duplicate primary template")
+			templates[entry.primary.id] = true
 		if entry.max_health <= 0 or entry.basic_attack == null:
 			errors.append(entry.resource_path + ": max_health/basic_attack invalid")
 		elif entry.basic_attack not in skills:
@@ -72,7 +90,17 @@ func validate() -> PackedStringArray:
 		for unit in fight.party + fight.enemies:
 			if unit not in units:
 				errors.append(fight.resource_path + ": unit not registered")
+	var entries := {}
+	for rule in collectibles:
+		if not rule or not rule.skill or rule.skill.id in entries:
+			errors.append("missing or duplicate collectible skill")
+			continue
+		entries[rule.skill.id] = true
+	for id in starting_knowledge:
+		if not entries.has(id):
+			errors.append("unknown starting skill " + id)
 	var presets: Array[SkillRule] = reserve.duplicate()
+	presets.append_array(collectibles)
 	for unit in units:
 		if unit: presets.append_array(unit.priorities)
 	for rule in presets:

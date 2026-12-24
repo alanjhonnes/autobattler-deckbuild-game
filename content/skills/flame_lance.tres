@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/flame_lance.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/weapons/staff.tres" id="weapon"]
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = {"Fire Mastery":1}
+
+[sub_resource type="Resource" id="Speed"]
+script = ExtResource("scale")
+weights = {"Channeling":1}
+gain = -0.015
+minimum = 0.7
+integer = false
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("effect")
+amount = 32
+amount_scaling = SubResource("Magnitude")
+
+[resource]
+script = ExtResource("script")
+id = &"flame_lance"
+title = "Flame Lance"
+profession = ExtResource("profession")
+visual = ExtResource("visual")
+weapon = ExtResource("weapon")
+cast_scaling = SubResource("Speed")
+timing = 1
+cast_time = 0.9
+aftercast = 0.35
+cooldown = 4
+energy_cost = 8
+effects = Array[ExtResource("base")]([SubResource("Impact")])

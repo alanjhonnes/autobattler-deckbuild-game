@@ -1,7 +1,7 @@
 extends Node2D
 
-## The two field layers share a small set of drawing primitives. Work in the
-## same 1280 x 800 coordinates as the projected feet and the combat HUD.
+## Both field layers use the same logical coordinates as projected feet.
+## Their horizontal offset is the extra scenery visible on each side.
 const ICE := Color("adeaff")
 const GOLD := Color("ffdc7d")
 const VENOM := Color("aeed68")
@@ -91,7 +91,7 @@ func _firefly(i: int, clock: float, travel: float, tint: Color) -> void:
 	var r := (.61+depth*1.03)*(.64+.77*beat)
 	var glint := maxf(0.,beat-.87)*4. if depth>.47 else 0.
 	_firefly_glow(p,r,tint,strength,glint)
-	if minf(x,1280-x)<17*r:
+	if minf(x,1280-x)<17*r+position.x:
 		_firefly_glow(p+Vector2(1280 if x<640 else -1280,0),r,tint,strength,glint)
 
 
@@ -113,6 +113,8 @@ func motes(clock: float, travel: float, level) -> void:
 		var x := fposmod(i*239.61+sin(clock*.7+i)*18+86*t-travel,1280)
 		var p := Vector2(x,76+283*t)
 		glow(p,1.7,Color("fff2bb"),.83*sin(PI*t),1.58)
+		if minf(x,1280-x)<position.x:
+			glow(p+Vector2(1280 if x<640 else -1280,0),1.7,Color("fff2bb"),.83*sin(PI*t),1.58)
 	for i: int in level.fireflies:
 		if level.firefly_tint.a > 0:
 			_firefly(i,clock,travel,level.firefly_tint)
@@ -126,11 +128,11 @@ func motes(clock: float, travel: float, level) -> void:
 	for lamp: float in level.ember_sources:
 		for i in 6:
 			var t := fposmod(clock*.47+i*.172+lamp*.003,1)
-			var p := Vector2(fposmod(lamp-travel+sin(i*5.6+clock*2)*19+19*t,1280),238-t*81)
+			var p := Vector2(fposmod(lamp-travel+sin(i*5.6+clock*2)*19+19*t,1280),206-t*81)
 			draw_rect(Rect2(p.round(),Vector2(2,3)),Color(GOLD,sin(t*PI)*.85))
 
 
-func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool) -> void:
+func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool, grid := false) -> void:
 	if not unit.in_category(StatusDefinition.Category.BUFF).is_empty():
 		var buffs := unit.in_category(StatusDefinition.Category.BUFF)
 		buffs.sort_custom(func(a: StatusInstance, b: StatusInstance): return a.definition.priority < b.definition.priority)
@@ -142,7 +144,7 @@ func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool) -> v
 			glow(gem,18,tint,.7)
 			star(gem,4,PEARL,1.5)
 	if focused:
-		_ring(p,67,Color("76fcd9"),2.5)
+		_ring(p,42 if grid else 67,Color("76fcd9"),2.5)
 	if unit.in_category(StatusDefinition.Category.AILMENT):
 		for i in 4:
 			var f := fposmod(clock*.9+i*.267,1)
@@ -165,7 +167,7 @@ func charge_ground(c, clock: float) -> void:
 			for side in [-1,1]:
 				var point := target+Vector2(side*(r+9),0)
 				draw_colored_polygon([point,point+Vector2(10*side,-5),point+Vector2(10*side,5)],danger)
-	elif c.style.motif in [&"ward",&"bloom",&"sunrise",&"spiral",&"flame",&"seal"]:
+	elif c.style.motif in [&"ward",&"bloom",&"sunrise",&"spiral",&"flame",&"seal",&"barrier",&"drain"]:
 		_sigil(c.foot,57+9*alpha,tint,.8*alpha,clock*1.5)
 		if c.style.motif not in [&"flame",&"seal"]:
 			for target: Vector2 in c.targets:
@@ -218,7 +220,7 @@ func charge(c, clock: float) -> void:
 		draw_circle(tip,r*.85,Color(tint,a))
 	elif motif in [&"cut",&"arrow",&"thrust",&"fangs",&"bolt"]:
 		r *= .52
-	elif motif in [&"bloom",&"sunrise",&"ward",&"spiral",&"seal"]:
+	elif motif in [&"bloom",&"sunrise",&"ward",&"spiral",&"seal",&"barrier",&"drain"]:
 		for i in 5:
 			var f := fposmod(i*.21+clock*.97,1)
 			var d := Vector2.from_angle(i*2.4+clock*2)
@@ -277,6 +279,10 @@ func projectile(shot, clock: float) -> void:
 		draw_circle(p,radius*.74,Color("ffcb4b"))
 		draw_circle(p,radius*.49,PEARL)
 		star(p,radius*1.4,PEARL,.68)
+	elif motif == &"seal":
+		glow(p,33,tint,.9)
+		draw_arc(p,10,clock*5,clock*5+5.5,24,tint,2,true)
+		star(p,7,PEARL,1.25)
 	elif motif == &"bolt":
 		star(p,9,PEARL,.9)
 	else:
@@ -431,14 +437,32 @@ func impact(pulse, clock: float) -> void:
 			draw_rect(Rect2((p+offset).round(),Vector2(s,s)),Color(ICE,a*.74))
 		return
 	if event.kind == BattleEvent.PERIODIC_DAMAGE:
+		var tick_color: Color = pulse.style.tint if pulse.style else VENOM
 		for i in 3:
 			var offset := Vector2(38+8*sin(i*3.9+clock),i*9-30*t)
-			draw_circle(p+offset,3+i,Color(VENOM,a),false,1.7,true)
+			draw_circle(p+offset,3+i,Color(tick_color,a),false,1.7,true)
 		return
 	var tint: Color = pulse.style.tint if pulse.style else ICE
 	var motif: StringName = pulse.style.motif if pulse.style else &"cut"
 	var dir := 1.0 if event.actor_id < event.target_id else -1.0
-	if motif in [&"bloom",&"sunrise",&"spiral",&"ward",&"guard"]:
+	if motif == &"drain" and event.kind == BattleEvent.HEAL:
+		_support(p,t,tint,&"spiral",clock)
+	elif motif == &"drain":
+		# Particles run back from the struck target toward the caster.
+		for i in 14:
+			var u := clampf(t*1.65-i*.047,0,1)
+			var at := p.lerp(pulse.source,u)+Vector2(0,sin(u*PI)*(sin(i*2.4+u*TAU)*19-45))
+			glow(at,16,tint,.65*sin(PI*u))
+			star(at,4,Color(PEARL,sin(PI*u)),1.2)
+		glow(p,70,tint,a*.55)
+	elif motif == &"barrier":
+		var radius := 40.+36.*smoothstep(0.,.46,t)
+		glow(p,radius*1.5,tint,a*.35)
+		draw_arc(p,radius,0,TAU,48,Color(tint,a),3,true)
+		for i in 6:
+			var angle := i*TAU/6.+t*.5
+			star(p+Vector2.from_angle(angle)*radius,6,Color(PEARL,a),1.3)
+	elif motif in [&"bloom",&"sunrise",&"spiral",&"ward",&"guard"]:
 		_support(p,t,tint,motif,clock)
 	elif motif in [&"flame",&"mortar",&"eclipse"]:
 		_nova(p,t,tint,motif)

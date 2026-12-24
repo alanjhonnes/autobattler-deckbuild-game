@@ -134,11 +134,120 @@ func _sprite() -> void:
 		_cleric()
 	elif profile.shape == ActorProfile.Shape.WARDEN:
 		_warden()
+	elif profile.shape == ActorProfile.Shape.PALADIN:
+		_paladin()
+	elif profile.shape == ActorProfile.Shape.SORCERER:
+		_sorcerer()
+	elif profile.shape == ActorProfile.Shape.WARLOCK:
+		_warlock()
 	else:
 		_warrior()
 
-	if profile.shape >= ActorProfile.Shape.WARDEN and weapon and weapon.shape != WeaponDefinition.Shape.NONE:
+	if profile.shape >= ActorProfile.Shape.WARDEN and profile.shape <= ActorProfile.Shape.BURROWER and weapon and weapon.shape != WeaponDefinition.Shape.NONE:
 		_held_weapon(WeaponDefinition.Shape.NONE)
+
+
+func _paladin() -> void:
+	var ivory := Color("fff1cf")
+	var bronze := Color("a96131")
+	# Scalloped cape and swept crest sit behind the plate.
+	for i in 19:
+		var x := -8-i/3+roundi(sin(clock*3+i*.22))
+		block(x-1,-22+i,11,2,OUT)
+		block(x,-22+i,9,1,RED if i<17 else GOLD)
+		block(x+3,-22+i,3,1,Color("882541"))
+	armor(-7,-20,15,13,STEEL)
+	armor(-6,-19,13,8,ivory)
+	block(-5,-10,13,2,bronze)
+	armor(-2,-12,5,8,RED)
+	block(0,-12,1,7,GOLD)
+	armor(-9,-10,6,6,LIGHT)
+	armor(4,-10,5,6,LIGHT)
+	armor(-6,-31,13,11,ivory)
+	armor(-4,-29,12,6,DARK)
+	block(-3,-27,11,2,OUT)
+	block(3,-30,2,10,GOLD)
+	block(-5,-30,12,1,GOLD)
+	block(-1,-27,3,1,Color("6eeaff"))
+	block(6,-27,2,1,Color("6eeaff"))
+	armor(-4,-34,7,3,GOLD)
+	armor(-10,-36,11,3,RED)
+	block(-12,-35,4,6,RED)
+	for x in [-12,6]:
+		armor(x,-22,7,6,GOLD)
+		block(x+1,-21,5,3,ivory)
+	armor(-10,-16,5,5,STEEL)
+	block(-4,-18,9,2,GOLD)
+	block(0,-20,2,7,GOLD)
+	_held_weapon(WeaponDefinition.Shape.HAMMER)
+
+
+func _robes(cloth: Color, trim: Color) -> void:
+	for i in 18:
+		var w := 5+i/3
+		block(-w-1,-21+i,2*w+2,1,OUT)
+		block(-w,-21+i,2*w,1,cloth if i<16 else trim)
+		block(-w+2,-21+i,3,1,cloth.darkened(.38))
+		block(1,-21+i,2,1,trim)
+		block(4,-21+i,1,1,cloth.lightened(.35))
+	armor(-6,-13,13,3,trim)
+	armor(-10,-19,6,9,cloth)
+	armor(6,-18,7,5,cloth)
+	block(-10,-12,6,1,trim)
+	block(-9,-10,4,2,LIGHT)
+
+
+func _sorcerer() -> void:
+	var blue := Color("3454b7")
+	var azure := Color("7ee9ff")
+	_robes(blue,GOLD)
+	armor(-9,-22,18,5,blue.lightened(.22))
+	armor(-6,-29,12,8,Color("ebad84"))
+	block(-6,-28,4,10,LIGHT)
+	block(-3,-27,3,3,LIGHT)
+	block(0,-25,2,2,OUT)
+	block(5,-25,2,2,OUT)
+	# Crooked hat, gold brim and a suspended blue jewel.
+	for i in 10:
+		var x := -7+i/2
+		block(x-1,-37+i,5+i,1,OUT)
+		block(x,-37+i,3+i,1,blue if i<7 else GOLD)
+	armor(-12,-29,22,3,blue)
+	block(-10,-27,18,1,GOLD)
+	armor(-5,-31,4,4,azure)
+	for i in 4:
+		var phase := clock*1.8+i*1.57
+		block(-14+roundi(sin(phase)*2),-17+roundi(cos(phase)*10),1+i%2,2,azure)
+	_held_weapon(WeaponDefinition.Shape.STAFF)
+
+
+func _warlock() -> void:
+	var plum := Color("673798")
+	var violet := Color("ba80ff")
+	_robes(plum,Color("30234f"))
+	for i in 5:
+		var x := -10+4*i
+		block(x,-6,3,3+i%2,violet)
+		block(x+1,-6,1,2,OUT)
+	armor(-9,-30,17,10,plum)
+	armor(-6,-33,12,4,plum)
+	block(-4,-35,7,3,plum)
+	block(-5,-29,11,8,OUT)
+	block(-2,-30,6,2,OUT)
+	for x in [-3,3]:
+		block(x,-26,3,2,MINT)
+		block(x+1,-26,1,1,LIGHT)
+	for i in 5:
+		block(-8-i,-24-i,3,5,plum)
+		block(6+i,-24-i,3,5,plum)
+	armor(-7,-21,14,4,violet)
+	armor(-2,-20,5,5,plum)
+	block(-1,-19,3,3,MINT)
+	block(0,-16,1,6,violet)
+	for i in 3:
+		var rise := fposmod(clock*6+i*4,12.)
+		block(-14+roundi(sin(rise)), -9-roundi(rise),2,3,MINT)
+	_held_weapon(WeaponDefinition.Shape.WAND)
 
 
 func _cleric() -> void:

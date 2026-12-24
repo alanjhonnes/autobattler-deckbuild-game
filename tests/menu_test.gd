@@ -52,6 +52,13 @@ func run() -> void:
 	main.screen.get_node("Buttons/Party").pressed.emit()
 	await capture("party")
 	var editor = main.screen
+	var primary = editor.get_node("Items/Primary")
+	check(primary.item_count == 6,"all primaries offered")
+	primary.item_selected.emit(3)
+	check(main.setup.roster.Warrior.primary.id == "Paladin" and editor.get_node("Items/Weapon").text == "Two-handed hammer","primary changes preview and weapon")
+	check(main.setup.bars.Warrior == [&"hammerfall",&"rally",&"sacred_ward"],"starter bar in priority order")
+	editor.get_node("Reset").pressed.emit()
+	editor.get_node("Reset").pressed.emit()
 	editor.get_node("Level").item_selected.emit(9)
 	check(main.setup.snapshot().party[0].max_health == 550,"level selection")
 	editor.get_node("Level").item_selected.emit(0)
@@ -85,10 +92,13 @@ func run() -> void:
 	editor.get_node("Library/Skills/Skill_execute").pressed.emit()
 	check(main.setup.owner(&"fireball") == "" and main.setup.builds.Warrior.remaining() == 10,"refund on removal")
 	editor.get_node("Items/Refund0").pressed.emit()
-	for index in [1,2,0]:
+	for index in [1,2,3,0]:
 		editor.get_node("Encounter").select(index)
 		editor.get_node("Encounter").item_selected.emit(index)
-		check(main.setup.snapshot().enemies.size() == (1 if index == 0 else 3),"encounter selection")
+		check(main.setup.snapshot().enemies.size() == [1,3,3,9][index],"encounter selection")
+		if index == 3:
+			editor.get_node("Items/OpeningFocus").item_selected.emit(9)
+			check(main.setup.snapshot().opening_focus == 8,"focus last guard")
 		if index == 2:
 			editor.get_node("Items/OpeningFocus").item_selected.emit(2)
 			check(main.setup.snapshot().opening_focus == 1, "set opening focus")
@@ -183,13 +193,17 @@ func run() -> void:
 	await capture("custom_battle")
 	battle.pause_button.pressed.emit()
 	check(battle.orders.hero.definition.title == "Ranger","front selected")
-	for pos in [Vector2(240,655),point,Vector2(396,525),Vector2(600,655),Vector2(775,530)]:
+	var cards = battle.get_node("BattleView").cards
+	var buttons = battle.orders.controls
+	check(not battle.orders.skills.visible,"battle starts without command panel")
+	for pos in [cards[0].get_global_rect().get_center(),buttons[0].get_global_rect().get_center(),point,cards[2].get_global_rect().get_center(),buttons[2].get_global_rect().get_center(),cards[0].get_global_rect().get_center()]:
 		pointer(pos)
 		press(pos,true)
 		press(pos,false)
 		await process_frame
 	check(battle.battle.state.units[0].pending != null and battle.battle.state.units[2].pending != null,"two manual orders while paused")
 	await capture("orders")
+	battle.orders.click_unit(2)
 	battle.orders.cancel.pressed.emit()
 	check(battle.battle.state.units[2].pending == null and battle.battle.state.units[0].pending != null,"clear selected only")
 	battle.pause_button.pressed.emit()
@@ -276,7 +290,7 @@ func run() -> void:
 	check(backup.checkpoint != null and backup.checkpoint.at_camp, "recover last good camp")
 	backup.queue_free()
 	fresh.queue_free()
-	for suffix in ["",".bak",".run",".run.bak",".run.tmp"]:
+	for suffix in ["",".bak",".run",".run.bak",".run.tmp",".knowledge",".knowledge.bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(main.save_path+suffix))
 	main.queue_free()
 	await process_frame

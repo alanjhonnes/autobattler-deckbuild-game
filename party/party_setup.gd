@@ -1,7 +1,10 @@
 extends RefCounted
 
 const CATALOG = preload("res://content/catalog.tres")
-const VERSION := 2
+const VERSION := 3
+var primary_locked := false
+var original: Dictionary[String, CombatantDefinition] = {}
+var templates: Dictionary[StringName, CombatantDefinition] = {}
 var encounters: Array[EncounterDefinition] = []
 const TABLE = preload("res://content/progression.tres")
 var level := 1
@@ -25,6 +28,7 @@ var bars: Dictionary = {}
 
 func _init(encounter: EncounterDefinition, content: ContentCatalog = CATALOG) -> void:
 	catalog = content
+	templates = catalog.playable()
 	source = encounter
 	policy = catalog.loadout
 	encounters.append(source)
@@ -37,6 +41,7 @@ func _init(encounter: EncounterDefinition, content: ContentCatalog = CATALOG) ->
 			key = "%s#%d" % [unit.id, n]
 			n += 1
 		roster[key] = unit
+		original[key] = unit
 		defaults[key] = []
 		for rule in unit.priorities:
 			defaults[key].append(acquire(rule))
@@ -70,6 +75,9 @@ func set_level(value: int) -> void:
 
 
 func reset() -> void:
+	if primary_locked:
+		return
+	roster = original.duplicate()
 	rules = starting_rules.duplicate()
 	copies.clear()
 	for identity in rules:
@@ -91,6 +99,40 @@ func owner(id: StringName) -> String:
 		if id in bars[hero]:
 			return hero
 	return ""
+
+
+func _template(hero: String, id: StringName) -> CombatantDefinition:
+	# Keep authored variants and duplicate heroes when returning to their base.
+	if original[hero].primary.id == id:
+		return original[hero]
+	return templates.get(id)
+
+
+func set_primary(hero: String, id: StringName) -> bool:
+	if primary_locked or not builds.has(hero) or builds[hero].primary.id == id:
+		return false
+	var base := _template(hero,id)
+	if not base:
+		return false
+	roster[hero] = base
+	builds[hero].change_primary(base.primary)
+	_release_incompatible(hero)
+	# Only take unclaimed copies. Retain player priorities and manual flags.
+	for starter in base.priorities:
+		if bars[hero].size() >= limit():
+			break
+		var present := false
+		for owned in bars[hero]:
+			if rules[owned].skill.id == starter.skill.id:
+				present = true
+				break
+		if present:
+			continue
+		for key in rules:
+			if rules[key].skill.id == starter.skill.id and owner(key).is_empty():
+				equip(hero,key)
+				break
+	return true
 
 
 func set_secondary(hero: String, title: String) -> bool:
@@ -216,7 +258,7 @@ func serialize() -> Dictionary:
 func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("formation") is Array or not data.get("bars") is Dictionary:
 		return false
-	if data.get("version") != VERSION or not data.get("copies") is Dictionary:
+	if (data.get("version") != 2 and data.get("version") != VERSION) or not data.get("copies") is Dictionary:
 		return false
 	var next_rules: Dictionary[StringName, SkillRule] = {}
 	var next_copies: Dictionary[StringName, SkillCopy] = {}
@@ -224,7 +266,7 @@ func restore(data: Variant) -> bool:
 		if not key is String or key.is_empty() or not data.copies[key] is String:
 			return false
 		var preset: SkillRule
-		for current in rules.values():
+		for current in starting_rules.values():
 			if current.skill.id == data.copies[key]:
 				preset = current
 				break
@@ -232,6 +274,12 @@ func restore(data: Variant) -> bool:
 			return false
 		next_rules[StringName(key)] = preset
 		next_copies[StringName(key)] = SkillCopy.new(StringName(key), preset)
+	if data.version == 2:
+		# Existing parties gain the new reserve skills without changing bars.
+		for key in starting_rules:
+			if not next_rules.has(key):
+				next_rules[key] = starting_rules[key]
+				next_copies[key] = SkillCopy.new(key, starting_rules[key])
 	if data.formation.size() != roster.size():
 		return false
 	var saved_level = data.get("level", 1)
@@ -244,12 +292,23 @@ func restore(data: Variant) -> bool:
 		if not roster.has(key):
 			return false
 	var candidates: Dictionary[String, Build] = {}
+	var next_roster: Dictionary[String, CombatantDefinition] = original.duplicate()
 	var next: Dictionary = {}
 	var seen := {}
 	for hero in data.formation:
 		if not hero is String or not roster.has(hero) or next.has(hero):
 			return false
-		var build := Build.new(roster[hero].primary, catalog.professions)
+		var choice = choices.get(hero)
+		if not choice is Dictionary:
+			return false
+		var primary = choice.get("primary",String(original[hero].primary.id) if data.version == 2 else null)
+		if not primary is String:
+			return false
+		var base := _template(hero,primary)
+		if not base or (primary_locked and base.primary.id != roster[hero].primary.id):
+			return false
+		next_roster[hero] = base
+		var build := Build.new(base.primary, catalog.professions)
 		build.level = int(saved_level)
 		if not build.restore(choices.get(hero,{})):
 			return false
@@ -282,6 +341,7 @@ func restore(data: Variant) -> bool:
 		if encounters[i].id == data.get("encounter", ""): next_encounter = i
 	if next_encounter < 0: return false
 	level = int(saved_level)
+	roster = next_roster
 	rules = next_rules
 	copies = next_copies
 	builds = candidates

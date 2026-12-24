@@ -24,8 +24,10 @@ var indices := PackedInt32Array()
 
 func present(clock: float) -> void:
 	super.present(clock)
+	var pixels := get_viewport().get_visible_rect().size
+	var margin := (pixels.x*get_viewport().get_camera_3d().size/pixels.y-SPAN)*.5
 	for cluster in clusters:
-		cluster.present(clock)
+		cluster.present(clock,margin)
 
 
 func draw_ambient(canvas: Node2D, clock: float) -> void:
@@ -50,11 +52,11 @@ func build() -> void:
 	_begin(detail_seed)
 	for marker in $Grove.get_children():
 		_tree(marker.position,marker.radius,false)
-	_span(132)
+	_span(132).position.z = -180
 	_begin(detail_seed+1)
 	for marker in $Canopy.get_children():
 		_tree(marker.position,marker.radius,true)
-	_span(405)
+	_span(405).position.z = -180
 	_begin(detail_seed+2)
 	for i in roundi(52*density):
 		var at := Vector3(rng.randf_range(0,1280),0,rng.randf_range(-536,-393))
@@ -314,6 +316,8 @@ func _bank(speed: float, near: bool) -> void:
 			_cluster(marker)
 			clusters.append(marker)
 	var bank := _span(speed)
+	# Leave three clear lanes between the mushroom banks.
+	bank.position.z = 327 if near else -280
 	if near:
 		mark_foreground(bank)
 	for i in range(first,clusters.size()):

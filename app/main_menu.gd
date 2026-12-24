@@ -1,5 +1,7 @@
 extends "res://app/screen.gd"
 
+signal codex
+var unread := 0
 signal configure
 signal play
 signal resume
@@ -18,7 +20,22 @@ func _ready() -> void:
 	$Ranger.profile = preload("res://content/actors/ranger.tres")
 	$Warrior.profile = preload("res://content/actors/warrior.tres")
 	$Art.draw.connect(_paint)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	_buttons()
+
+
+func _layout() -> void:
+	fit_screen(800,1280)
+	var extra := size.x-1280
+	$Art.position = Vector2(extra*.12,(size.y-800)*.5)
+	$Buttons.position = $Art.position
+	$Landscape.scale = Vector2.ONE*2.1*maxf(size.y/800.,size.x/2100.)
+	$Landscape.position = Vector2(-490,-163)*($Landscape.scale.x/2.1)
+	$Cleric.position = Vector2(595+extra*.41,size.y*.88)
+	$Ranger.position = Vector2(790+extra*.61,size.y*.835)
+	$Warrior.position = Vector2(1020+extra*.84,size.y*.90)
+	$Art.queue_redraw()
 
 
 func _buttons() -> void:
@@ -26,13 +43,14 @@ func _buttons() -> void:
 		$Buttons.remove_child(child)
 		child.queue_free()
 	if settings:
-		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,360,54),_toggle_speed)
-		button($Buttons,"Back","Back to menu",Rect2(92,605,360,54),_toggle_settings,true)
+		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,400,54),_toggle_speed)
+		button($Buttons,"Back","Back to menu",Rect2(92,605,400,54),_toggle_settings,true)
 		$Buttons/Back.grab_focus()
 	else:
 		var entries := [
 			["Party", "Configure party", configure.emit],
 			["Play", "Quick start", play.emit],
+			["Codex", "Skill Codex" + ("    ·    %d new" % unread if unread else ""), codex.emit],
 			["Settings", "Settings & controls", _toggle_settings],
 			["Quit", "Quit game", get_tree().quit]
 		]
@@ -41,7 +59,7 @@ func _buttons() -> void:
 			entries[0] = ["Resume","Resume battle",resume.emit]
 		for i in entries.size():
 			var entry: Array = entries[i]
-			var item := button($Buttons,entry[0],entry[1],Rect2(92,348+75*i,358,58),entry[2],i==0)
+			var item := button($Buttons,entry[0],entry[1],Rect2(92,337+69*i,400,55),entry[2],i==0)
 			item.add_theme_font_size_override("font_size",19)
 			if i == 0:
 				item.grab_focus()
@@ -74,11 +92,11 @@ func _process(delta: float) -> void:
 
 func _paint() -> void:
 	var art = $Art
-	for x in range(0,900,4):
+	for x in range(-ceili(art.position.x),900,4):
 		var alpha := 0.96 * (1.0 - smoothstep(185.0,865.0,x))
-		art.box(x,0,4,800,Color(0.032,0.054,0.11,alpha))
+		art.box(x,-art.position.y,4,size.y,Color(0.032,0.054,0.11,alpha))
 	for i in 40:
-		var p := Vector2(545 + fmod(i*143.7,735.0)+sin(time+i)*11,780-fmod(i*32.7+time*13,490.0))
+		var p := Vector2(545 + fmod(i*143.7,size.x-545-art.position.x)+sin(time+i)*11,780-fmod(i*32.7+time*13,490.0))
 		art.draw_circle(p,1.8,Color(1,0.81,0.46,0.5+0.42*sin(time*2+i)))
 	art.diamond(105,116,14,GOLD)
 	art.diamond(105,116,9,DEEP)
@@ -89,7 +107,7 @@ func _paint() -> void:
 		art.label(92,298,"PRACTICE BATTLES",15,GOLD)
 		for i in 7:
 			art.label(94,420+26*i,["Pause or resume","Select hero","Use equipped skill","Cancel aim / main menu","Restart route","DPS meter / battle log","Review the log"][i],16,IVORY)
-			art.label(308,420+26*i,["Space","F1 – F3","1 – 5","Esc","R","M","Mouse wheel"][i],16,GOLD,false,142,HORIZONTAL_ALIGNMENT_RIGHT)
+			art.label(350,420+26*i,["Space","F1 – F3","1 – 5","Esc","R","M","Mouse wheel"][i],16,GOLD,false,142,HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
 		art.label(87,218,"Hollow",76,IVORY,true)
 		art.label(86,296,"Crossing",76,IVORY,true)

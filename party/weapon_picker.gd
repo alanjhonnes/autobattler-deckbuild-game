@@ -23,7 +23,7 @@ func configure(build, style: Callable) -> void:
 	if not disabled:
 		var arrow := Label.new()
 		arrow.text = "⌄"
-		arrow.position = Vector2(165,4)
+		arrow.position = Vector2(size.x-23,4)
 		arrow.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(arrow)
 

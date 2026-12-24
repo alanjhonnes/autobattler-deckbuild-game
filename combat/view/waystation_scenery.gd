@@ -22,7 +22,7 @@ func _begin(seed_value := -1) -> void:
 func _finish() -> Node3D:
 	material.shader = preload("res://combat/view/waystation_stone.gdshader")
 	var span := mesh.commit()
-	for x in [0,1280]:
+	for x in [-1280,0,1280,2560]:
 		var instance := MeshInstance3D.new()
 		instance.mesh = span
 		instance.material_override = material

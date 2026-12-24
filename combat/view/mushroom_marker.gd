@@ -20,31 +20,33 @@ func illuminate(layer: Node3D) -> void:
 	lamp = OmniLight3D.new()
 	lamp.light_color = tint()
 	lamp.omni_attenuation = 0.
-	lamp.omni_range = 6.*radius+24
+	lamp.omni_range = 8.*radius+28
 	repeat = lamp.duplicate()
 	add_child(lamp)
 	add_child(repeat)
 
 
-func present(clock: float) -> void:
+func present(clock: float, margin := 0.) -> void:
 	var x := fposmod(cap.x+bank.position.x,SPAN)
-	lamp.position = Vector3(x,cap.y-radius*.34,cap.z+4)-position
+	lamp.position = Vector3(x,cap.y-radius*.34,cap.z+bank.position.z+4)-position
 	lamp.light_energy = .71+.15*sin(clock*1.46+cap.x*.019)
 	# Only the part of a light pool that crosses a seam needs another light.
-	repeat.visible = minf(x,SPAN-x)<lamp.omni_range
+	repeat.visible = minf(x,SPAN-x)<lamp.omni_range+margin
 	if repeat.visible:
 		repeat.position = lamp.position+Vector3.RIGHT*(SPAN if x<SPAN*.5 else -SPAN)
 		repeat.light_energy = lamp.light_energy
 
 
 func scatter(canvas: Node2D, camera: Camera3D, clock: float) -> void:
-	var p := camera.unproject_position(cap)
+	var pixels := camera.get_viewport().get_visible_rect().size
+	var margin := (pixels.x*camera.size/pixels.y-SPAN)*.5
+	var p := (camera.unproject_position(cap+Vector3.BACK*bank.position.z)-pixels*.5)*camera.size/pixels.y+Vector2(640,280)
 	p.x = fposmod(p.x+bank.position.x,SPAN)
 	p.y += 76
 	var size := lamp.omni_range*.55
 	var flicker := .236+.035*sin(clock*1.46+cap.x*.019)
 	for x in [p.x,p.x-SPAN if p.x>640 else p.x+SPAN]:
-		if x < -size*1.23 or x > SPAN+size*1.23:
+		if x < -size*1.23-margin or x > SPAN+size*1.23+margin:
 			continue
 		var center := Vector2(x,p.y)
 		canvas.glow(center,size*1.23,tint(),flicker,.86)

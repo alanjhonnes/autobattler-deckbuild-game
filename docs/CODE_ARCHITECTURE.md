@@ -45,7 +45,7 @@ Current practice still offers one initial copy per available skill. The model an
 
 Validation checks identities, required references, timing/costs, scaling, status behavior, AI conditions, scouting parameters, and progression data. Main validates before creating the initial setup. Diagnostics identify the authored Resource and the offending field/reference.
 
-[WeaponDefinition](../combat/definitions/weapon_definition.gd) owns weapon identity, timing, drawing shape, ranged flag, tip and attack visual. Professions refer to permitted/default weapons. Build.weapon_options and SkillDefinition.requirement provide the same equipment rules used by setup, restore, and action legality. Changing weapons or secondary professions releases incompatible skills and their manual reservations.
+[WeaponDefinition](../combat/definitions/weapon_definition.gd) owns weapon identity, timing, drawing shape, ranged flag, tip and attack visual. Professions refer to permitted/default weapons. Build.weapon_options and SkillDefinition.requirement provide the same equipment rules used by setup, restore, and action legality. Changing weapons or professions releases incompatible skills and their manual reservations. ContentCatalog.playable indexes registered hero templates by primary ID. PartySetup.set_primary installs the selected template under the original instance key and fills open slots from unclaimed starter copies. Adventure locks primary selection at departure.
 
 [LoadoutPolicy](../combat/definitions/loadout_policy.gd) owns active-slot capacity. The practice Resource remains five; command controls and routing use the policy. [FormationProfile](../combat/definitions/formation_profile.gd) and actor rank data own presentation placement for currently supported battles. The documented three-unit party cap remains.
 
@@ -93,7 +93,7 @@ Main injects Adventure into Battle. Adventure owns the starting setup, current b
 
 Camp restores resources through fresh combat-state initialization. Temporary effects and enemy state remain local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
 
-Setup and run checkpoints use schema version 2. The default path is user://practice_party_v2.json and its .run companion. Version 1 is unsupported, and old files remain outside the new loading/writing paths. Restore validates candidates before replacing live state. SaveStore writes a temporary file, verifies it, backs up a valid previous file and renames. Menu tests use isolated paths.
+Party setup uses schema version 3. Each profession selection stores a primary ID independently of the original hero key. Version 2 parties derive primaries from their original hero definitions and gain the new reserve skills. Run envelopes remain version 2 and accept either nested party version. Restore rejects any change of primary between departure and checkpoint. The default path is user://practice_party_v2.json and its .run companion. Version 1 is unsupported, and old files remain outside the new loading/writing paths. Restore validates candidates before replacing live state. SaveStore writes a temporary file, verifies it, backs up a valid previous file and renames. Menu tests use isolated paths.
 
 ## Inspection controls
 

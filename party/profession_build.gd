@@ -17,6 +17,17 @@ func _init(profession: ProfessionDefinition, available: Array[ProfessionDefiniti
 	equipped = primary.default_weapon
 
 
+func change_primary(next: ProfessionDefinition) -> void:
+	primary = next
+	if secondary and secondary.id == next.id:
+		secondary = null
+	equipped = primary.default_weapon
+	var allowed := attributes()
+	for key in ranks.keys():
+		if key not in allowed:
+			ranks.erase(key)
+
+
 func choose(title: String) -> bool:
 	var next: ProfessionDefinition
 	if title:
@@ -98,7 +109,7 @@ func tuned(skill: SkillDefinition) -> SkillDefinition:
 
 
 func serialize() -> Dictionary:
-	return {"weapon": String(equipped.id), "secondary": String(secondary.id) if secondary else "", "attributes": ranks.duplicate()}
+	return {"primary": String(primary.id), "weapon": String(equipped.id), "secondary": String(secondary.id) if secondary else "", "attributes": ranks.duplicate()}
 
 
 func restore(data: Variant) -> bool:

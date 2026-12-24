@@ -208,10 +208,10 @@ Use *Final Fantasy Resonance* as a reference for pixel-art characters against di
                   Near ground and foreground detail
 ```
 
-- **Stage and camera.** Show 2D pixel characters on 3D terrain from a slightly elevated side view. The party faces right and enemies face left. Automatic presets place up to three units per side in any one visual row. Front is nearest the opposing team, followed by middle and back. Stagger units within a row so silhouettes and health bars stay distinct. Combat still uses the original front and rear slots for targeting.
+- **Stage and camera.** Show 2D pixel characters on 3D terrain from a fixed, slightly elevated side view across all encounter sizes. The party faces right and enemies face left. Automatic presets place up to three units per side in any one visual row. Front is nearest the opposing team, followed by middle and back. Stagger units within a row so silhouettes and health bars stay distinct. Combat still uses the original front and rear slots for targeting.
 - **Roots of the World Tree.** Fights 1–10 and the walks between them take place on a moonlit forest path. Oversized mossy roots frame the clearing. Cyan and amber mushrooms cast pools of light on the ground and ferns. Golden fireflies drift through falling pollen. Colossal trees fade into blue mist, with a faint glow in the cracks of their bark. Keep ambient light quieter than skill effects.
 - **Flooded waystation.** After the first camp, the party walks into the waystation. Warm lanterns and cool moonlight reflect in the shallow pools. Keep foreground props clear of combat silhouettes in both locations.
-- **Combat readability.** Show the acting unit, its target, health changes, and key status effects. Give the party's focus order a distinct indicator so it can be read alongside the Mark status and individual skill targets. Telegraph charged attacks on both the enemy and the intended targets. Pair color with icons and motion cues.
+- **Combat readability.** Show health, energy, adrenaline and skill activation above each unit. Let players click the sprite or its nameplate to select or target it. Click a hero to open their skills. Keep the compact DPS meter below the arena. Give the party's focus order a distinct indicator so it can be read alongside the Mark status and individual skill targets. Telegraph charged attacks on both the enemy and the intended targets. Pair color with icons and motion cues.
 - **Screen flow.** Use the arena during combat and travel between fights. Keep scouting and formation setup in the party editor. Show professions, attributes, passive, active skills, priorities, and manual-only settings in the loadout editor. During combat, let the player switch between party members' skill bars quickly. Show energy, adrenaline, cooldowns, current activation or aftercast, and any pending command. After the recap, let the player proceed with the current build or return to the editor.
 
 ## Architecture example
@@ -224,9 +224,9 @@ The practice DPS meter shows each hero’s contribution. Press **M** or use the 
 
 Hover a control or use keyboard focus to inspect it. Hold **Alt** to lock the preview and reveal glossary details. Click **Pin**, press **Alt+P** or drag the card to keep a snapshot. Pinned cards keep their values while you change attributes or switch heroes. Drag them to compare effects. **Esc** dismisses the top card before cancelling aim or opening the menu. Pins survive consecutive encounters and clear on screen changes, including camp.
 
-In Party setup, click **Auto** beside a priority to reserve it for **Manual** use. Reservations follow a skill when reordered or transferred. Unequipping removes the reservation. In battle, click a hero or press F1–F3 in formation order. Click a ready skill or press 1–5, then click the target’s sprite or card. Brace and Sweep need no target click. Press Esc to cancel aiming. The Clear queue button removes only the selected hero’s pending order. Space pauses combat while you issue commands. Orders start on an available simulation tick after play resumes.
+In Party setup, click **Auto** beside a priority to reserve it for **Manual** use. Reservations follow a skill when reordered or transferred. Unequipping removes the reservation. In battle, click a hero to open their skills or press F1–F3 to select a hero in formation order. Click a ready skill or press its number key, then click the target’s sprite or nameplate. Brace and Sweep need no target click. Press Esc to close the skill menu or cancel aiming. The Clear queue button in the skill menu removes only the selected hero’s pending order. Space pauses combat while you issue commands. Orders start on an available simulation tick after play resumes.
 
-The practice route runs Hollow Crossing, Bombardier & escorts and Burrower swarm in order. **Start at** selects the first fight. The route cycles through all three groups until its final encounter. **Quick start** uses the saved party and starting encounter. A victory shows a short recap, then the party walks forward while the next enemies enter. The prototype uses 1.5 seconds for the recap and 3 seconds for travel at normal speed. Defeat ends the route. Press R to restart from the chosen first fight.
+The practice route runs Hollow Crossing, Bombardier & escorts, Burrower swarm and Shield Wall in order. **Start at** selects the first fight. The route cycles through all four groups until its final encounter. **Quick start** uses the saved party and starting encounter. A victory shows a short recap, then the party walks forward while the next enemies enter. The prototype uses 1.5 seconds for the recap and 3 seconds for travel at normal speed. Defeat ends the route. Press R to restart from the chosen first fight.
 
 Formation, skills, manual reservations, selected hero and playback speed persist between encounters. Ordinary transitions preserve resources and cooldowns, with the level and camp rules above. New enemies start fresh. Temporary effects, focus, orders and metrics reset. The configured opening focus applies only to the first encounter. During the walk, choose a new focus or queue skills for the incoming fight. Space pauses the recap or walk. Neither counts toward combat time.
 
@@ -238,6 +238,7 @@ These values describe the source encounters before adventure scaling. Initial ba
 | --- | --- | --- |
 | Bombardier & escorts | Two 115 HP escorts attack for 9 each. The 245 HP Bombardier attacks for 19 and opens with a 4 s Barrage for 48 to each living rear hero. Interrupting starts its 9 s cooldown. | Focus the Bombardier to concentrate Mark and Execute. Disrupting Shot can find a charging enemy even when the party is focused elsewhere. |
 | Burrower swarm | Three 105 HP Burrowers bite the first living hero every 1.3 s for 9 each. Each bite adds an independent stack of Poison for 2 damage per second over 4 s. | Try the Warrior’s Sweep for 24 damage to every living enemy and Brace for Guard against the next direct hit, blocking up to 12. Move Purify higher to clear stacks sooner. |
+| Shield Wall | Nine guards with 36 HP each strike for 3 every 1.8 seconds. Front, middle and back ranks each contain three guards. | Use Sweep to weaken all nine. Select a guard on the field or in the matching three-by-three panel to focus attacks. |
 
 The practice menu offers party setup and a route with the saved configuration. In Hollow Crossing, the default formation places a Warrior in front with a Ranger and Cleric in the rear against the Hollow Warden. The Ranger marks the enemy and interrupts its charged attack. The Warrior builds adrenaline with basic attacks and spends it on Execute. Compare the first two Executes in the log to see the effect of consuming Mark. Restart clears both sides’ resources, statuses, actions and logs according to the route resource rules.
 
@@ -253,7 +254,27 @@ Each support spell has a 0.3-second aftercast. Formation order breaks ties. The 
 
 The practice editor lets players reorder all three heroes and order up to five skills per hero. It offers one copy per skill. Mark, Keen Strike, Quick Strike and Heavy Blow are shared. The remaining skills use the practice requirements below. These restrictions and tuning values are specific to the practice example. The full loadout editor, progression and full encounters remain goals for the first playable. See [code architecture](CODE_ARCHITECTURE.md) for the implementation boundaries.
 
-### Secondary professions in practice
+### Skill Codex in practice
+
+The main menu opens a read-only collection covering all six professions and Shared. Fresh profiles start with Execute, Disrupting Shot, Heal, Rally, Fireball, Silence and Mark. Practice lets players equip every skill. Undiscovered entries show their full effects and tell players how to discover them. The first successful automatic or manual use permanently records the skill, even if the party loses. Enemy use, queued orders, cancellations, interruptions and viewing an entry do not grant discovery.
+
+Select a skill or pin its preview to clear its New marker. Use profession and discovery filters together with search, interaction, activation type and weapon requirements. The details show untuned values and related skills that interact with the same status. Shared weapon skills show how activation time depends on the weapon.
+
+Existing saves receive one-time credit for equipped skills from the saved party and active adventure. Historical usage was not recorded. Permanent discoveries and unread markers live in a separate profile and survive resetting the party or restarting a route.
+
+### Primary and secondary professions in practice
+
+Select any hero in Party setup and choose a primary before departure. Warrior, Ranger and Cleric remain the default party. Duplicate primaries share the same pool of skill copies and use numbered names. Each hero keeps a stable identity through formation changes and saves. Primaries lock for the route, including camps.
+
+Changing a primary updates the hero’s appearance, base stats and default weapon. A matching secondary clears. The hero keeps ranks in available attributes and gets a refund for the rest. Eligible skills keep their order and manual reservations. Ineligible skills return to the pool. Free starter copies fill remaining slots in priority order without taking another hero’s skills. For example, switching a Ranger to Sorcerer keeps Mark ahead of the Sorcerer starters.
+
+| New primary | Base HP / energy | Default weapon | Starter priority |
+| --- | --- | --- | --- |
+| Paladin | 175 / 55 | Two-handed hammer | Hammerfall against a caster, Rally when an ally is at or below 85% HP, Sacred Ward on the front ally |
+| Sorcerer | 110 / 80 | Staff | Arcane Barrier when an ally is at or below 80% HP, Fireball, Flame Lance |
+| Warlock | 130 / 70 | Wand | Silence against a caster, Withering Hex on an uncursed enemy, Life Drain |
+
+**Practice build suggestion.** With the three new primaries in that order, give Paladin a Warrior secondary and put Brace second. Give Warlock a Cleric secondary and put Heal and Purify first. Remove Mark from Sorcerer to open with area magic. This arrangement cleared the first ten encounters in automated checks at starting levels 1, 10 and 20 with attribute investment.
 
 Practice starts with secondary professions unlocked. Select a hero in Party setup and choose any profession other than their primary, or None. Multiple heroes can choose the same secondary. Each hero keeps their primary stats and character model. The equipped weapon appears in the formation preview and battle. A secondary grants access to skills in the shared pool. Equipping a skill already held by another hero moves the single copy.
 
@@ -262,9 +283,9 @@ Practice starts with secondary professions unlocked. Select a hero in Party setu
 | Warrior | Strength, Tactics | Brace, Sweep, Execute | Sweep and Execute require a two-handed sword |
 | Cleric | Devotion, Protection | Heal, Purify, Aegis | None |
 | Ranger | Marksmanship, Wilderness Survival | Venom Dart, Disrupting Shot | Disrupting Shot requires a bow |
-| Paladin | Valor, Inspiration | Rally heals all living allies for 18 HP when an ally falls to 85% HP or lower | None |
-| Sorcerer | Fire Mastery, Channeling | Fireball deals 25 damage to every enemy | None |
-| Warlock | Hexes, Disruption | Silence interrupts a charge and deals 14 damage | None |
+| Paladin | Valor, Inspiration | Hammerfall deals 24 damage and interrupts. Rally heals all living allies for 18 HP. Sacred Ward reduces each direct hit by 4 for 5s. | Hammerfall requires a two-handed hammer |
+| Sorcerer | Fire Mastery, Channeling | Arcane Barrier reduces each direct hit by 3 for 4s on all allies. Fireball deals 25 damage to every enemy. Flame Lance deals 32 to one. | Flame Lance requires a staff |
+| Warlock | Hexes, Disruption | Silence interrupts and deals 14 damage. Withering Hex deals 5 per second for 5s and refreshes on reapplication. Life Drain deals 24 and heals the caster for half the actual damage, rounded to the nearest HP. | None |
 
 Choose a weapon beside the secondary profession in Party setup. Switching returns incompatible skills to the pool and clears their manual reservations. Compatible skills retain their order and reservations. Removing or replacing the profession that supplied the equipped weapon restores the primary weapon. Weapon selection stays fixed through the route. For example, a Warrior/Ranger can use Disrupting Shot with a bow or Execute and Sweep with a sword.
 

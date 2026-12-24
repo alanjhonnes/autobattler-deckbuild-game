@@ -1,6 +1,8 @@
 shader_type canvas_item;
 uniform float clock;
+uniform float field_width = 1280.;
 uniform float shore;
+uniform float field_height = 500.;
 #include "forest_noise.gdshaderinc"
 
 vec3 luminous(vec3 sample_color){
@@ -9,10 +11,11 @@ vec3 luminous(vec3 sample_color){
 }
 
 void fragment(){
-	vec2 p=UV*vec2(1280.,394.);
+	vec2 p=vec2(UV.x*1280.,(UV.y-.5)*field_height+250.);
 	vec3 c=texture(TEXTURE,UV).rgb;
 	float edge=abs(p.x-640.)/640.;
-	float blur=(1.-smoothstep(36.,149.,p.y))*.72+smoothstep(357.,400.,p.y)*.86;
+	p.x=(UV.x-.5)*field_width+640.;
+	float blur=(1.-smoothstep(36.,149.,p.y))*.72+smoothstep(448.,500.,p.y)*.86;
 	vec2 d=TEXTURE_PIXEL_SIZE*blur;
 	vec3 soft=texture(TEXTURE,UV+d).rgb+texture(TEXTURE,UV-d).rgb;
 	d.x=-d.x;

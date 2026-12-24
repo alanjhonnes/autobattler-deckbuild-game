@@ -1,7 +1,7 @@
 class_name ActorProfile
 extends Resource
 
-enum Shape { WARRIOR, RANGER, CLERIC, WARDEN, ESCORT, BOMBARDIER, BURROWER }
+enum Shape { WARRIOR, RANGER, CLERIC, WARDEN, ESCORT, BOMBARDIER, BURROWER, PALADIN, SORCERER, WARLOCK }
 enum Rank { FRONT, MIDDLE, BACK }
 @export var shape := Shape.WARRIOR
 @export var chest_height := 67

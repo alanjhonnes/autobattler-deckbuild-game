@@ -24,7 +24,7 @@ void fragment() {
 	vec2 p = floor(ground/2.)*2.;
 	// Match the repeating quay so the paving stays put at the end of a walk.
 	float x = mod(p.x+travel,1280.);
-	float z = p.y;
+	float z = p.y+273.;
 	float ripple = .6*noise_at(vec2(x*.036+clock*.53,z*.129+clock*.57))
 		+.4*noise_at(vec2(x*.062-clock*.8,z*.21+clock*.46));
 	float grain = noise_at(vec2(x*.08,z*.08));
@@ -55,7 +55,7 @@ void fragment() {
 	float flicker = 1.+.056*sin(clock*7.+light*.009)+.032*cos(clock*11.6);
 	surface += vec3(1.,.48,.14)*(pool*.39+reflection*.74)*smoothstep(-320.,-210.,z)*flicker;
 	surface += vec3(.08,.19,.32)*exp(-length(vec2(p.x-997.,z*.42))*.005);
-	surface *= 1.-.45*smoothstep(160.,327.,z);
+	surface *= 1.-.45*smoothstep(520.,783.,z);
 	EMISSION = pow(max(surface,vec3(0.)),vec3(2.2));
 	ALBEDO = vec3(.13+.17*grain)*mix(.46,1.,smoothstep(-1.,2.,mortar));
 	water = vec2(wet,ripple);

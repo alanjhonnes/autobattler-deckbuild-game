@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/actor_profile.gd" id="actor"]
+
+[resource]
+script = ExtResource("actor")
+shape = 8
+rank = 2
+tint = Color(0.35,0.76,1,1)

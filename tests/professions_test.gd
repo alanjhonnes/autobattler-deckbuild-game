@@ -5,6 +5,8 @@ const RAID = preload("res://content/encounters/bombardier.tres")
 
 
 func run(t) -> bool:
+	test_primaries(t)
+	test_new_skills(t)
 	var setup := Setup.new(t.ENCOUNTER)
 	for hero in setup.formation:
 		var primary := setup.roster[hero].primary
@@ -63,6 +65,104 @@ func run(t) -> bool:
 	t.check(setup.builds.Warrior.secondary == null and setup.builds.Warrior.remaining() == 13,"reset")
 	test_weapons(t)
 	return true
+
+
+func test_primaries(t) -> void:
+	var setup := Setup.new(t.ENCOUNTER)
+	var original := setup.serialize()
+	for hero in setup.formation.duplicate():
+		for primary in setup.catalog.professions:
+			setup.reset()
+			if primary.id != hero:
+				t.check(setup.set_primary(hero,primary.id),"select primary " + primary.title)
+			var unit := setup.snapshot().party[setup.formation.find(hero)]
+			t.check(unit.primary == primary and unit.instance_id == hero and unit.appearance == setup.templates[primary.id].appearance,"independent identity and appearance")
+			t.check(unit.equipment == primary.default_weapon and not setup.set_secondary(hero,primary.id),"primary weapon and exclusion")
+			for other in setup.catalog.professions:
+				if other != primary:
+					t.check(setup.set_secondary(hero,other.id) and setup.set_weapon(hero,other.default_weapon.id),"hybrid " + primary.title + "/" + other.title)
+	setup.reset()
+	setup.set_secondary("Warrior","Sorcerer")
+	setup.builds.Warrior.adjust("Fire Mastery",1)
+	setup.builds.Warrior.adjust("Strength",1)
+	setup.equip("Warrior",&"fireball")
+	setup.toggle_manual(&"fireball")
+	setup.toggle_manual(&"execute")
+	setup.set_primary("Warrior","Sorcerer")
+	t.check(setup.builds.Warrior.secondary == null and setup.builds.Warrior.remaining() == 10,"promote secondary and refund outgoing ranks")
+	t.check(setup.bars.Warrior == [&"fireball",&"arcane_barrier",&"flame_lance"] and setup.reserved == [&"fireball"],"retain compatible priorities and reservations")
+	setup.set_primary("Ranger","Sorcerer")
+	t.check(setup.bars.Ranger == [&"mark"] and setup.owner(&"fireball") == "Warrior","duplicates do not steal skills")
+	setup.formation.reverse()
+	var copy := Setup.new(t.ENCOUNTER)
+	t.check(copy.restore(JSON.parse_string(JSON.stringify(setup.serialize()))) and copy.hero_name("Warrior") == "Sorcerer 1" and copy.hero_name("Ranger") == "Sorcerer 2","numbered duplicates survive reorder and save")
+	var bad := setup.serialize()
+	bad.professions.Cleric.primary = "Unknown"
+	t.check(not copy.restore(bad) and copy.builds.Cleric.primary.id == "Cleric","invalid primary rejected atomically")
+	var run_state := preload("res://party/adventure.gd").new(setup)
+	t.check(not run_state.party.set_primary("Warrior","Ranger"),"primary locked during a route")
+	var saved := run_state.serialize()
+	var restored := preload("res://party/adventure.gd").new(copy)
+	t.check(restored.restore(JSON.parse_string(JSON.stringify(saved))) and restored.party.primary_locked,"restore primary lock")
+	setup.set_primary("Cleric","Paladin")
+	saved.party = setup.serialize()
+	t.check(not restored.restore(saved),"reject checkpoint with a different primary")
+	original.version = 2
+	for entry in original.professions.values():
+		entry.erase("primary")
+	original.copies.erase("life_drain")
+	t.check(copy.restore(original) and copy.hero_name("Warrior") == "Warrior" and copy.rules.has(&"life_drain"),"migrate v2 party and grant new reserve skills")
+	setup.reset()
+	t.check(setup.formation == ["Warrior","Ranger","Cleric"] and setup.roster.Warrior.primary.id == "Warrior","reset original party")
+
+
+func test_new_skills(t) -> void:
+	var setup := Setup.new(RAID)
+	for i in 3:
+		setup.set_primary(setup.formation[i],["Paladin","Sorcerer","Warlock"][i])
+	# Mark is shared and survives the Ranger switch. Exercise the pure starter bar.
+	setup.unequip(&"mark")
+	var sim := BattleSimulation.new(setup.snapshot(),PriorityAI.new())
+	var units := sim.state.units
+	t.check(units[0].definition.max_health == 175 and units[1].definition.max_energy == 80 and units[2].definition.max_health == 130,"primary base stats")
+	var events: Array[BattleEvent] = []
+	var target := units[3]
+	var caster := units[2]
+	var skill := setup.rules[&"life_drain"].skill
+	var context := EffectContext.new(0,caster,target,skill,events)
+	caster.health = 60
+	context.guard(12)
+	skill.effects[0].resolve(context)
+	t.check(caster.health == 66 and context.last_hit.amount == 12,"drain after mitigation")
+	target.health = 4
+	skill.effects[0].resolve(context)
+	t.check(caster.health == 68 and not target.health,"drain excludes overkill")
+	skill = setup.rules[&"withering_hex"].skill
+	context = EffectContext.new(0,caster,units[4],skill,events)
+	skill.effects[0].resolve(context)
+	skill.effects[0].resolve(context)
+	t.check(events.back().refreshed and units[4].in_category(StatusDefinition.Category.CURSE).size() == 1,"hex refreshes without stacking")
+	context.periodic_hit(units[4].statuses[0])
+	t.check(events.back().amount == 5,"hex damage")
+	skill = setup.rules[&"flame_lance"].skill
+	skill.effects[0].resolve(EffectContext.new(0,units[1],units[4],skill,events))
+	t.check(events.back().amount == 32 and skill.requirement(units[1].definition.primary,null,units[0].definition.equipment) != "","staff lance")
+	sim = BattleSimulation.new(setup.snapshot(),PriorityAI.new())
+	units = sim.state.units
+	units[2].health -= 40
+	sim.advance(1.25)
+	for i in 3:
+		t.check(units[i].has_status(&"ArcaneBarrier"),"barrier covers each ally")
+	sim = BattleSimulation.new(setup.snapshot(),PriorityAI.new())
+	sim.advance(.95)
+	t.check(sim.state.units[0].has_status(&"SacredWard"),"ward covers front")
+	var hammer := setup.rules[&"hammerfall"].skill
+	sim = BattleSimulation.new(setup.snapshot(),PriorityAI.new())
+	sim.step()
+	context = EffectContext.new(1,sim.state.units[0],sim.state.units[4],hammer,events)
+	for effect in hammer.effects:
+		effect.resolve(context)
+	t.check(sim.state.units[4].action == null and context.damage == 24,"hammer interrupts and deals damage")
 
 
 func test_weapons(t) -> void:

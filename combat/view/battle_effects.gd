@@ -6,7 +6,7 @@ const Visual = preload("res://combat/view/skill_visual.gd")
 const MAX_LIGHTS := 8
 const MAX_TAIL := 42
 const RESOLUTIONS := [BattleEvent.HIT, BattleEvent.INTERRUPT, BattleEvent.PROTECT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE, BattleEvent.DEFEAT]
-const MAJOR := [&"flame", &"mortar", &"eclipse", &"bloom", &"spiral", &"ward", &"sunrise"]
+const MAJOR := [&"flame", &"mortar", &"eclipse", &"bloom", &"spiral", &"ward", &"sunrise", &"drain", &"barrier"]
 
 class Pulse:
 	var event: BattleEvent
@@ -15,6 +15,7 @@ class Pulse:
 	var age: float
 	var foot: Vector2
 	var point: Vector2
+	var source: Vector2
 
 class Charge:
 	var style: Visual
@@ -70,6 +71,10 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 		for slot in unit.loadout.slots:
 			var skill := slot.definition
 			visuals[skill.id] = Visual.for_skill(skill,unit.definition)
+			for effect in skill.all_effects():
+				for status in effect.referenced_statuses():
+					if status and status.category == StatusDefinition.Category.CURSE:
+						visuals[status.id] = skill.visual
 		styles.append(visuals)
 
 
@@ -90,6 +95,7 @@ func react(event: BattleEvent) -> void:
 	pulse.style = styles[event.actor_id].get(event.skill_id)
 	pulse.foot = cards[event.target_id].anchor
 	pulse.point = cards[event.target_id].actor.chest()
+	pulse.source = cards[event.actor_id].actor.chest()
 	if pulse.style and pulse.style.motif == &"fangs":
 		# Separate simultaneous bites at the front unit without moving it.
 		var index := event.actor_id-state.party_size-1
@@ -192,7 +198,7 @@ func _shoot(c: Charge, destination: Vector2, point: Vector2, progress: float) ->
 	if c.style.motif == &"mortar":
 		arc = 155.0
 	elif c.style.motif == &"flame":
-		arc = 38.0 + 62.0 * (destination.y-355)/70
+		arc = lerpf(38.,100.,clampf((destination.y-375.)/90.,0.,1.))
 	shot.foot = c.foot.lerp(destination,progress)
 	for i in 11:
 		var t := maxf(0,progress-i*.024)
@@ -216,7 +222,7 @@ func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: fl
 		add_child(light)
 		lights.append(light)
 	var source := lights[lit]
-	source.position = point - position
+	source.position = point + $Actors.position
 	source.texture_scale = radius*2.0/source.texture.get_width()
 	source.color = tint
 	source.energy = power*.43
@@ -229,7 +235,7 @@ func _under() -> void:
 	$Ground.motes(clock,arena.distance,arena.level)
 	for card in cards:
 		if card.unit.health > 0:
-			$Ground.footing(card.actor.position,card.unit,clock,card.focused)
+			$Ground.footing(card.actor.position,card.unit,clock,card.focused,card.grid)
 	for c in charges:
 		$Ground.charge_ground(c,clock)
 	for p in pulses:

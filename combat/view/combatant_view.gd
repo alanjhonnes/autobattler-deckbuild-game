@@ -1,7 +1,10 @@
 extends "res://combat/view/ink.gd"
 
 var compact := false
+var grid := false
 var focused := false
+var selected := false
+var pending_label := ""
 var warning := ""
 var warning_progress := 0.0
 var unit: CombatantState
@@ -25,7 +28,6 @@ var impact := -100
 var attack := -100
 var stagger := -100
 var fallen_at := -100
-var current_target := ""
 var finished := false
 var actor := preload("res://combat/view/pixel_actor.gd").new()
 
@@ -37,7 +39,9 @@ func bind(data: CombatantState, place: Vector2, tint: Color) -> void:
 	actor.position = anchor
 	actor.light_mask = 2
 	actor.enemy = unit.hostile
-	if compact:
+	if grid:
+		actor.scale = Vector2.ONE*.55
+	elif compact:
 		actor.scale = Vector2(0.95,0.95)
 	actor.profile = unit.definition.appearance if unit.definition.appearance else ActorProfile.new()
 	actor.weapon = unit.definition.equipment
@@ -53,19 +57,38 @@ func travel(progress: float) -> void:
 	actor.walking = progress < 1.0
 	actor.stride = progress*TAU*9.0 + unit.id*1.8
 	actor.position = anchor + Vector2(roundf(offset),0)
-	$Overlay.position = actor.position - anchor
+	align_overlay()
 	actor.queue_redraw()
+
+
+func _plate() -> Rect2:
+	if grid:
+		return Rect2(-66,-122,132,46)
+	if unit.hostile and not compact:
+		return Rect2(-88,-253,176,54)
+	return Rect2(-77,-201,154,54)
+
+
+func align_overlay() -> void:
+	# The visible plate is also a target. Keep its hit area with the sprite.
+	var frame: Transform2D = get_parent().get_global_transform().affine_inverse()*actor.get_parent().get_global_transform()
+	var plate := _plate()
+	position = frame*(actor.position+plate.position)
+	size = plate.size*frame.get_scale()
+	$Overlay.position = -plate.position*frame.get_scale()
+	$Overlay.scale = frame.get_scale()
 
 
 func is_unit_at(point: Vector2) -> bool:
 	if unit.health <= 0:
 		return false
-	if Rect2(position,Vector2(294,46 if compact else 145)).has_point(point):
+	if get_global_rect().has_point(point):
 		return true
+	point = actor.get_parent().to_local(point)
 	var foot := actor.position
+	if grid:
+		return Rect2(foot-Vector2(60,100),Vector2(120,106)).has_point(point)
 	var height := 215 if unit.hostile and not compact else 163
-	if Rect2(foot - Vector2(87,height+27),Vector2(174,37)).has_point(point):
-		return true
 	var motion: float = actor.lunge * actor.scale.x * (-1 if unit.hostile else 1)
 	var width := 110 if height == 215 else 80
 	return Rect2(foot + Vector2(motion-width,-height),Vector2(width*2,height+10)).has_point(point)
@@ -132,6 +155,13 @@ func refresh(state: BattleState) -> void:
 	popup_tick = maxf(popup_tick,tick)
 	_expire_popups()
 	focused = unit.id == state.focus_id
+	pending_label = ""
+	if unit.pending:
+		var pending_skill := unit.pending.slot.definition
+		var target := pending_skill.targeting.order_detail(pending_skill.targets_ally)
+		if not target:
+			target = state.units[unit.pending.target_id].display_name
+		pending_label = "Next · %s → %s" % [pending_skill.title,target]
 	warning = ""
 	for caster in state.units:
 		if caster.hostile and caster.action and caster.action.skill.timing == SkillDefinition.Timing.CAST:
@@ -139,10 +169,6 @@ func refresh(state: BattleState) -> void:
 				var cast := caster.action
 				warning = "%s  %.1fs" % [cast.skill.title,(cast.due-tick)/float(BattleState.HZ)]
 				warning_progress = float(tick-cast.started)/maxi(1,cast.due-cast.started)
-	current_target = state.units[unit.action.target_id].display_name if unit.action else ""
-	if unit.action:
-		var selection := unit.action.skill.targeting.label(unit.action.skill.targets_ally)
-		if selection: current_target = selection
 	_animate()
 	queue_redraw()
 	$Overlay.queue_redraw()
@@ -184,68 +210,112 @@ func _ribbon(x: float, y: float, radius: float, tint: Color) -> void:
 	$Overlay.draw_colored_polygon(points,tint)
 
 
-func _health(x: float, y: float) -> void:
-	var marked := _prominent() != null
-	var radius := 79 if unit.hostile and not compact else 63
-	var width := radius * 2.0 * unit.health_ratio()
-	var edge := MINT if focused else accent
-	_caption(x,y-7,unit.display_name,16,GOLD if marked else IVORY)
-	$Overlay.box(x-radius-3,y-2,radius*2+6,10,Color("080d1a"))
-	$Overlay.box(x-radius,y,radius*2,6,Color("313046"))
-	$Overlay.box(x-radius,y,width,6,accent.darkened(.25))
-	$Overlay.box(x-radius,y,width,4,accent)
-	$Overlay.box(x-radius,y,width,1,accent.lightened(.55))
-	for side in [-1,1]:
-		var end: float = x + side*(radius+4)
-		$Overlay.diamond(end,y+3,6,Color("080d1a"))
-		$Overlay.diamond(end,y+3,4 if focused else 2.5,edge)
+func _draw_plate() -> void:
+	var plate := _plate()
+	var x := plate.position.x+7
+	var y := plate.position.y
+	var width := plate.size.x-14
+	var data := unit.definition
+	var edge := MINT if focused else (GOLD if selected and not finished else LINE)
+	var tint := GOLD if _prominent() else accent
+	$Overlay.draw_rect(plate,Color("08111feb"))
+	$Overlay.draw_rect(plate,edge,false,1)
+	if selected and not finished:
+		$Overlay.diamond(0,y-4,5,GOLD)
+	var font := 12 if grid else 14
+	$Overlay.label(x,y+15,unit.display_name,font,IVORY,false,width-33)
+	$Overlay.label(x,y+15,str(unit.health),font,tint,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
+	var bar := y+18
+	$Overlay.box(x,bar,width,5,LINE)
+	$Overlay.box(x,bar,width*unit.health_ratio(),5,tint)
+	$Overlay.box(x,bar,width*unit.health_ratio(),1,tint.lightened(.4))
+	var energy_width := width-data.max_adrenaline*11-3
+	$Overlay.box(x,bar+8,energy_width,3,LINE)
+	$Overlay.box(x,bar+8,energy_width*clampf(unit.energy/maxi(1,data.max_energy),0.,1.),3,BLUE)
+	for i in data.max_adrenaline:
+		$Overlay.diamond(x+energy_width+10+i*11,bar+9,4,GOLD if unit.adrenaline > i else Color("46516a"))
+	if unit.action and not finished:
+		var action := unit.action
+		var remaining := (action.due-tick)/float(BattleState.HZ)
+		var ratio := clampf(float(tick-action.started)/maxi(1,action.due-action.started),0,1)
+		var color := ROSE if unit.hostile else GOLD
+		var baseline := plate.end.y-6
+		$Overlay.label(x,baseline,action.skill.title,font-1,color,false,width-31)
+		$Overlay.label(x,baseline,"%.1fs" % remaining,font-1,IVORY,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
+		$Overlay.box(x,baseline+2,width,3,LINE)
+		$Overlay.box(x,baseline+2,width*ratio,3,color)
+	else:
+		var status := "Survived" if finished else ("Recovering" if unit.delays else "Ready")
+		$Overlay.label(x,plate.end.y-6,status,11 if grid else 12,MUTED)
+	if pending_label and not finished:
+		_ribbon(0,25,95,Color("11283bf5"))
+		_caption(0,29,pending_label,12,MINT)
 
 
 func _overlay() -> void:
-	var x := anchor.x - position.x
-	var y := anchor.y - position.y - (215 if unit.hostile and not compact else 163)
-	var top := y-28
+	var x := 0.
+	var y := _plate().end.y
+	var top := _plate().position.y-3
 	if unit.health > 0:
-		_health(x,y)
-		var marked := _prominent() != null
-		if marked or focused:
-			var radius := 73 if marked and focused else 42
-			_ribbon(x,top-10,radius,Color("0b1022dc"))
-			if focused:
-				_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
-			if marked:
-				_caption(x+(33 if focused else 0),top-5,"◆ " + _prominent().definition.title.to_upper(),13,GOLD)
-			top -= 23
-		var tags := _status_labels()
-		if not tags.is_empty():
-			var line := "  ".join(tags)
-			var px := 12 if tags.size() > 2 else 13
-			var half := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5
-			_ribbon(x,top-10,minf(88,half+12),Color("0b1022d9"))
-			_caption(x,top-5,line,px,Color("b0dbff"))
-			top -= 23
-		if warning:
-			_ribbon(x,top-13,76,Color("5b142bfa"))
-			$Overlay.diamond(x-58,top-13,9,Color("fe986d"))
-			$Overlay.label(x-65,top-8,"!",14,Color("480c21"),false,14,HORIZONTAL_ALIGNMENT_CENTER)
-			_caption(x+9,top-8,warning,14,IVORY)
-			$Overlay.box(x-68,top-3,136,2,Color("34162d"))
-			$Overlay.box(x-68,top-3,136*warning_progress,2,Color("ff9667"))
-			top -= 26
+		_draw_plate()
+		if grid:
+			if unit.in_category(StatusDefinition.Category.CURSE):
+				$Overlay.diamond(66,top+16,5,Color("ca78ff"))
+		else:
+			top = _draw_status(top)
 	if popups:
-		_draw_popups(x,y,top-2)
+		if grid:
+			_draw_popups(79,-68,-28)
+		else:
+			_draw_popups(x,y,top)
+
+
+func _draw_status(top: float) -> float:
+	var x := 0.
+	var marked := _prominent() != null
+	if marked or focused:
+		var radius := 73 if marked and focused else 42
+		_ribbon(x,top-10,radius,Color("0b1022dc"))
+		if focused:
+			_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
+		if marked:
+			_caption(x+(33 if focused else 0),top-5,"◆ " + _prominent().definition.title.to_upper(),13,GOLD)
+		top -= 23
+	var tags := _status_labels()
+	if not tags.is_empty():
+		var line := "  ".join(tags)
+		var px := 12 if tags.size() > 2 else 13
+		var half := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5
+		_ribbon(x,top-10,minf(88,half+12),Color("0b1022d9"))
+		_caption(x,top-5,line,px,Color("b0dbff"))
+		top -= 23
+	if warning and not unit.hostile:
+		_ribbon(x,top-13,76,Color("5b142bfa"))
+		$Overlay.diamond(x-58,top-13,9,Color("fe986d"))
+		$Overlay.label(x-65,top-8,"!",14,Color("480c21"),false,14,HORIZONTAL_ALIGNMENT_CENTER)
+		_caption(x+9,top-8,warning,14,IVORY)
+		$Overlay.box(x-68,top-3,136,2,Color("34162d"))
+		$Overlay.box(x-68,top-3,136*warning_progress,2,Color("ff9667"))
+		top -= 26
+	return top-2
 
 
 func _draw_popups(x: float, y: float, bottom: float) -> void:
 	# Pack simultaneous effects side by side. Older rows move up as new hits arrive.
-	var ceiling := (220 if finished else 80) - position.y
+	var ceiling := (220 if finished else 80) - actor.position.y
 	var below := y + 15
 	var end := popups.size()
 	while end > 0:
 		var first := end - 1
 		var newest := popups[first]
+		var same := first
+		while same > 0 and popups[same-1].born == newest.born and popups[same-1].text == newest.text and popups[same-1].color == newest.color:
+			same -= 1
+		var grouped := end-same > 3
+		if grouped:
+			first = same
 		var width := newest.width
-		while first > 0 and popups[first-1].born == newest.born:
+		while not grouped and first > 0 and popups[first-1].born == newest.born:
 			var extra := popups[first-1].width + 4
 			if width + extra > 180:
 				break
@@ -261,93 +331,16 @@ func _draw_popups(x: float, y: float, bottom: float) -> void:
 		else:
 			top = maxf(top,ceiling)
 			bottom = top
+		if grouped:
+			_caption(x,top+19,"%s × %d" % [newest.text,end-first],FLOAT_SIZE,Color(newest.color,fade),true)
+			end = first
+			continue
 		var left := x-width*0.5
 		for i in range(first,end):
 			var popup := popups[i]
 			_caption(left+popup.width*.5,top+19,popup.text,FLOAT_SIZE,Color(popup.color,fade),true,popup.width)
 			left += popup.width+4
 		end = first
-
-
-func _draw() -> void:
-	if unit == null:
-		return
-	if compact:
-		_enemy_row()
-		return
-	var data := unit.definition
-	box(0,0,294,145,Color("151f31"))
-	draw_rect(Rect2(0,0,294,145),LINE,false,1)
-	box(0,0,294,2,accent)
-	diamond(22,25,7,accent)
-	diamond(22,25,3,Color("151f31"))
-	if data.secondary:
-		label(30,30,data.title + " / " + data.secondary.title,14,IVORY,true)
-	else:
-		label(34,32,data.title,18,IVORY,true)
-	label(171,31,"%d / %d HP" % [unit.health,data.max_health],13,accent,false,109,HORIZONTAL_ALIGNMENT_RIGHT)
-	box(14,44,266,7,LINE)
-	box(14,44,266.0*unit.health/data.max_health,7,accent)
-	label(14,74,"Energy  %d/%d" % [floori(unit.energy),data.max_energy],14,BLUE)
-	label(131,74,"Adrenaline",14,MUTED)
-	for i in data.max_adrenaline:
-		diamond(223+i*20,69,6,GOLD if unit.adrenaline > i else Color("404e67"))
-	var status := "Survived" if finished else "Ready"
-	var ratio := 0.0
-	var tint := accent
-	if unit.health <= 0:
-		status = "Defeated"
-	elif unit.action != null:
-		var a := unit.action
-		var seconds := (a.due-tick)/float(BattleState.HZ)
-		status = "%s → %s · %.1fs" % [a.skill.title,current_target,seconds]
-		ratio = float(tick-a.started)/maxi(1,a.due-a.started)
-	elif not unit.delays.is_empty():
-		var remaining := 0
-		for delay in unit.delays:
-			remaining = maxi(remaining,delay.remaining)
-		status = "Aftercast   ·   %.1fs" % (remaining/float(BattleState.HZ))
-		tint = GOLD
-	label(14,101,status,13,tint)
-	box(14,109,266,3,LINE)
-	box(14,109,266*ratio,3,tint)
-	var timers := PackedStringArray()
-	var numbered := PackedStringArray()
-	for i in data.priorities.size():
-		var slot := unit.loadout.get_slot(i)
-		var note := "✓"
-		if slot.remaining:
-			note = "%.1fs" % (slot.remaining/float(BattleState.HZ))
-		elif unit.action and unit.action.slot == slot:
-			note = "…"
-		elif not unit.can_pay(slot.definition):
-			note = "–"
-		timers.append(slot.definition.title + " " + note)
-		numbered.append(str(i+1) + " " + note)
-	if unit.health > 0 and not finished:
-		var line := "   ".join(timers)
-		if ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x > 266:
-			line = "  ".join(numbered)
-		label(14,134,line,13,MUTED,false,266)
-
-
-func _enemy_row() -> void:
-	var tint := MINT if focused else accent
-	box(0,0,294,45,Color("192c39" if focused else "151f31"))
-	draw_rect(Rect2(0,0,294,45),MINT if focused else LINE,false,1)
-	label(9,17,unit.display_name,14,tint if unit.health else MUTED)
-	label(174,17,"%d / %d HP" % [unit.health,unit.definition.max_health],13,IVORY,false,110,HORIZONTAL_ALIGNMENT_RIGHT)
-	box(8,21,278,3,LINE)
-	box(8,21,278*unit.health_ratio(),3,tint)
-	var info := "Defeated" if not unit.health else ("Recovering" if unit.delays else "Ready")
-	if unit.action:
-		info = "%s → %s   %.1fs" % [unit.action.skill.title,current_target,(unit.action.due-tick)/float(BattleState.HZ)]
-	elif finished and unit.health:
-		info = "Survived"
-	label(9,40,info,13,ROSE if warning else MUTED)
-	if focused:
-		label(219,40,"FOCUS",12,MINT)
-
 
 
 func _prominent() -> StatusInstance:

@@ -4,13 +4,15 @@ The game composes typed Godot Resources. Add content to [the catalog](../content
 
 ## Arenas
 
+The default 1920 × 1080 window gives the battlefield 1920 × 840 pixels. Author formations and effects in the central 1280 × 560 logical field, starting at Y = 76 on the sprite canvas. The camera shows extra scenery on both sides on ultrawide displays. Check that props, light pools and particles repeat across both edges during travel.
+
 To make another forest clearing, duplicate [forest.tscn](../content/arenas/forest.tscn) and [forest.tres](../content/arenas/forest.tres). Assign the new scene to the resource and give it a unique ID. In the 3D editor, move the markers under Grove, Canopy, Roots and Mushrooms. Adjust each marker’s radius, then set the scene’s detail seed and density. The generator builds the final geometry when the stage loads. The same seed and marker order reproduce the layout.
 
-Duplicate an existing mushroom marker to add a cluster. Negative Z puts it on the far bank and positive Z puts it among the faster foreground roots. The radius sets the size of the main cap and its pool of light. Enable **Amber** for warm light or leave it off for cyan. The cap, spores and lights travel together. Keep the center of the path clear and check the placement in both a walking preview and a six-unit fight.
+Duplicate an existing mushroom marker to add a cluster. Negative Z puts it on the far bank and positive Z puts it among the faster foreground roots. The radius sets the size of the main cap and its pool of light. Enable **Amber** for warm light or leave it off for cyan. The cap, spores and lights travel together. Keep the center of the path clear and check the placement in both a walking preview and the nine-enemy Shield Wall fight.
 
 For a different location, duplicate [template.tscn](../content/arenas/template.tscn). Place prop scenes under Distance, Middle and Near. Keep the layer origins at zero. Each layer repeats its children across a 1280-unit span and moves by its own travel distance per fight. Use 1280 for props that need to settle at the same positions every time. For custom procedural geometry, extend [arena_scenery.gd](../combat/view/arena_scenery.gd) and register generated layers in `build()`. Keep live materials on the scene.
 
-The ground lies at Y = 0. A point at Z = 0 projects to screen Y = 392. Increasing Z by 100 moves it 25 pixels down. Try Z = −640 for the distance, −300 for the far edge of the path and 330 for foreground corners. Keep the center open and check that the near props stay clear of feet, labels and targeting rings during travel.
+The ground lies at Y = 0. A point at Z = 0 projects to sprite canvas Y = 449. Increasing Z by 100 moves it 30 logical pixels down. The three depth slots use Z = −460, 5 and 470. Try Z = −740 for the distance, −560 for the far edge of the path and 650 for foreground corners. Keep the center open and check that the near props stay clear of feet, labels and targeting rings during travel.
 
 The template’s Near layer draws in front of units. Enable **Foreground** on any other layer that should overlap them. For procedural scenery, call `mark_foreground(span)` after building its geometry. The two cameras share lights and the same lens shader. Preserve the input texture’s alpha in the lens so fighters show through gaps in the foreground.
 
@@ -55,6 +57,14 @@ To make this content available in a game catalog:
 The extensibility suite builds that catalog without changing the default practice offerings.
 
 ## Skills and hit-dependent effects
+
+### Skill Codex
+
+Register one canonical AI rule per collectible skill in the catalog’s `collectibles` array. Use the skill definition ID, independent of the number of party copies. Keep basic attacks and enemy-only skills out of this list. Register the skill and its playable source separately as usual. The Codex reads profession, weapon, targeting, scaling, effects and status relationships from those definitions. A missing profession places the skill in Shared.
+
+Put starting skill IDs in `starting_knowledge`. A skill outside that list is discovered the first time a player successfully resolves it. Set `discovery_hints` by skill ID to override a hint. A hint is display text only. A future trainer or reward should call `SkillKnowledge.discover(id)` to grant permanent discovery alongside the run copy.
+
+### Authoring effects
 
 Create a SkillDefinition with a stable ID, timing, costs, optional profession/weapon requirements, a TargetSelector, and a SkillVisual. Effects execute in authored order while the recipient lives.
 

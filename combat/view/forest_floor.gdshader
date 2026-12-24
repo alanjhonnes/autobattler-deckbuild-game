@@ -38,7 +38,7 @@ vec4 path_color(vec2 p){
 	float soil=fbm(p*vec2(.024,.014));
 	float grit=noise_at(p*vec2(.39,.21));
 	float edge=abs(mod(p.x,1280.)-640.)/640.;
-	float bank=smoothstep(58.,325.,abs(z+17.+sin(p.x*.021)*37.)+soil*36.);
+	float bank=smoothstep(130.,517.,abs(z+17.+sin(p.x*.021)*37.)+soil*36.);
 	float clumps=fbm(p*vec2(.057,.027));
 	float moss=smoothstep(.49,.68,soil*.51+edge*.13+bank*.26+clumps*.28+grit*.062);
 	vec3 earth=mix(vec3(.14,.105,.118),vec3(.46,.345,.254),soil);
