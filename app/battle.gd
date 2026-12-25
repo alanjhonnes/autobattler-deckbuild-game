@@ -6,6 +6,9 @@ var tips := Inspect.new()
 signal edit_party
 signal open_menu
 signal checkpoint(run_state)
+signal expedition_result(state: BattleState)
+signal expedition_discovery(id: StringName)
+var expedition_party: RefCounted
 const Adventure = preload("res://party/adventure.gd")
 const Camp = preload("res://app/camp.gd")
 const Knowledge = preload("res://app/skill_knowledge.gd")
@@ -44,10 +47,14 @@ func _ready() -> void:
 	_layout_header()
 	add_child(tips)
 	_button("Menu", 87, open_menu.emit)
-	_button("Party", 94, edit_party.emit)
+	if not expedition_party:
+		_button("Party", 94, edit_party.emit)
 	pause_button = _button("Pause", 109, _pause)
 	speed_button = _button("1×", 73, _speed)
-	_button("Restart", 125, restart, true)
+	if not expedition_party:
+		_button("Restart", 125, restart, true)
+	else:
+		$BattleView.expedition = true
 	$BattleView.focus_requested.connect(_focus)
 	orders.requested.connect(_request)
 	orders.cancelled.connect(_cancel_order)
@@ -131,6 +138,8 @@ func can_resume() -> bool:
 
 
 func restart() -> void:
+	if expedition_party and battle:
+		return
 	if adventure:
 		adventure.restart()
 		route = adventure.fights
@@ -162,6 +171,8 @@ func _load_stage() -> void:
 	pause_button.disabled = false
 	var previous := battle.state if stage > 0 and not adventure else null
 	battle = BattleSimulation.new(encounter,PriorityAI.new())
+	if expedition_party:
+		expedition_party.apply(battle.state)
 	if knowledge:
 		battle.skill_resolved.connect(_resolved)
 	if adventure:
@@ -179,6 +190,8 @@ func _load_stage() -> void:
 
 
 func _resolved(actor_id: int, id: StringName) -> void:
+	if expedition_party and actor_id < battle.state.party_size:
+		expedition_discovery.emit(id)
 	if actor_id < battle.state.party_size and knowledge.discover(id):
 		var skill := knowledge.entries[id].skill
 		var template: CombatantDefinition = knowledge.catalog.playable().get(knowledge.group(skill))
@@ -268,6 +281,10 @@ func _process(delta: float) -> void:
 				return
 			$BattleView.finish(remaining)
 			last_results[encounter.id] = $BattleView/Performance.summary()
+			if expedition_party:
+				pause_button.disabled = true
+				expedition_result.emit(battle.state)
+				return
 			if adventure:
 				var old := adventure.party.level
 				adventure.resolve(stage,battle.state)

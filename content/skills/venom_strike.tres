@@ -4,8 +4,27 @@
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Resource" path="res://content/visuals/venom_strike.tres" id="visual"]
 
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="4"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("3")
+amount = 16
+
+[sub_resource type="Resource" id="Poison"]
+script = ExtResource("4")
+damage_per_second = 3
+seconds = 5
+
+[sub_resource type="Resource" id="HitGroup"]
+script = ExtResource("hit_group")
+hit = SubResource("Hit")
+on_hit = Array[ExtResource("2")]([SubResource("Poison")])
+
 [resource]
 script = ExtResource("1")
 id = &"venom_strike"
 title = "Venom Strike"
 visual = ExtResource("visual")
+effects = Array[ExtResource("2")]([SubResource("HitGroup")])

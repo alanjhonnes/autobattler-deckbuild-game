@@ -1,6 +1,6 @@
 # Code architecture
 
-Open this project in Godot 4.8 and press **F5**. Configure the practice party or start an 80-fight adventure. Esc opens the menu, Space pauses, R restarts, and the speed button selects 1× or 2×. Resume retains a live suspended fight in memory or restores the last completed encounter boundary after reopening.
+Open this project in Godot 4.8 and press **F5**. Configure the practice party, start an 80-fight adventure or choose **New Expedition**. Esc opens the menu, Space pauses, and the speed button selects 1× or 2×. R restarts Adventure. Expedition disables manual battle restarts.
 
 Use [Game design](GAME_DESIGN.md) for confirmed gameplay decisions, [Content authoring](CONTENT_AUTHORING.md) to extend the game, and [Refactor notes](REFACTOR_NOTES.md) for the assessment and migration decisions.
 
@@ -10,6 +10,7 @@ Use [Game design](GAME_DESIGN.md) for confirmed gameplay decisions, [Content aut
 | --- | --- |
 | app/ | Screen composition, save I/O, battle phase transitions, inspectors |
 | party/ | Persistent hero/skill-copy identity, preparation, equipment, builds, route progression |
+| expedition/ | Seeded world, routes, corruption, encounter assembly, roster, run and profile storage |
 | combat/definitions/ | Typed read-only Resource contracts and catalog validation |
 | combat/effects/ | Effect operations, descriptions, validation, status behavior modules |
 | combat/ai/ | Composable conditions and ordered target rankings |
@@ -101,6 +102,20 @@ Party setup and battle each own an Inspect CanvasLayer. Add it after other contr
 
 Keep the overlay during ordinary battle transitions and rebuilt controls. Reset it when changing screens inside one host. Hiding a suspended screen clears its cards. Suppress transient previews during skill transfers.
 
+## Expedition
+
+[Main](../app/main.gd) owns independent Adventure and Expedition screens. The [Expedition controller](../app/expedition_controller.gd) manages setup, atlas, roster, reward and recap views. Inside a fight it mounts the existing battle scene with an Expedition party and a single encounter. The ordinary battle simulation still owns every action.
+
+**World.** [World](../expedition/world.gd) generates four staggered bands around the central stronghold. A reserved inward path provides a recruitment opportunity within three stops. Guardians occupy other routes. The sanctuary has ID 0 and the final boss ID equals the selected map size. A breadth check over completed locations determines previews, silhouettes and hidden sites. Only the boss is reachable at full Threat.
+
+**Rendering.** [Terrain](../expedition/terrain.gd) builds a batched mesh in an isolated 3D viewport. Height and radial samples drive local corruption. [Atlas](../expedition/atlas.gd) projects the paths and markers. Scroll to zoom, drag with the right mouse button to pan and use Recenter to reset. Select a reachable marker or use Open Routes, then confirm in the preview.
+
+**Party.** [Party](../expedition/party.gd) keeps every recruited hero in the skill ownership model. Its separate active list selects the combatants to deploy. Carry health, energy and adrenaline by hero ID and timers by copy ID. Use the Party screen to allocate attributes, assign secondary professions and weapons, transfer skills and edit priorities. Camps restore resources and allow swaps.
+
+**Persistence.** [Run](../expedition/run.gd) stores a versioned envelope at the configured party save path plus `.expedition`. It includes profile unlocks, seed, generated layout, progression, roster, committed node and pending options. A relaunch validates the layout and rebuilds the encounter from the same versioned rules and seed. Increment the generator version when changing seed semantics. An incompatible save must be preserved. The backup mirrors the committed state so a terminal outcome cannot be undone by restoring an old encounter.
+
+**Resolution.** Save before combat. A live menu suspension preserves the screen. Relaunching during combat restarts the locked encounter. The run and location identify the battle, and a load checks the enemy formation, scouting values, arena, corruption and reward roll. Each save must survive a JSON round trip before replacing either checkpoint. Failed writes block progress until retry. A victory updates XP and HP once, increments Threat and persists the pending choice. A completed decision cannot pay again. Terminal saves retain the recap and earned profile entries and discard the temporary party. Adventure and Expedition share Codex knowledge but only skills used in Expedition count toward Expedition discoveries.
+
 ## Verification
 
 Run from the project root with Godot 4.8's console executable.
@@ -115,7 +130,13 @@ $godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_
 & $godot --path . --headless --script tests/battle_effects_test.gd
 & $godot --path . --headless --script tests/arena_test.gd
 & $godot --path . --headless --script tests/extensibility_scene_test.gd
+& $godot --path . --headless --script tests/expedition_menu_test.gd
+& $godot --path . --headless --script tests/atlas_scene_test.gd
+& $godot --path . --headless --script tests/run_tests.gd -- --suite=expedition
+& $godot --path . --headless --script tools/expedition_balance.gd
 ~~~
+
+The Expedition suite covers all size, difficulty and modifier combinations and checks route guarantees, rewards, restore and party state. The menu scene test uses an isolated save. The atlas test covers fog, bridges, keyboard navigation and pointer input. For screenshots omit `--headless` and append `-- --capture` to the menu test. The balance script compares direct, exploratory and guardian-seeking policies on three fixed seeds with each starting profession. Its timer covers simulated combat only. Measure decision time separately during playtests.
 
 Use -- --suite=extensibility for focused extension checks. An unknown suite or zero checks fails. Append -- --fail-check to verify the runner's nonzero failure path.
 

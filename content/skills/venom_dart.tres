@@ -5,6 +5,35 @@
 [ext_resource type="Resource" uid="uid://bjxdt421yjrjc" path="res://content/professions/ranger.tres" id="profession"]
 [ext_resource type="Resource" path="res://content/visuals/venom_dart.tres" id="visual"]
 
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="poison"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Marksmanship":1}
+
+[sub_resource type="Resource" id="Scale_1_damage_per_second"]
+script = ExtResource("scaling_type")
+weights = {"Wilderness Survival":1}
+
+[sub_resource type="Resource" id="damage"]
+script = ExtResource("damage")
+amount_scaling = SubResource("Scale_0_amount")
+amount = 12
+
+[sub_resource type="Resource" id="poison"]
+script = ExtResource("poison")
+damage_per_second_scaling = SubResource("Scale_1_damage_per_second")
+damage_per_second = 3
+seconds = 4
+
+[sub_resource type="Resource" id="HitGroup"]
+script = ExtResource("hit_group")
+hit = SubResource("damage")
+on_hit = Array[ExtResource("2")]([SubResource("poison")])
+
 [resource]
 script = ExtResource("1")
 id = &"venom_dart"
@@ -16,3 +45,4 @@ cooldown = 5
 aftercast = 0.35
 energy_cost = 6
 visual = ExtResource("visual")
+effects = Array[ExtResource("2")]([SubResource("HitGroup")])

@@ -1,6 +1,8 @@
 extends "res://app/screen.gd"
 
 signal codex
+signal expedition
+var expedition_active := false
 var unread := 0
 signal configure
 signal play
@@ -50,6 +52,7 @@ func _buttons() -> void:
 		var entries := [
 			["Party", "Configure party", configure.emit],
 			["Play", "Quick start", play.emit],
+			["Expedition", "Resume Expedition" if expedition_active else "New Expedition", expedition.emit],
 			["Codex", "Skill Codex" + ("    ·    %d new" % unread if unread else ""), codex.emit],
 			["Settings", "Settings & controls", _toggle_settings],
 			["Quit", "Quit game", get_tree().quit]
@@ -59,7 +62,7 @@ func _buttons() -> void:
 			entries[0] = ["Resume","Resume battle",resume.emit]
 		for i in entries.size():
 			var entry: Array = entries[i]
-			var item := button($Buttons,entry[0],entry[1],Rect2(92,337+69*i,400,55),entry[2],i==0)
+			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+60*i,400,50),entry[2],i==0)
 			item.add_theme_font_size_override("font_size",19)
 			if i == 0:
 				item.grab_focus()

@@ -8,6 +8,36 @@ Create one starting unit, then build a party of up to three units whose skills c
 
 The core is a multi-member party autobattler against enemies, presented on a 2.5D stage with the party on the left and enemies on the right. The systems, counts, and names below are working proposals for the first playable version.
 
+## Expedition · confirmed prototype decisions
+
+Expedition is a separate mode. Adventure keeps its 80-fight route. These decisions govern Expedition where older proposals below differ.
+
+### Explore the atlas
+
+Start at a sanctuary near the edge of a procedurally generated 3D world. Each seed places 24–40 nodes across Verdant Forest, Ashlands and Arcane Ruins. Mountains, rivers, paths, encounters and regional positions vary. The final boss occupies the central source of corruption. Three regional guardians are optional.
+
+Choose any unexplored node adjacent to cleared territory. Backtracking is free. Terrain, biome boundaries and bosses are visible from the start. Nearby locations show full previews and locations two links away show their type. More distant ordinary nodes stay hidden.
+
+The seven node types are Battle, Elite, Boss, Camp, Recruitment, Event and Treasure. A recruitment opportunity must be reachable within three stops, including the recruitment node itself. Companions can also join through events, prisoner rescues and guardian rewards.
+
+### Threat and the final battle
+
+Map size, difficulty and the player's selection from five modifiers determine the exploration budget. Each completed node adds one Threat. Inspecting, moving through completed territory and preparing the party are free. The player can challenge the final boss as soon as a path opens. At full Threat, resolve the last stop and face the boss even if the route is incomplete.
+
+Corruption spreads unevenly from the center. Each global threshold strengthens every remaining enemy. Only battles, elites and regional guardians can receive additional local corruption effects and improved rewards. The final boss uses global scaling alone.
+
+### Build a company
+
+Start with one hero. Field up to three and keep unlimited reserves. Swap reserves at camps. All heroes share one level, including new recruits. Every recruit's skills immediately join the shared pool. Each copy can be equipped by one eligible hero at a time, even when its prior owner is in reserve.
+
+After victory, every hero has at least 20% of maximum health. A lost battle ends the run, even with healthy reserves. Closing the game mid-fight restarts that committed encounter on relaunch, including the original party state, enemies and reward roll.
+
+Discovered skills and completed milestones survive defeat. Temporary heroes, equipment, resources and exploration reset. Challenge modifiers improve run rewards and victory unlock opportunities. Permanent progression expands skill, profession, equipment and world options without permanent stat increases.
+
+### Playtest assumptions
+
+The current implementation counts the final boss in map size and excludes it from the budget calculation. Try 60%, 50% and 40% of the remaining nodes on Normal, Hard and Nightmare. Accelerated Corruption multiplies this by 0.8. Round up once. Thresholds fall at each quarter. Test full camp recovery, the current XP curve and reward breadth against direct and exploratory routes. Neither a specific run duration nor a win rate is fixed.
+
 ## Design pillars
 
 - **Build the party as a team.** One member can set up another member's attack, buy time for a slow skill, or cover a weakness in an ally's loadout.

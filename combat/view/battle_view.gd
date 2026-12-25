@@ -13,6 +13,7 @@ var scroll := 0
 var previous: Dictionary
 const Adventure = preload("res://party/adventure.gd")
 var adventure: Adventure
+var expedition := false
 var reward_text := ""
 var save_error := false
 var stage_index := 0
@@ -281,6 +282,8 @@ func _result() -> void:
 		$Result.draw_rect(Rect2(422,85,436,height),GOLD,false,1)
 		var title := state.outcome
 		var note := "Battle complete   ·   R to restart"
+		if expedition:
+			note = "Expedition   ·   Battle resolved"
 		if stage_count > 1:
 			if state.outcome == "Defeat":
 				note = "Route ended   ·   R to restart"
@@ -312,7 +315,7 @@ func _draw() -> void:
 		draw_line(Vector2(47-9*d,39),Vector2(47-2*d,46),GOLD,2,true)
 	label(86,35,state.title,24,IVORY,true)
 	var phase := "APPROACHING" if walking else "ENCOUNTER"
-	label(87,57,"%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E",12,GOLD)
+	label(87,57,"E X P E D I T I O N" if expedition else ("%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E"),12,GOLD)
 	var hint := "Click an enemy to focus"
 	if state.focus_id >= 0:
 		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"

@@ -1,7 +1,7 @@
 extends SceneTree
 
 const ENCOUNTER := preload("res://content/encounters/mark_and_execute.tres")
-const SUITES := ["adventure", "battle_state", "skill_effect", "priority_ai", "cleric", "group", "metrics", "professions", "manual", "action_lifecycle", "battle_simulation", "extensibility"]
+const SUITES := ["adventure", "battle_state", "skill_effect", "priority_ai", "cleric", "group", "metrics", "professions", "manual", "action_lifecycle", "battle_simulation", "extensibility", "expedition"]
 var failures := 0
 var checks := 0
 

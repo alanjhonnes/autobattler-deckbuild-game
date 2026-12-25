@@ -7,7 +7,7 @@ static func read(path: String) -> Dictionary:
 	return data if data is Dictionary else {}
 
 
-static func write(path: String, data: Dictionary) -> bool:
+static func write(path: String, data: Dictionary, rotate := true) -> bool:
 	if path.is_empty():
 		return true
 	var temp := path + ".tmp"
@@ -22,7 +22,7 @@ static func write(path: String, data: Dictionary) -> bool:
 	if not ok or FileAccess.get_file_as_string(temp) != json or read(temp).is_empty():
 		return false
 	var target := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path) and not read(path).is_empty():
+	if rotate and FileAccess.file_exists(path) and not read(path).is_empty():
 		if DirAccess.copy_absolute(target, target + ".bak") != OK:
 			return false
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), target) == OK

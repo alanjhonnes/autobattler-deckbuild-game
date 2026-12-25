@@ -19,6 +19,7 @@ var save_path := "user://practice_party_v2.json"
 var setup: Setup
 var screen: Control
 var suspended: Control
+var expedition_screen: Control
 var speed := 1
 var selected := ""
 var save_error := false
@@ -119,6 +120,14 @@ func show_menu() -> void:
 	var menu := MENU.instantiate()
 	menu.can_resume = suspended != null or checkpoint != null
 	menu.resume.connect(_resume)
+	menu.expedition.connect(_expedition)
+	menu.expedition_active = expedition_screen != null
+	if save_path and not expedition_screen:
+		for suffix in [".expedition",".expedition.bak"]:
+			var saved := Store.read(save_path+suffix)
+			if saved.has("phase"):
+				menu.expedition_active = saved.phase not in ["victory","defeat"]
+				break
 	menu.speed = speed
 	menu.save_error = save_error or knowledge.save_error
 	menu.unread = knowledge.unread.size()
@@ -127,6 +136,32 @@ func show_menu() -> void:
 	menu.play.connect(start_battle)
 	menu.speed_changed.connect(_set_speed)
 	_show(menu)
+
+
+func _expedition() -> void:
+	if expedition_screen:
+		remove_child(screen)
+		screen.queue_free()
+		screen = expedition_screen
+		expedition_screen = null
+		screen.process_mode = Node.PROCESS_MODE_INHERIT
+		screen.show()
+		return
+	var page := preload("res://app/expedition_controller.gd").new()
+	page.game.load_slot(save_path+".expedition" if save_path else "")
+	page.knowledge = knowledge
+	page.speed = speed
+	page.menu.connect(_leave_expedition)
+	_show(page)
+
+
+func _leave_expedition() -> void:
+	if screen.game.phase not in ["victory","defeat","setup"]:
+		expedition_screen = screen
+		screen.hide()
+		screen.process_mode = Node.PROCESS_MODE_DISABLED
+		screen = null
+	show_menu()
 
 
 func _set_speed(value: int) -> void:
