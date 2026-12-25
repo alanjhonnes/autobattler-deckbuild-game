@@ -12,6 +12,7 @@ id = &"forest"
 scenery = ExtResource("2")
 sky = ExtResource("3")
 ground = ExtResource("4")
+ground_back_z = -980.0
 lens = ExtResource("5")
 sky_speed = 8.0
 fireflies = 60

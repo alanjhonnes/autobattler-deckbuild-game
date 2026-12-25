@@ -67,7 +67,9 @@ vec4 path_color(vec2 p){
 	}
 	c*=1.-.39*edge*edge;
 	c*=1.-.50*bank;
-	c=mix(c,vec3(.17,.355,.445),smoothstep(273.,651.,-z+soil*34.));
+	// Leave enough moss and leaf litter visible to ground the distant roots.
+	float mist=smoothstep(446.,922.,-z+soil*41.);
+	c=mix(c,vec3(.17,.355,.445),mist);
 	return vec4(c,grit);
 }
 

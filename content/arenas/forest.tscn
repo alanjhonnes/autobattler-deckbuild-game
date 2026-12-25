@@ -48,7 +48,7 @@ radius = 32.0
 [node name="Canopy" type="Node3D" parent="." unique_id=1410644432]
 
 [node name="Canopy1" type="Marker3D" parent="Canopy" unique_id=1940089465]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 0, -398)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, -42, -533)
 gizmo_extents = 85.0
 script = ExtResource("2")
 radius = 85.0
@@ -66,7 +66,7 @@ script = ExtResource("2")
 radius = 49.0
 
 [node name="Canopy4" type="Marker3D" parent="Canopy" unique_id=473445586]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1248, 0, -405)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1248, -42, -540)
 gizmo_extents = 79.0
 script = ExtResource("2")
 radius = 79.0

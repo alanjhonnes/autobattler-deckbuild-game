@@ -52,6 +52,7 @@ func _boundary() -> void:
 	var saved: Dictionary = scene.adventure.serialize()
 	scene._continue()
 	check(arena.level == Station and view.walking and not trees.is_inside_tree(),"switch before walking")
+	check(is_equal_approx(arena.court.position.z-arena.court_size.size.y*.5,Station.ground_back_z),"restore river edge after leaving forest")
 	check(view.state.tick == 0 and view.cards[0].actor.on_water,"wet ground restored")
 	check(view.get_node("Field").lit == 0,"no outgoing lights")
 	scene._process(3.2)
@@ -76,7 +77,19 @@ func _layouts() -> void:
 	scene.set_process(false)
 	var arena = scene.get_node("BattleView/Arena")
 	check(arena.level == Station and scene._arena_for(80) == null,"unassigned fights use waystation")
+	var shore = arena.world.layers[0]
+	var pines = arena.world.layers[1]
+	var shore_bounds: AABB = shore.get_child(0).get_aabb()
+	var pine_bounds: AABB = pines.get_child(0).get_aabb()
+	check(shore_bounds.end.z+shore.position.z < Station.ground_back_z,"bridge and castle behind water")
+	check(pine_bounds.position.z+pines.position.z > Station.ground_back_z,"trees in front of waterline")
+	var quay_bounds: AABB = arena.world.bank.get_child(0).get_aabb()
+	var rock_front: float = pine_bounds.end.z+pines.position.z
+	check(rock_front < arena.world.bank.position.z-296.,"pine rocks stay behind the paving")
+	check(rock_front < arena.world.bank.position.z+quay_bounds.position.z,"pine rocks stay behind the entire quay during travel")
 	_check_parallax(arena)
+	if DisplayServer.get_name() != "headless":
+		await _wet_paving(arena)
 	var variant := Forest.duplicate()
 	var layout := Forest.scenery.instantiate()
 	layout.detail_seed += 1
@@ -93,6 +106,16 @@ func _layouts() -> void:
 	scene.preview_arena = Forest
 	scene.restart()
 	check(absf(arena.world.clusters[0].cap.x-original) <= 5,"template unchanged")
+	var back: float = arena.court.position.z-arena.court_size.size.y*.5
+	for i in 2:
+		var trees = arena.world.layers[i]
+		var bounds: AABB = trees.get_child(0).get_aabb()
+		check(bounds.position.z+trees.position.z > back,"floor extends behind trees")
+		check(bounds.position.y+trees.position.y < 0.,"roots descend into soil")
+		for cluster in arena.world.clusters:
+			if cluster.bank == arena.world.bank:
+				var cap_back: float = cluster.cap.z+cluster.bank.position.z-cluster.radius
+				check(bounds.end.z+trees.position.z < cap_back,"tree roots stay behind the mushroom bank during travel")
 	_check_parallax(arena)
 	_mushroom_lighting(scene,arena)
 	variant.scenery = preload("res://content/arenas/template.tscn")
@@ -100,6 +123,29 @@ func _layouts() -> void:
 	scene.restart()
 	check(arena.world.layers.size() == 3,"empty template supports hand-placed layers")
 	scene.queue_free()
+
+
+func _wet_paving(arena) -> void:
+	# Freeze the shimmer and compare the same stones before and after travel.
+	var stage: SubViewport = arena.get_node("Stage")
+	var shift := roundi(160.0*arena.zoom)
+	var frames: Array[Image] = []
+	for distance in [0,shift]:
+		arena.advance_to(distance/(arena.zoom*arena.LEG))
+		arena.present(1.0,0)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		frames.append(stage.get_texture().get_image())
+	var drift := 0.
+	var contrast := 0.
+	for y in range(290,470,4):
+		for x in range(320,1000,4):
+			var p := Vector2i(Vector2(x+arena.margin,y+arena.vertical_margin)*arena.zoom)
+			var original := frames[0].get_pixelv(p).v
+			drift += absf(original-frames[1].get_pixel(p.x-shift,p.y).v)
+			contrast += absf(original-frames[1].get_pixelv(p).v)
+	check(contrast > 1. and drift < contrast*.05,"wet highlights travel with the stones")
+	arena.advance_to(0)
 
 
 func _check_parallax(arena) -> void:
@@ -123,6 +169,8 @@ func _check_parallax(arena) -> void:
 		check(is_equal_approx(world.bank_offset,-world.bank.position.x),"bank offset follows the mesh")
 		check(is_equal_approx(arena.floor_material.get_shader_parameter("bank_offset"),world.bank_offset),"reflections follow the bank")
 		check(is_equal_approx(arena.material.get_shader_parameter("shore"),world.horizon_offset),"horizon effects stay aligned")
+		if arena.level == Station:
+			check(is_equal_approx(arena.floor_material.get_shader_parameter("shore"),world.horizon_offset),"bridge reflection tracks distant shore")
 	arena.advance_to(0)
 
 
@@ -151,7 +199,7 @@ func _mushroom_lighting(scene,arena) -> void:
 func _run() -> void:
 	_boundary()
 	await process_frame
-	_layouts()
+	await _layouts()
 	await process_frame
 	print("Arena failures = ",failed)
 	quit(1 if failed else 0)

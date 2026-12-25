@@ -52,11 +52,12 @@ func build() -> void:
 	_begin(detail_seed)
 	for marker in $Grove.get_children():
 		_tree(marker.position,marker.radius,false)
-	_span(32).position.z = -180
+	# Sink the root flares into the dirt, including at the back of the grove.
+	_span(32).position = Vector3(0,-32,-180)
 	_begin(detail_seed+1)
 	for marker in $Canopy.get_children():
 		_tree(marker.position,marker.radius,true)
-	_span(128).position.z = -180
+	_span(128).position = Vector3(0,-24,-180)
 	_begin(detail_seed+2)
 	for i in roundi(52*density):
 		var at := Vector3(rng.randf_range(0,1280),0,rng.randf_range(-536,-393))
@@ -164,7 +165,7 @@ func _limb(path: PackedVector3Array, radii: Array, color: Color, kind := Surface
 				_quad(v-sides-2,v-sides-1,v,v-1)
 
 
-func _root(p: Vector3, end: Vector3, r: float, arch: float) -> void:
+func _root(p: Vector3, end: Vector3, r: float, arch: float, moss := true) -> void:
 	var path := PackedVector3Array()
 	var radii := []
 	var phase := rng.randf_range(0,TAU)
@@ -176,7 +177,8 @@ func _root(p: Vector3, end: Vector3, r: float, arch: float) -> void:
 		path.append(q)
 		radii.append(r*(1-.96*t))
 	_limb(path,radii,BARK)
-	if p.z > -500 and r > 13:
+	# Moving a canopy marker must not change the detail seed for later trees.
+	if moss and r > 13:
 		_carpet(path,radii)
 	for j in range(2,8):
 		if rng.randf() < .57*density:
@@ -197,11 +199,11 @@ func _tree(p: Vector3, r: float, close: bool) -> void:
 	for j in 7:
 		var dx := rng.randf_range(1.45,3.8)*r*(-1 if j%2 else 1)
 		var foot := p+Vector3(dx,-8,rng.randf_range(12,79))
-		_root(path[1]+Vector3(0,0,r*.53),foot,r*.57,rng.randf_range(-21,32))
+		_root(path[1]+Vector3(0,0,r*.53),foot,r*.57,rng.randf_range(-21,32),close)
 	for side: int in [-1,1]:
 		var start := path[3]+Vector3.UP*rng.randf_range(-31,52)
 		var end := start+Vector3(side*rng.randf_range(123,302),rng.randf_range(108,183),14)
-		_root(start,end,r*.52,-25)
+		_root(start,end,r*.52,-25,close)
 		if close:
 			for j in 5:
 				var vine := start.lerp(end,.14+.13*j)

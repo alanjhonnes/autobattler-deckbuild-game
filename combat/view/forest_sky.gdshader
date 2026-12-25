@@ -32,6 +32,6 @@ void fragment(){
 		c=mix(c,vec3(.25,.53,.62),smoothstep(68.,178.,y+cloud*32.)*.43);
 	}
 	c+=vec3(.12,.21,.24)*exp(-abs(p.x+y*.43-736.)*.006)*(.41+cloud);
-	c=mix(c,vec3(.17,.355,.445),smoothstep(95.,144.,y));
+	c=mix(c,vec3(.17,.355,.445),smoothstep(26.,60.,y));
 	ALBEDO=pow(c,vec3(2.2));
 }

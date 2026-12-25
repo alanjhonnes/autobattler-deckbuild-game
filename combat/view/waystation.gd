@@ -7,7 +7,9 @@ func build() -> void:
 	shore.position.z = -174
 	layer(shore,16)
 	var pines := builder.build_pines()
-	pines.position.z = -174
+	# Keep the whole rocky bank between the waterline and the back of the
+	# quay. Even the widest boulders must clear the pillars as they pass.
+	pines.position.z = -124
 	layer(pines,64)
 	bank = builder.build_quay()
 	bank.position.z = -273

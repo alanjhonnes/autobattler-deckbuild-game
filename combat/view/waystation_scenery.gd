@@ -180,10 +180,6 @@ func _arch(p: Vector3, index: int) -> void:
 
 func build_shore() -> Node3D:
 	_begin(521)
-	for i in 95:
-		var x := rng.randf_range(0,1280)
-		var h := rng.randf_range(22,98) * clampf(absf(x-640)/320,.25,1)
-		_pine(Vector3(x,-14,-681),h,Color("2b445b"))
 	for i in 21:
 		_crag(Vector3(rng.randf_range(294,521),-11,-629),36,rng.randf_range(17,45),30,Color("263b50"))
 	# The orthographic camera gives distant masonry no perspective shrinkage.
@@ -193,20 +189,25 @@ func build_shore() -> Node3D:
 	placement = Transform3D.IDENTITY
 	_spire(Vector3(293,-10,-668),21,69)
 	for i in 8:
-		_arch(Vector3(488+i*98,-9,-581),i)
+		# Even the front lip of each pier sits beyond the water's far edge.
+		_arch(Vector3(488+i*98,-17,-616),i)
 	return _finish()
 
 
 func build_pines() -> Node3D:
-	_begin()
+	_begin(522)
 	for edge in [0,1280]:
+		for i in 32:
+			var x := rng.randf_range(0,305)
+			var h := rng.randf_range(34,100)*(1.-x/520.)
+			_pine(Vector3(absf(edge-x),-3,-550),h,Color("2b445b"))
 		for i in 22:
 			var x := rng.randf_range(0,260)
-			var p := Vector3(absf(edge-x),-12,-521+rng.randf_range(-32,32))
+			var p := Vector3(absf(edge-x),-4,-536+rng.randf_range(-14,14))
 			_pine(p,rng.randf_range(90,174)-x*.30,Color("13263c"),true)
 		for i in 25:
 			var x := rng.randf_range(0,264)
-			var p := Vector3(absf(edge-x),-18,rng.randf_range(-498,-456))
+			var p := Vector3(absf(edge-x),-16,rng.randf_range(-539,-516))
 			_crag(p,rng.randf_range(29,51),rng.randf_range(31,65),39,Color("192b3e"))
 	return _finish()
 

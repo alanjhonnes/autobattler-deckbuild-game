@@ -5,6 +5,8 @@ extends Resource
 @export var scenery: PackedScene
 @export var sky: Shader
 @export var ground: Shader
+## World Z where the floor starts covering distant scenery.
+@export var ground_back_z := -750.0
 @export var lens: Shader
 @export var sky_speed := 6.0
 @export var reflections := false

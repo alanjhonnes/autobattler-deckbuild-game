@@ -44,11 +44,17 @@ func _ready() -> void:
 	backdrop.material_override = sky
 	camera.add_child(backdrop)
 	backdrop.position.z = -4000
-	court_size.size = Vector2(1300,1400)
 	court.mesh = court_size
 	court.material_override = floor_material
 	$Stage.add_child(court)
-	court.position = Vector3(640,0,-50)
+	_fit_ground()
+
+
+func _fit_ground() -> void:
+	var back := level.ground_back_z if level else DEFAULT.ground_back_z
+	var front := 650.0 + vertical_margin/PITCH_SINE
+	court_size.size = Vector2(FIELD.x+2*margin+20,front-back)
+	court.position = Vector3(FIELD.x*.5,0,(front+back)*.5)
 
 
 func fit(bounds: Rect2) -> void:
@@ -64,11 +70,7 @@ func fit(bounds: Rect2) -> void:
 	var width := bounds.size.x/zoom
 	margin = (width-FIELD.x)*.5
 	backdrop_size.size.x = width
-	court_size.size.x = width+20
-	# Extend only the near edge on taller screens so the horizon stays put.
-	var extra_depth := vertical_margin/PITCH_SINE
-	court_size.size.y = 1400+extra_depth
-	court.position.z = -50+extra_depth*.5
+	_fit_ground()
 	material.set_shader_parameter("field_height",camera.size)
 	material.set_shader_parameter("field_width",width)
 	sky.set_shader_parameter("field_height",camera.size)
@@ -88,6 +90,7 @@ func mount(definition: Definition) -> void:
 	for source in lights:
 		source.hide()
 	level = definition
+	_fit_ground()
 	world = level.scenery.instantiate()
 	$Stage.add_child(world)
 	sky.shader = level.sky
@@ -107,6 +110,7 @@ func advance_to(stage: float) -> void:
 	sky.set_shader_parameter("drift",stage*level.sky_speed)
 	floor_material.set_shader_parameter("travel",cycle)
 	floor_material.set_shader_parameter("bank_offset",world.bank_offset)
+	floor_material.set_shader_parameter("shore",world.horizon_offset)
 	material.set_shader_parameter("travel",world.bank_offset)
 	material.set_shader_parameter("shore",world.horizon_offset)
 
