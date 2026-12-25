@@ -54,7 +54,7 @@ void fragment() {
 	float haze = exp(-abs(p.y-161.+mist*5.)*.022);
 	c = mix(c,vec3(.45,.70,.81),haze*(.28+.05*mist));
 	float moon = length(p-vec2(643.,48.+BANK_SHIFT));
-	c += vec3(.085,.15,.19)*exp(-moon*.012)*smoothstep(34.,44.,moon);
+	c += vec3(.065,.12,.15)*exp(-moon*.016)*smoothstep(21.,29.,moon);
 	c += vec3(.09,.17,.23)*exp(-length((p-vec2(1020.,175.))*vec2(.54,1.))*.015);
 	float beacon_x = abs(mod(coast-488.+98.,196.)-98.);
 	float beacon = exp(-length(vec2(beacon_x,p.y-107.))*.139)*step(452.,coast)*step(coast,990.);

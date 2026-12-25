@@ -3,9 +3,13 @@ extends Node3D
 ## Add a repeating span per depth layer. Positive speeds move left on travel.
 const Layer = preload("res://combat/view/arena_layer.gd")
 const FOREGROUND := 2
+const GROUND_TRAVEL := 1280.0
 var layers: Array[Node3D] = []
 var speeds: Array[float] = []
 var horizon_offset := 0.0
+# Track the layer carrying ground props so their light effects follow the mesh.
+var bank: Node3D
+var bank_offset := 0.0
 var surfaces: Array[ShaderMaterial] = []
 
 
@@ -45,8 +49,9 @@ func layer(span: Node3D, speed: float) -> void:
 
 func scroll(stage: float) -> void:
 	for i in layers.size():
-		layers[i].position.x = -fposmod(stage*speeds[i],1280)
+		layers[i].position.x = -fposmod(stage*speeds[i],GROUND_TRAVEL)
 	horizon_offset = stage*speeds[0] if layers else 0.0
+	bank_offset = -bank.position.x if bank else fposmod(stage*GROUND_TRAVEL,GROUND_TRAVEL)
 
 
 func present(clock: float) -> void:

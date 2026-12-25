@@ -1,13 +1,12 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillRule" format=3 uid="uid://dw5cdvqdpkb56"]
 
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
-[ext_resource type="Resource" path="res://content/skills/aegis.tres" id="skill"]
-[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
-[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
-[ext_resource type="Script" path="res://combat/ai/missing_status_condition.gd" id="c0"]
-[ext_resource type="Script" path="res://combat/ai/front_condition.gd" id="c1"]
-
-[ext_resource type="Resource" path="res://content/statuses/aegis.tres" id="status"]
+[ext_resource type="Script" uid="uid://dv0heq2fqti5y" path="res://combat/ai/missing_status_condition.gd" id="c0"]
+[ext_resource type="Script" uid="uid://cr5d1826bcsh6" path="res://combat/ai/front_condition.gd" id="c1"]
+[ext_resource type="Script" uid="uid://bww36qsll0pbq" path="res://combat/ai/ai_condition.gd" id="ctype"]
+[ext_resource type="Script" uid="uid://cn6gilympi7cu" path="res://combat/ai/target_ranking.gd" id="ranking"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Resource" uid="uid://c5014powdpsw7" path="res://content/skills/aegis.tres" id="skill"]
+[ext_resource type="Resource" uid="uid://vbaf425qwv51" path="res://content/statuses/aegis.tres" id="status"]
 
 [sub_resource type="Resource" id="C0"]
 script = ExtResource("c0")

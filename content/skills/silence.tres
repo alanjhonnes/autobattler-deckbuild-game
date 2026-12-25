@@ -1,23 +1,18 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://cgochd0nvysx1"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="interrupt_activation"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" uid="uid://b3q5n1fstphi3" path="res://combat/effects/interrupt_activation_effect.gd" id="interrupt_activation"]
+[ext_resource type="Resource" uid="uid://cxfc2vls74fyo" path="res://content/professions/warlock.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 [ext_resource type="Resource" path="res://content/visuals/silence.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
-
-[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="profession"]
-
-[sub_resource type="Resource" id="Scale_1_amount"]
-script = ExtResource("scaling_type")
-weights = {"Hexes":1}
 
 [sub_resource type="Resource" id="Scale_cooldown"]
 script = ExtResource("scaling_type")
-weights = {"Disruption":1}
+weights = Dictionary[StringName, float]({
+&"Disruption": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
@@ -25,22 +20,27 @@ integer = false
 [sub_resource type="Resource" id="interrupt_activation"]
 script = ExtResource("interrupt_activation")
 
+[sub_resource type="Resource" id="Scale_1_amount"]
+script = ExtResource("scaling_type")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
-amount_scaling = SubResource("Scale_1_amount")
 amount = 14
+amount_scaling = SubResource("Scale_1_amount")
 
 [resource]
 script = ExtResource("1")
-cooldown_scaling = SubResource("Scale_cooldown")
-visual = ExtResource("visual")
 id = &"silence"
-title = "Silence"
 profession = ExtResource("profession")
+title = "Silence"
 timing = 1
 cast_time = 0.4
 cooldown = 7
-energy_cost = 8
 aftercast = 0.35
-
+energy_cost = 8
+cooldown_scaling = SubResource("Scale_cooldown")
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("interrupt_activation"), SubResource("damage")])

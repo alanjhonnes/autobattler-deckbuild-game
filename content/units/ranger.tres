@@ -1,22 +1,19 @@
-[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3 uid="uid://c52nbaniwrf11"]
 
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="primary"]
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
-[ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
-
-[ext_resource type="Resource" path="res://content/ai/mark.tres" id="preset_mark"]
-
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" uid="uid://chgp80v0ahd1y" path="res://content/skills/basic_attack.tres" id="3"]
 [ext_resource type="Resource" path="res://content/actors/ranger.tres" id="appearance"]
-
 [ext_resource type="Resource" path="res://content/ai/interrupt.tres" id="preset_interrupt"]
+[ext_resource type="Resource" path="res://content/ai/mark.tres" id="preset_mark"]
+[ext_resource type="Resource" uid="uid://bjxdt421yjrjc" path="res://content/professions/ranger.tres" id="primary"]
 
 [resource]
 script = ExtResource("1")
-id = &"Ranger"
-title = "Ranger"
-appearance = ExtResource("appearance")
 primary = ExtResource("primary")
+id = &"Ranger"
+appearance = ExtResource("appearance")
+title = "Ranger"
 max_health = 125
 priorities = Array[ExtResource("2")]([ExtResource("preset_mark"), ExtResource("preset_interrupt")])
 basic_attack = ExtResource("3")

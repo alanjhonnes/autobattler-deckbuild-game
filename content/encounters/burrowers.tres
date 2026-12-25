@@ -1,16 +1,19 @@
-[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3 uid="uid://bve78klvt6ye7"]
 
-[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
-[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
-[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
-[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
-[ext_resource type="Resource" path="res://content/units/burrower.tres" id="burrower"]
+[ext_resource type="Script" uid="uid://db0536dac677a" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Script" uid="uid://dfo7smviusaun" path="res://combat/definitions/scouting_parameter.gd" id="6_6hrlw"]
+[ext_resource type="Resource" uid="uid://dd47fq6i8d3hk" path="res://content/units/burrower.tres" id="burrower"]
+[ext_resource type="Resource" uid="uid://btxj8x4jqwdl6" path="res://content/units/cleric.tres" id="cleric"]
+[ext_resource type="Resource" uid="uid://c52nbaniwrf11" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" uid="uid://b654yv4iljatr" path="res://content/units/warrior.tres" id="warrior"]
 
 [resource]
 script = ExtResource("1")
 id = &"burrowers"
 title = "Burrower swarm"
-scouting = "Three burrowers bite the front\nevery 1.3s and stack Poison.\nTry Sweep, Brace and Purify."
+scouting = "Three burrowers bite the front
+every 1.3s and stack Poison.
+Try Sweep, Brace and Purify."
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
 enemies = Array[ExtResource("2")]([ExtResource("burrower"), ExtResource("burrower"), ExtResource("burrower")])

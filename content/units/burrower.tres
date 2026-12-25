@@ -1,18 +1,17 @@
-[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3 uid="uid://dd47fq6i8d3hk"]
 
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://content/skills/bite.tres" id="2"]
-
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" uid="uid://w1figwonjtft" path="res://content/skills/bite.tres" id="2"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="3_e3elj"]
 [ext_resource type="Resource" path="res://content/actors/burrower.tres" id="appearance"]
-
 [ext_resource type="Resource" path="res://content/weapons/burrower.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
-weapon = ExtResource("weapon")
 id = &"Burrower"
-title = "Burrower"
+weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
-max_health = 105
+title = "Burrower"
 attack = 9
+max_health = 105
 basic_attack = ExtResource("2")

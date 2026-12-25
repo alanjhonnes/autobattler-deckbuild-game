@@ -1,9 +1,9 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillRule" format=3 uid="uid://wf52u63ujqiu"]
 
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
-[ext_resource type="Resource" path="res://content/skills/life_drain.tres" id="skill"]
-[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
-[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
+[ext_resource type="Script" uid="uid://bww36qsll0pbq" path="res://combat/ai/ai_condition.gd" id="ctype"]
+[ext_resource type="Script" uid="uid://cn6gilympi7cu" path="res://combat/ai/target_ranking.gd" id="ranking"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Resource" uid="uid://df8xvy80kd7bw" path="res://content/skills/life_drain.tres" id="skill"]
 
 [sub_resource type="Resource" id="Focus"]
 script = ExtResource("ranking")
@@ -11,5 +11,4 @@ script = ExtResource("ranking")
 [resource]
 script = ExtResource("script")
 skill = ExtResource("skill")
-conditions = Array[ExtResource("ctype")]([])
 rankings = Array[ExtResource("ranking")]([SubResource("Focus")])

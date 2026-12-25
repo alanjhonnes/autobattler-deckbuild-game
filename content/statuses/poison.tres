@@ -1,8 +1,8 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="StatusDefinition" format=3 uid="uid://b8k1j7n6a70fk"]
 
-[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
-[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
-[ext_resource type="Script" path="res://combat/effects/periodic_damage_behavior.gd" id="behavior"]
+[ext_resource type="Script" uid="uid://dipu61eucd6om" path="res://combat/effects/periodic_damage_behavior.gd" id="behavior"]
+[ext_resource type="Script" uid="uid://cbtwm4f6vomo3" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+[ext_resource type="Script" uid="uid://j72idhx6qauu" path="res://combat/definitions/status_definition.gd" id="script"]
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("behavior")
@@ -11,7 +11,7 @@ script = ExtResource("behavior")
 script = ExtResource("script")
 id = &"Poison"
 title = "Poison"
-tint = Color(0.6823529411764706, 0.9294117647058824, 0.40784313725490196, 1)
+tint = Color(0.68235296, 0.92941177, 0.40784314, 1)
 category = 2
 stacking = 2
 duration = 5

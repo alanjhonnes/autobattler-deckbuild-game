@@ -1,23 +1,27 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://db3lii1srvnni"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="effect"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
-[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="profession"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="effect"]
+[ext_resource type="Resource" uid="uid://ciglk4ben8rtu" path="res://content/professions/sorcerer.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="script"]
 [ext_resource type="Resource" path="res://content/visuals/flame_lance.tres" id="visual"]
 [ext_resource type="Resource" path="res://content/weapons/staff.tres" id="weapon"]
 
-[sub_resource type="Resource" id="Magnitude"]
-script = ExtResource("scale")
-weights = {"Fire Mastery":1}
-
 [sub_resource type="Resource" id="Speed"]
 script = ExtResource("scale")
-weights = {"Channeling":1}
+weights = Dictionary[StringName, float]({
+&"Channeling": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Fire Mastery": 1.0
+})
 
 [sub_resource type="Resource" id="Impact"]
 script = ExtResource("effect")
@@ -27,14 +31,14 @@ amount_scaling = SubResource("Magnitude")
 [resource]
 script = ExtResource("script")
 id = &"flame_lance"
-title = "Flame Lance"
 profession = ExtResource("profession")
-visual = ExtResource("visual")
 weapon = ExtResource("weapon")
-cast_scaling = SubResource("Speed")
+title = "Flame Lance"
 timing = 1
 cast_time = 0.9
-aftercast = 0.35
 cooldown = 4
+aftercast = 0.35
 energy_cost = 8
+cast_scaling = SubResource("Speed")
+visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Impact")])

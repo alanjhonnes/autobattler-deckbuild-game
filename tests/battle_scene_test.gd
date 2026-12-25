@@ -36,10 +36,11 @@ func test_arena(view) -> void:
 					else:
 						check(absf(p.x-640) > absf(points[j].x-640),"front faces opponent")
 	var original: Vector2 = view.cards[0].actor.global_position
+	var initial_size: float = arena.camera.size
 	view.travel(0.5)
 	var moved: Vector2 = view.cards[0].actor.global_position
 	check(moved.x > original.x and view.cards[0].is_unit_at(moved-Vector2(0,60)),"moving actor clickable")
-	check(view.state.tick == 0 and arena.camera.size == 560,"travel leaves combat and lens fixed")
+	check(view.state.tick == 0 and is_equal_approx(arena.camera.size,initial_size),"travel leaves combat and lens fixed")
 	view.travel(1.0)
 	check(view.cards[0].actor.global_position == original,"travel settles on projected foot")
 

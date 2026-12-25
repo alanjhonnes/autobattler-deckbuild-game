@@ -12,11 +12,13 @@ Duplicate an existing mushroom marker to add a cluster. Negative Z puts it on th
 
 For a different location, duplicate [template.tscn](../content/arenas/template.tscn). Place prop scenes under Distance, Middle and Near. Keep the layer origins at zero. Each layer repeats its children across a 1280-unit span and moves by its own travel distance per fight. Use 1280 for props that need to settle at the same positions every time. For custom procedural geometry, extend [arena_scenery.gd](../combat/view/arena_scenery.gd) and register generated layers in `build()`. Keep live materials on the scene.
 
+The orthographic camera keeps the same angle across encounters. Set travel distance independently of Z. Start with 0 for the moon and stars, 6–8 for distant sky details, 16–32 for the skyline, 64–144 for nearer trees and 1664 for foreground props. Use `GROUND_TRAVEL` (1280) for the path and all props rooted along its edges, including lamps, bushes, mushrooms and pillars. Keep distant silhouettes small and soften their contrast with haze.
+
 The ground lies at Y = 0. A point at Z = 0 projects to sprite canvas Y = 449. Increasing Z by 100 moves it 30 logical pixels down. The three depth slots use Z = −460, 5 and 470. Try Z = −740 for the distance, −560 for the far edge of the path and 650 for foreground corners. Keep the center open and check that the near props stay clear of feet, labels and targeting rings during travel.
 
 The template’s Near layer draws in front of units. Enable **Foreground** on any other layer that should overlap them. For procedural scenery, call `mark_foreground(span)` after building its geometry. The two cameras share lights and the same lens shader. Preserve the input texture’s alpha in the lens so fighters show through gaps in the foreground.
 
-The arena resource selects the scene, sky, ground, lens, reflections, fireflies, pollen and ember sources. Sky shaders receive `drift`, ground and lens shaders receive `travel`, and the lens also receives the first layer’s offset as `shore`. Drive motion with the supplied `clock` so it pauses with battle. Use a spatial light function on surfaces that respond to spells.
+The arena resource selects the scene, sky, ground, lens, reflections, fireflies, pollen and ember sources. Sky shaders receive `drift`. The ground receives path movement as `travel` and the far bank’s movement as `bank_offset`. Assign the scenery’s `bank` to the layer carrying the lanterns or mushrooms. The lens receives that layer’s movement as `travel` and the first layer’s offset as `shore`. With no bank assigned, the lens follows the path. Drive motion with the supplied `clock` so it pauses with battle. Use a spatial light function on surfaces that respond to spells.
 
 Preview any arena and existing encounter by file name, with no save changes. Use `still` to pause at setup, `walk` for the approach or omit the last argument for immediate combat.
 

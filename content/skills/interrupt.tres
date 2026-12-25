@@ -1,20 +1,18 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://b34tlyjrmd6gj"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://b3q5n1fstphi3" path="res://combat/effects/interrupt_activation_effect.gd" id="3"]
+[ext_resource type="Resource" uid="uid://bjxdt421yjrjc" path="res://content/professions/ranger.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 [ext_resource type="Resource" path="res://content/visuals/interrupt.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
-
-[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="profession"]
-
 [ext_resource type="Resource" path="res://content/weapons/bow.tres" id="weapon"]
 
 [sub_resource type="Resource" id="Scale_cooldown"]
 script = ExtResource("scaling_type")
-weights = {"Wilderness Survival":1}
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
@@ -24,14 +22,14 @@ script = ExtResource("3")
 
 [resource]
 script = ExtResource("1")
-cooldown_scaling = SubResource("Scale_cooldown")
-visual = ExtResource("visual")
 id = &"interrupt"
 profession = ExtResource("profession")
 weapon = ExtResource("weapon")
 title = "Disrupting Shot"
 weapon_speed = 1.6
 cooldown = 8.0
-energy_cost = 9
 aftercast = 0.45
+energy_cost = 9
+cooldown_scaling = SubResource("Scale_cooldown")
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

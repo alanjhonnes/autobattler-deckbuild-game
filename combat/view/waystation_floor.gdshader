@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode ambient_light_disabled, fog_disabled;
 uniform float travel;
+uniform float bank_offset;
 uniform float clock;
 varying vec2 ground;
 varying vec2 water;
@@ -22,9 +23,9 @@ float noise_at(vec2 p) {
 
 void fragment() {
 	vec2 p = floor(ground/2.)*2.;
-	// Match the repeating quay so the paving stays put at the end of a walk.
-	float x = mod(p.x+travel,1280.);
 	float z = p.y+273.;
+	// Beyond the paving, ripples follow the far bank instead of the path.
+	float x = mod(p.x+(z > -296. ? travel : bank_offset),1280.);
 	float ripple = .6*noise_at(vec2(x*.036+clock*.53,z*.129+clock*.57))
 		+.4*noise_at(vec2(x*.062-clock*.8,z*.21+clock*.46));
 	float grain = noise_at(vec2(x*.08,z*.08));
@@ -44,7 +45,8 @@ void fragment() {
 		wet = 1.;
 		surface += (ripple-.5)*.13;
 	}
-	float light = min(abs(mod(x-218.+640.,1280.)-640.),abs(mod(x-430.+640.,1280.)-640.));
+	float bank_x = p.x+bank_offset;
+	float light = min(abs(mod(bank_x-218.+640.,1280.)-640.),abs(mod(bank_x-430.+640.,1280.)-640.));
 	float moon = abs(p.x-643.+(ripple-.5)*160.);
 	float streak = smoothstep(.4,.79,ripple);
 	surface += vec3(.22,.38,.45)*exp(-moon*.014)*(.18+wet*streak);

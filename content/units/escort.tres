@@ -1,18 +1,17 @@
-[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3 uid="uid://cxjl7wsd81a0c"]
 
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://content/skills/raid.tres" id="2"]
-
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Resource" uid="uid://dss41dsgjuom7" path="res://content/skills/raid.tres" id="2"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="3_1obq0"]
 [ext_resource type="Resource" path="res://content/actors/escort.tres" id="appearance"]
-
 [ext_resource type="Resource" path="res://content/weapons/escort.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
-weapon = ExtResource("weapon")
 id = &"Escort"
-title = "Escort"
+weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
-max_health = 115
+title = "Escort"
 attack = 9
+max_health = 115
 basic_attack = ExtResource("2")

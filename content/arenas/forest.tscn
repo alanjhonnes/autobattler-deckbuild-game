@@ -1,121 +1,139 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://q8eajdkkx5uc"]
 
-[ext_resource type="Script" path="res://combat/view/forest.gd" id="1"]
+[ext_resource type="Script" uid="uid://dvc4ewk6ftmuq" path="res://combat/view/forest.gd" id="1"]
+[ext_resource type="Script" uid="uid://c2lyuy8spyd57" path="res://combat/view/prop_marker.gd" id="2"]
+[ext_resource type="Script" uid="uid://bjm7drw6380e5" path="res://combat/view/mushroom_marker.gd" id="3"]
 
-[ext_resource type="Script" path="res://combat/view/prop_marker.gd" id="2"]
-
-[ext_resource type="Script" path="res://combat/view/mushroom_marker.gd" id="3"]
-
-[node name="WorldTree" type="Node3D"]
+[node name="WorldTree" type="Node3D" unique_id=945156063]
 script = ExtResource("1")
 
-[node name="Grove" type="Node3D" parent="."]
+[node name="Grove" type="Node3D" parent="." unique_id=1586170675]
 
-[node name="Grove1" type="Marker3D" parent="Grove"]
-position = Vector3(94, 0, -652)
+[node name="Grove1" type="Marker3D" parent="Grove" unique_id=1067004366]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 94, 0, -652)
+gizmo_extents = 66.0
 script = ExtResource("2")
 radius = 66.0
 
-[node name="Grove2" type="Marker3D" parent="Grove"]
-position = Vector3(277, -8, -605)
+[node name="Grove2" type="Marker3D" parent="Grove" unique_id=747761920]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 277, -8, -605)
+gizmo_extents = 41.0
 script = ExtResource("2")
 radius = 41.0
 
-[node name="Grove3" type="Marker3D" parent="Grove"]
-position = Vector3(496, -8, -662)
+[node name="Grove3" type="Marker3D" parent="Grove" unique_id=1258991088]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 496, -8, -662)
+gizmo_extents = 69.0
 script = ExtResource("2")
 radius = 69.0
 
-[node name="Grove4" type="Marker3D" parent="Grove"]
-position = Vector3(833, -7, -618)
+[node name="Grove4" type="Marker3D" parent="Grove" unique_id=361366914]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 833, -7, -618)
+gizmo_extents = 42.0
 script = ExtResource("2")
 radius = 42.0
 
-[node name="Grove5" type="Marker3D" parent="Grove"]
-position = Vector3(1058, -8, -635)
+[node name="Grove5" type="Marker3D" parent="Grove" unique_id=1236137082]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1058, -8, -635)
+gizmo_extents = 87.0
 script = ExtResource("2")
 radius = 87.0
 
-[node name="Grove6" type="Marker3D" parent="Grove"]
-position = Vector3(1204, -6, -615)
+[node name="Grove6" type="Marker3D" parent="Grove" unique_id=1017907026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1204, -6, -615)
+gizmo_extents = 32.0
 script = ExtResource("2")
 radius = 32.0
 
-[node name="Canopy" type="Node3D" parent="."]
+[node name="Canopy" type="Node3D" parent="." unique_id=1410644432]
 
-[node name="Canopy1" type="Marker3D" parent="Canopy"]
-position = Vector3(110, 0, -398)
+[node name="Canopy1" type="Marker3D" parent="Canopy" unique_id=1940089465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 0, -398)
+gizmo_extents = 85.0
 script = ExtResource("2")
 radius = 85.0
 
-[node name="Canopy2" type="Marker3D" parent="Canopy"]
-position = Vector3(355, 0, -447)
+[node name="Canopy2" type="Marker3D" parent="Canopy" unique_id=1333238279]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 355, 0, -447)
+gizmo_extents = 35.0
 script = ExtResource("2")
 radius = 35.0
 
-[node name="Canopy3" type="Marker3D" parent="Canopy"]
-position = Vector3(927, 0, -465)
+[node name="Canopy3" type="Marker3D" parent="Canopy" unique_id=1011680319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 927, 0, -465)
+gizmo_extents = 49.0
 script = ExtResource("2")
 radius = 49.0
 
-[node name="Canopy4" type="Marker3D" parent="Canopy"]
-position = Vector3(1248, 0, -405)
+[node name="Canopy4" type="Marker3D" parent="Canopy" unique_id=473445586]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1248, 0, -405)
+gizmo_extents = 79.0
 script = ExtResource("2")
 radius = 79.0
 
-[node name="Roots" type="Node3D" parent="."]
+[node name="Roots" type="Node3D" parent="." unique_id=1436780198]
 
-[node name="Roots1" type="Marker3D" parent="Roots"]
-position = Vector3(16, 0, 350)
+[node name="Roots1" type="Marker3D" parent="Roots" unique_id=2029475868]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 350)
+gizmo_extents = 49.0
 script = ExtResource("2")
 radius = 49.0
 
-[node name="Roots2" type="Marker3D" parent="Roots"]
-position = Vector3(1250, -12, 351)
+[node name="Roots2" type="Marker3D" parent="Roots" unique_id=374408096]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1250, -12, 351)
+gizmo_extents = 47.0
 script = ExtResource("2")
 radius = 47.0
 
-[node name="Mushrooms" type="Node3D" parent="."]
+[node name="Mushrooms" type="Node3D" parent="." unique_id=1608432737]
 
-[node name="Mushrooms1" type="Marker3D" parent="Mushrooms"]
-position = Vector3(223, 3, -227)
+[node name="Mushrooms1" type="Marker3D" parent="Mushrooms" unique_id=1018410596]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 223, 3, -227)
+gizmo_extents = 19.0
 script = ExtResource("3")
 radius = 19.0
 
-[node name="Mushrooms2" type="Marker3D" parent="Mushrooms"]
-position = Vector3(430, 5, -266)
+[node name="Mushrooms2" type="Marker3D" parent="Mushrooms" unique_id=1608853073]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 430, 5, -266)
+gizmo_extents = 12.0
 script = ExtResource("3")
-radius = 12.0
 amber = true
+radius = 12.0
 
-[node name="Mushrooms3" type="Marker3D" parent="Mushrooms"]
-position = Vector3(662, 4, -235)
+[node name="Mushrooms3" type="Marker3D" parent="Mushrooms" unique_id=1088057219]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 662, 4, -235)
+gizmo_extents = 13.0
 script = ExtResource("3")
 radius = 13.0
 
-[node name="Mushrooms4" type="Marker3D" parent="Mushrooms"]
-position = Vector3(1095, 3, -245)
+[node name="Mushrooms4" type="Marker3D" parent="Mushrooms" unique_id=549949022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1095, 3, -245)
+gizmo_extents = 21.0
 script = ExtResource("3")
 radius = 21.0
 
-[node name="Mushrooms5" type="Marker3D" parent="Mushrooms"]
-position = Vector3(78, 29, 428)
+[node name="Mushrooms5" type="Marker3D" parent="Mushrooms" unique_id=1217267290]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 29, 428)
+gizmo_extents = 26.0
 script = ExtResource("3")
 radius = 26.0
 
-[node name="Mushrooms6" type="Marker3D" parent="Mushrooms"]
-position = Vector3(233, 13, 349)
+[node name="Mushrooms6" type="Marker3D" parent="Mushrooms" unique_id=17042230]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 233, 13, 349)
+gizmo_extents = 12.0
 script = ExtResource("3")
-radius = 12.0
 amber = true
+radius = 12.0
 
-[node name="Mushrooms7" type="Marker3D" parent="Mushrooms"]
-position = Vector3(1055, 12, 348)
+[node name="Mushrooms7" type="Marker3D" parent="Mushrooms" unique_id=894063107]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1055, 12, 348)
+gizmo_extents = 14.0
 script = ExtResource("3")
 radius = 14.0
 
-[node name="Mushrooms8" type="Marker3D" parent="Mushrooms"]
-position = Vector3(1210, 32, 412)
+[node name="Mushrooms8" type="Marker3D" parent="Mushrooms" unique_id=744651699]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1210, 32, 412)
+gizmo_extents = 23.0
 script = ExtResource("3")
-radius = 23.0
 amber = true
+radius = 23.0

@@ -121,13 +121,15 @@ func set_stage(index: int, route: Array[EncounterDefinition], level = null) -> v
 
 
 func travel(progress: float, elapsed := 0.0) -> void:
-	walking = progress < 1.0
+	var in_transit := progress < 1.0
+	if walking != in_transit:
+		walking = in_transit
+		queue_redraw()
 	var distance := smoothstep(0.0,1.0,progress)
 	$Arena.advance_to(stage_index-1+distance)
 	for card in cards:
 		card.travel(distance)
 	$Field.walk(progress,elapsed)
-	$Result.queue_redraw()
 
 
 func finish(delta: float) -> void:
@@ -272,12 +274,6 @@ func _description(event: BattleEvent) -> String:
 func _result() -> void:
 	var center := (hud_width-1280)*.5
 	var top: float = ($Field.position.y-$Result.position.y)/$Result.scale.y-76
-	$Result.draw_set_transform(Vector2(center,top))
-	if walking:
-		$Result.box(442,94,396,65,Color("0b1022df"))
-		$Result.label(442,117,"APPROACHING   ·   %d / %d" % [stage_index+1,stage_count],13,GOLD,false,396,HORIZONTAL_ALIGNMENT_CENTER)
-		$Result.label(442,146,state.title,22,IVORY,true,396,HORIZONTAL_ALIGNMENT_CENTER)
-	$Result.draw_set_transform(Vector2.ZERO)
 	if state != null and not state.outcome.is_empty():
 		$Result.draw_set_transform(Vector2(center,top))
 		var height := 100 if previous.is_empty() else 130
@@ -315,7 +311,8 @@ func _draw() -> void:
 		draw_line(Vector2(47-9*d,47),Vector2(47+9*d,27),IVORY,3,true)
 		draw_line(Vector2(47-9*d,39),Vector2(47-2*d,46),GOLD,2,true)
 	label(86,35,state.title,24,IVORY,true)
-	label(87,57,"ENCOUNTER   %d / %d" % [stage_index+1,stage_count] if stage_count else "P R A C T I C E",12,GOLD)
+	var phase := "APPROACHING" if walking else "ENCOUNTER"
+	label(87,57,"%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E",12,GOLD)
 	var hint := "Click an enemy to focus"
 	if state.focus_id >= 0:
 		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"

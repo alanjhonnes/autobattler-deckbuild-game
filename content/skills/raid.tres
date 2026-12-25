@@ -1,9 +1,8 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://dss41dsgjuom7"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Resource" path="res://content/visuals/raid.tres" id="visual"]
 
 [sub_resource type="Resource" id="Effect"]
@@ -12,8 +11,7 @@ use_attack = true
 
 [resource]
 script = ExtResource("1")
-visual = ExtResource("visual")
 id = &"raid"
 title = "Strike"
-
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

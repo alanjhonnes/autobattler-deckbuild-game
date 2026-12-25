@@ -66,9 +66,9 @@ vec3 woodland(vec2 p,vec3 n,int kind,float grain,vec3 color,vec2 uv){
 		float lit=(1.-smoothstep(.001,.038,crack))+.43*exp(-crack*14.);
 		color+=vec3(.016,.7,.86)*lit*sap*(.9+.14*sin(clock*1.05+uv.y*.039));
 	}
-	float haze=smoothstep(348.,815.,-local.z);
+	float haze=smoothstep(312.,780.,-local.z);
 	vec3 fog=mix(vec3(.063,.14,.265),vec3(.19,.39,.47),1.-smoothstep(0.,173.,local.y));
-	color=mix(color,fog,haze*(1.10+.23*volume));
+	color=mix(color,fog,min(.94,haze*(1.10+.23*volume)));
 	return max(color,vec3(.0));
 }
 

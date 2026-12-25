@@ -232,7 +232,7 @@ func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: fl
 
 func _under() -> void:
 	arena.world.draw_ambient($Ground,clock)
-	$Ground.motes(clock,arena.distance,arena.level)
+	$Ground.motes(clock,arena.distance,arena.level,arena.world.bank_offset)
 	for card in cards:
 		if card.unit.health > 0:
 			$Ground.footing(card.actor.position,card.unit,clock,card.focused,card.grid)

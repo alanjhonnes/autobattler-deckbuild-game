@@ -1,8 +1,8 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="StatusDefinition" format=3 uid="uid://dv4oxh4hv2qct"]
 
-[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
-[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
-[ext_resource type="Script" path="res://combat/effects/mitigation_behavior.gd" id="behavior"]
+[ext_resource type="Script" uid="uid://b48wqbia4do0r" path="res://combat/effects/mitigation_behavior.gd" id="behavior"]
+[ext_resource type="Script" uid="uid://cbtwm4f6vomo3" path="res://combat/effects/status_behavior.gd" id="behavior_type"]
+[ext_resource type="Script" uid="uid://j72idhx6qauu" path="res://combat/definitions/status_definition.gd" id="script"]
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("behavior")
@@ -12,7 +12,7 @@ consume = true
 script = ExtResource("script")
 id = &"Guard"
 title = "Guard"
-tint = Color(0.6784313725490196, 0.9176470588235294, 1, 1)
+tint = Color(0.6784314, 0.91764706, 1, 1)
 category = 1
 stacking = 1
 duration = 0

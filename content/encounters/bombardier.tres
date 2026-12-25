@@ -1,15 +1,14 @@
-[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3 uid="uid://dqiutr8va44s"]
 
-[ext_resource type="Script" path="res://combat/definitions/encounter_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="2"]
-[ext_resource type="Resource" path="res://content/units/warrior.tres" id="warrior"]
-[ext_resource type="Resource" path="res://content/units/ranger.tres" id="ranger"]
-[ext_resource type="Resource" path="res://content/units/cleric.tres" id="cleric"]
-[ext_resource type="Resource" path="res://content/units/escort.tres" id="escort"]
-[ext_resource type="Resource" path="res://content/units/bombardier.tres" id="bombardier"]
-
-[ext_resource type="Script" path="res://combat/definitions/scouting_parameter.gd" id="scout_type"]
-[ext_resource type="Resource" path="res://content/skills/barrage.tres" id="scout_skill"]
+[ext_resource type="Script" uid="uid://db0536dac677a" path="res://combat/definitions/encounter_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="2"]
+[ext_resource type="Resource" uid="uid://coaxyppwnj1hh" path="res://content/units/bombardier.tres" id="bombardier"]
+[ext_resource type="Resource" uid="uid://btxj8x4jqwdl6" path="res://content/units/cleric.tres" id="cleric"]
+[ext_resource type="Resource" uid="uid://cxjl7wsd81a0c" path="res://content/units/escort.tres" id="escort"]
+[ext_resource type="Resource" uid="uid://c52nbaniwrf11" path="res://content/units/ranger.tres" id="ranger"]
+[ext_resource type="Resource" uid="uid://ccacj16b7owyf" path="res://content/skills/barrage.tres" id="scout_skill"]
+[ext_resource type="Script" uid="uid://dfo7smviusaun" path="res://combat/definitions/scouting_parameter.gd" id="scout_type"]
+[ext_resource type="Resource" uid="uid://b654yv4iljatr" path="res://content/units/warrior.tres" id="warrior"]
 
 [sub_resource type="Resource" id="Scouting"]
 script = ExtResource("scout_type")
@@ -19,9 +18,11 @@ effect_key = &"impact"
 
 [resource]
 script = ExtResource("1")
-scouting_parameters = Array[ExtResource("scout_type")]([SubResource("Scouting")])
 id = &"bombardier"
 title = "Bombardier & escorts"
-scouting = "Bombardier with two escorts.\nBarrage hits both rear slots for {charge}.\nInterrupt the 4s wind-up."
+scouting = "Bombardier with two escorts.
+Barrage hits both rear slots for {charge}.
+Interrupt the 4s wind-up."
+scouting_parameters = Array[ExtResource("scout_type")]([SubResource("Scouting")])
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
 enemies = Array[ExtResource("2")]([ExtResource("escort"), ExtResource("bombardier"), ExtResource("escort")])

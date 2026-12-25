@@ -6,6 +6,7 @@ var mesh := SurfaceTool.new()
 var rng := RandomNumberGenerator.new()
 var group: Node3D
 var material := ShaderMaterial.new()
+var placement := Transform3D.IDENTITY
 const INK := Color("111a2c")
 const SLATE := Color("364960")
 const BRASS := Color("bd8150")
@@ -37,7 +38,7 @@ func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, wind :=
 	for point in [a,b,c,a,c,d]:
 		if wind:
 			mesh.set_uv(Vector2(wind if point == c or point == d else 0.0,a.x))
-		mesh.add_vertex(point)
+		mesh.add_vertex(placement * point)
 	if wind:
 		mesh.set_uv(Vector2.ZERO)
 
@@ -185,15 +186,24 @@ func build_shore() -> Node3D:
 		_pine(Vector3(x,-14,-681),h,Color("2b445b"))
 	for i in 21:
 		_crag(Vector3(rng.randf_range(294,521),-11,-629),36,rng.randf_range(17,45),30,Color("263b50"))
-	_tower(Vector3(392,-10,-653))
+	# The orthographic camera gives distant masonry no perspective shrinkage.
+	var base := Vector3(392,-10,-653)
+	placement = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.72),base)
+	_tower(Vector3.ZERO)
+	placement = Transform3D.IDENTITY
 	_spire(Vector3(293,-10,-668),21,69)
 	for i in 8:
 		_arch(Vector3(488+i*98,-9,-581),i)
+	return _finish()
+
+
+func build_pines() -> Node3D:
+	_begin()
 	for edge in [0,1280]:
 		for i in 22:
 			var x := rng.randf_range(0,260)
 			var p := Vector3(absf(edge-x),-12,-521+rng.randf_range(-32,32))
-			_pine(p,rng.randf_range(107,235)-x*.34,Color("13263c"),true)
+			_pine(p,rng.randf_range(90,174)-x*.30,Color("13263c"),true)
 		for i in 25:
 			var x := rng.randf_range(0,264)
 			var p := Vector3(absf(edge-x),-18,rng.randf_range(-498,-456))

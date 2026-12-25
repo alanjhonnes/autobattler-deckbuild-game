@@ -1,24 +1,23 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://ebun2daoveb3"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Resource" path="res://content/visuals/charged_attack.tres" id="visual"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-key = &"impact"
 amount = 55
+key = &"impact"
 
 [resource]
 script = ExtResource("1")
-visual = ExtResource("visual")
 id = &"charged_attack"
 title = "Nightfall"
 timing = 1
 cast_time = 4.5
 cooldown = 9.5
-energy_cost = 14
 aftercast = 1.25
+energy_cost = 14
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

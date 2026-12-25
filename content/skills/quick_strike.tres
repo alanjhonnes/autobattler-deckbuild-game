@@ -1,28 +1,29 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://cfnx8d3ec0px0"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 [ext_resource type="Resource" path="res://content/visuals/quick_strike.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 
 [sub_resource type="Resource" id="Scale_0_amount"]
 script = ExtResource("scaling_type")
-weights = {"Strength":0.5,"Marksmanship":0.5}
+weights = Dictionary[StringName, float]({
+&"Marksmanship": 0.5,
+&"Strength": 0.5
+})
 
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
-amount_scaling = SubResource("Scale_0_amount")
 amount = 14
+amount_scaling = SubResource("Scale_0_amount")
 
 [resource]
 script = ExtResource("1")
-visual = ExtResource("visual")
 id = &"quick_strike"
 title = "Quick Strike"
 weapon_speed = 2
 cooldown = 3.0
 energy_cost = 6
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Hit")])

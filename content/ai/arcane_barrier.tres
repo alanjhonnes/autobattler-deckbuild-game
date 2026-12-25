@@ -1,10 +1,10 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillRule" format=3 uid="uid://cnua7o2rg14yw"]
 
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
-[ext_resource type="Resource" path="res://content/skills/arcane_barrier.tres" id="skill"]
-[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
-[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
-[ext_resource type="Script" path="res://combat/ai/health_condition.gd" id="c0"]
+[ext_resource type="Script" uid="uid://ptyehf2qww3g" path="res://combat/ai/health_condition.gd" id="c0"]
+[ext_resource type="Script" uid="uid://bww36qsll0pbq" path="res://combat/ai/ai_condition.gd" id="ctype"]
+[ext_resource type="Script" uid="uid://cn6gilympi7cu" path="res://combat/ai/target_ranking.gd" id="ranking"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Resource" uid="uid://dhyusnk2feqq4" path="res://content/skills/arcane_barrier.tres" id="skill"]
 
 [sub_resource type="Resource" id="C0"]
 script = ExtResource("c0")

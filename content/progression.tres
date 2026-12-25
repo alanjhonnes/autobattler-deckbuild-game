@@ -1,9 +1,10 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://cyi71rxkm5k5f"]
 
-[ext_resource type="Script" path="res://party/progression.gd" id="1"]
+[ext_resource type="Script" uid="uid://dadhgxcvge8x1" path="res://party/progression.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
 thresholds = PackedInt32Array(0, 2000, 4600, 7800, 11600, 16000, 21000, 26600, 32800, 39600, 47000, 55000, 63600, 72800, 82600, 93000, 104000, 115600, 127800, 140600)
 budgets = PackedInt32Array(13, 20, 27, 40, 47, 60, 67, 80, 87, 100, 107, 120, 127, 140, 147, 160, 167, 180, 187, 200)
 prices = PackedInt32Array(3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7)
+extra_camps = null

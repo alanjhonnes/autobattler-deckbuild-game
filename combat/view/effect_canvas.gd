@@ -107,7 +107,7 @@ func _firefly_glow(p: Vector2, r: float, tint: Color, strength: float, glint: fl
 		glow(p,.79*r,PEARL,glint,3.6)
 
 
-func motes(clock: float, travel: float, level) -> void:
+func motes(clock: float, travel: float, level, bank_offset: float) -> void:
 	for i in level.pollen:
 		var t := fposmod(i*.38197+clock*(.052+.009*(i%5)),1)
 		var x := fposmod(i*239.61+sin(clock*.7+i)*18+86*t-travel,1280)
@@ -128,7 +128,7 @@ func motes(clock: float, travel: float, level) -> void:
 	for lamp: float in level.ember_sources:
 		for i in 6:
 			var t := fposmod(clock*.47+i*.172+lamp*.003,1)
-			var p := Vector2(fposmod(lamp-travel+sin(i*5.6+clock*2)*19+19*t,1280),206-t*81)
+			var p := Vector2(fposmod(lamp-bank_offset+sin(i*5.6+clock*2)*19+19*t,1280),206-t*81)
 			draw_rect(Rect2(p.round(),Vector2(2,3)),Color(GOLD,sin(t*PI)*.85))
 
 

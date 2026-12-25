@@ -1,25 +1,23 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://bf5nbrpoyq1bm"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/guard_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://b6jixcqjyiq2i" path="res://combat/effects/guard_effect.gd" id="3"]
+[ext_resource type="Resource" path="res://content/statuses/guard.tres" id="4_1wwvm"]
+[ext_resource type="Resource" uid="uid://ddhd52iohf38h" path="res://content/professions/warrior.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+[ext_resource type="Script" uid="uid://csm5k4tl70437" path="res://combat/definitions/target_selector.gd" id="selector"]
 [ext_resource type="Resource" path="res://content/visuals/brace.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
-
-[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="profession"]
-
-[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 
 [sub_resource type="Resource" id="Scale_0_reduction"]
 script = ExtResource("scaling_type")
-weights = {"Tactics":1}
+weights = Dictionary[StringName, float]({
+&"Tactics": 1.0
+})
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
 reduction_scaling = SubResource("Scale_0_reduction")
-reduction = 12
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
@@ -28,12 +26,12 @@ pattern = 3
 [resource]
 script = ExtResource("1")
 targeting = SubResource("Targeting")
-visual = ExtResource("visual")
 id = &"brace"
 profession = ExtResource("profession")
 title = "Brace"
 targets_ally = true
 timing = 2
-energy_cost = 4
 cooldown = 3.0
+energy_cost = 4
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

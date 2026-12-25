@@ -76,6 +76,7 @@ func _layouts() -> void:
 	scene.set_process(false)
 	var arena = scene.get_node("BattleView/Arena")
 	check(arena.level == Station and scene._arena_for(80) == null,"unassigned fights use waystation")
+	_check_parallax(arena)
 	var variant := Forest.duplicate()
 	var layout := Forest.scenery.instantiate()
 	layout.detail_seed += 1
@@ -92,12 +93,37 @@ func _layouts() -> void:
 	scene.preview_arena = Forest
 	scene.restart()
 	check(absf(arena.world.clusters[0].cap.x-original) <= 5,"template unchanged")
+	_check_parallax(arena)
 	_mushroom_lighting(scene,arena)
 	variant.scenery = preload("res://content/arenas/template.tscn")
 	scene.preview_arena = variant
 	scene.restart()
 	check(arena.world.layers.size() == 3,"empty template supports hand-placed layers")
 	scene.queue_free()
+
+
+func _check_parallax(arena) -> void:
+	var world = arena.world
+	var camera: Transform3D = arena.camera.transform
+	arena.advance_to(.5)
+	var previous: float = arena.sky.get_shader_parameter("drift")
+	check(previous < 6,"distant sky barely moves during a walk")
+	for layer in world.layers:
+		var displacement: float = -layer.position.x
+		check(displacement > previous,"nearer layers move faster")
+		previous = displacement
+	check(world.horizon_offset < arena.distance*.04,"distant scenery stays near the horizon")
+	check(is_equal_approx(world.bank_offset,arena.distance) and previous > arena.distance,"props match ground while foreground moves faster")
+	check(arena.camera.transform.is_equal_approx(camera),"parallax leaves the camera fixed")
+	for stage in [.125,.5,.875,.999,1.,1.001,10.25,79.]:
+		arena.advance_to(stage)
+		var ground: float = arena.floor_material.get_shader_parameter("travel")
+		check(is_equal_approx(-world.bank.position.x,ground),"ground props stay anchored across travel and wrapping")
+		check(is_equal_approx(arena.material.get_shader_parameter("travel"),ground),"lamp glow tracks the ground")
+		check(is_equal_approx(world.bank_offset,-world.bank.position.x),"bank offset follows the mesh")
+		check(is_equal_approx(arena.floor_material.get_shader_parameter("bank_offset"),world.bank_offset),"reflections follow the bank")
+		check(is_equal_approx(arena.material.get_shader_parameter("shore"),world.horizon_offset),"horizon effects stay aligned")
+	arena.advance_to(0)
 
 
 func _mushroom_lighting(scene,arena) -> void:
@@ -110,7 +136,8 @@ func _mushroom_lighting(scene,arena) -> void:
 	scene._process(.6)
 	check(not is_equal_approx(cluster.lamp.light_energy,initial),"mushroom pulses with the battle clock")
 	for x: float in [8.,-8.,640.]:
-		arena.advance_to((cluster.cap.x-x)/1280.)
+		var speed: float = arena.world.speeds[arena.world.layers.find(cluster.bank)]
+		arena.advance_to((cluster.cap.x-x)/speed)
 		arena.present(1.2,0)
 		check(is_equal_approx(cluster.lamp.global_position.x,fposmod(x,1280.)),"light stays under the cap")
 		if x == 640.:

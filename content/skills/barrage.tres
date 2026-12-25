@@ -1,17 +1,15 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://ccacj16b7owyf"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
+[ext_resource type="Script" uid="uid://csm5k4tl70437" path="res://combat/definitions/target_selector.gd" id="selector"]
 [ext_resource type="Resource" path="res://content/visuals/barrage.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-key = &"impact"
 amount = 48
+key = &"impact"
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
@@ -20,11 +18,11 @@ pattern = 1
 [resource]
 script = ExtResource("1")
 targeting = SubResource("Targeting")
-visual = ExtResource("visual")
 id = &"barrage"
 title = "Barrage"
 timing = 1
 cast_time = 4.0
 cooldown = 9.0
 aftercast = 1.0
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

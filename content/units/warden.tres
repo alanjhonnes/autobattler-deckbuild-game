@@ -1,21 +1,18 @@
-[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3 uid="uid://8rxa27h5ooof"]
 
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
-[ext_resource type="Resource" path="res://content/skills/venom_strike.tres" id="3"]
-
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" uid="uid://db7kb35ek7768" path="res://content/skills/venom_strike.tres" id="3"]
 [ext_resource type="Resource" path="res://content/actors/warden.tres" id="appearance"]
-
 [ext_resource type="Resource" path="res://content/ai/charged_attack.tres" id="preset_charged_attack"]
-
 [ext_resource type="Resource" path="res://content/weapons/warden.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
-weapon = ExtResource("weapon")
 id = &"Hollow Warden"
-title = "Hollow Warden"
+weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
+title = "Hollow Warden"
 max_health = 460
 priorities = Array[ExtResource("2")]([ExtResource("preset_charged_attack")])
 basic_attack = ExtResource("3")

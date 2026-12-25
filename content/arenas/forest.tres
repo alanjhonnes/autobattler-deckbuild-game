@@ -1,10 +1,10 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://tv3pfvwv2syp"]
 
-[ext_resource type="Script" path="res://combat/view/arena_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://content/arenas/forest.tscn" id="2"]
-[ext_resource type="Shader" path="res://combat/view/forest_sky.gdshader" id="3"]
-[ext_resource type="Shader" path="res://combat/view/forest_floor.gdshader" id="4"]
-[ext_resource type="Shader" path="res://combat/view/forest_light.gdshader" id="5"]
+[ext_resource type="Script" uid="uid://cjv0psyjmo0ca" path="res://combat/view/arena_definition.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://q8eajdkkx5uc" path="res://content/arenas/forest.tscn" id="2"]
+[ext_resource type="Shader" uid="uid://cme1bnsj2rm17" path="res://combat/view/forest_sky.gdshader" id="3"]
+[ext_resource type="Shader" uid="uid://c53bg2wey55g3" path="res://combat/view/forest_floor.gdshader" id="4"]
+[ext_resource type="Shader" uid="uid://c0pod4qyxrhqo" path="res://combat/view/forest_light.gdshader" id="5"]
 
 [resource]
 script = ExtResource("1")
@@ -13,7 +13,8 @@ scenery = ExtResource("2")
 sky = ExtResource("3")
 ground = ExtResource("4")
 lens = ExtResource("5")
+sky_speed = 8.0
 fireflies = 60
 firefly_tint = Color(1, 0.91, 0.31, 1)
 pollen = 62
-sky_speed = 46.0
+ember_sources = null

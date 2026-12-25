@@ -1,32 +1,32 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://dbroov407cocn"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="heal"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://c7wlrko5bho2f" path="res://combat/effects/heal_effect.gd" id="heal"]
+[ext_resource type="Resource" uid="uid://dowmbebxat0t5" path="res://content/professions/paladin.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+[ext_resource type="Script" uid="uid://csm5k4tl70437" path="res://combat/definitions/target_selector.gd" id="selector"]
 [ext_resource type="Resource" path="res://content/visuals/rally.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
-
-[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="profession"]
-
-[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
-
-[sub_resource type="Resource" id="Scale_0_amount"]
-script = ExtResource("scaling_type")
-weights = {"Valor":1}
 
 [sub_resource type="Resource" id="Scale_cast_time"]
 script = ExtResource("scaling_type")
-weights = {"Inspiration":1}
+weights = Dictionary[StringName, float]({
+&"Inspiration": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
 
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = Dictionary[StringName, float]({
+&"Valor": 1.0
+})
+
 [sub_resource type="Resource" id="heal"]
 script = ExtResource("heal")
-amount_scaling = SubResource("Scale_0_amount")
 amount = 18
+amount_scaling = SubResource("Scale_0_amount")
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
@@ -35,15 +35,14 @@ pattern = 2
 [resource]
 script = ExtResource("1")
 targeting = SubResource("Targeting")
+id = &"rally"
+profession = ExtResource("profession")
+title = "Rally"
+targets_ally = true
+timing = 1
+cooldown = 8
+aftercast = 0.35
+energy_cost = 14
 cast_scaling = SubResource("Scale_cast_time")
 visual = ExtResource("visual")
-id = &"rally"
-title = "Rally"
-profession = ExtResource("profession")
-timing = 1
-cast_time = 1
-cooldown = 8
-energy_cost = 14
-aftercast = 0.35
-targets_ally = true
 effects = Array[ExtResource("2")]([SubResource("heal")])

@@ -5,7 +5,7 @@ const Scenery = preload("res://combat/view/arena_scenery.gd")
 const DEFAULT = preload("res://content/arenas/waystation.tres")
 const Rank = ActorProfile.Rank
 @export var layout: FormationProfile = preload("res://content/formation.tres")
-const LEG := 1280.0
+const LEG := Scenery.GROUND_TRAVEL
 const PITCH_SINE := .30
 @onready var camera: Camera3D = $Stage/Camera
 @onready var foreground: SubViewport = $Stage/Foreground
@@ -102,11 +102,12 @@ func mount(definition: Definition) -> void:
 
 func advance_to(stage: float) -> void:
 	distance = stage*LEG
-	var cycle := fposmod(stage,1.0)*LEG
+	var cycle := fposmod(distance,LEG)
 	world.scroll(stage)
 	sky.set_shader_parameter("drift",stage*level.sky_speed)
 	floor_material.set_shader_parameter("travel",cycle)
-	material.set_shader_parameter("travel",cycle)
+	floor_material.set_shader_parameter("bank_offset",world.bank_offset)
+	material.set_shader_parameter("travel",world.bank_offset)
 	material.set_shader_parameter("shore",world.horizon_offset)
 
 

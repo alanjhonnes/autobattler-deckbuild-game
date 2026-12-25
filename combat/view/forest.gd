@@ -52,11 +52,11 @@ func build() -> void:
 	_begin(detail_seed)
 	for marker in $Grove.get_children():
 		_tree(marker.position,marker.radius,false)
-	_span(132).position.z = -180
+	_span(32).position.z = -180
 	_begin(detail_seed+1)
 	for marker in $Canopy.get_children():
 		_tree(marker.position,marker.radius,true)
-	_span(405).position.z = -180
+	_span(128).position.z = -180
 	_begin(detail_seed+2)
 	for i in roundi(52*density):
 		var at := Vector3(rng.randf_range(0,1280),0,rng.randf_range(-536,-393))
@@ -68,7 +68,7 @@ func build() -> void:
 		_rock(p,r*.73)
 		_tuft(p+Vector3(4,2,18),r*1.24)
 	_understory(-285,47)
-	_bank(1280,false)
+	_bank(GROUND_TRAVEL,false)
 	_begin(detail_seed+3)
 	for marker in $Roots.get_children():
 		var p: Vector3 = marker.position
@@ -81,7 +81,7 @@ func build() -> void:
 			_rock(at,rng.randf_range(10,39))
 			_tuft(at+Vector3(0,7,13),rng.randf_range(14,33))
 	_understory(317,38)
-	_bank(2560,true)
+	_bank(1664,true)
 
 
 func _begin(seed_value: int) -> void:
@@ -315,14 +315,16 @@ func _bank(speed: float, near: bool) -> void:
 		if (marker.position.z > 0) == near:
 			_cluster(marker)
 			clusters.append(marker)
-	var bank := _span(speed)
+	var strip := _span(speed)
 	# Leave three clear lanes between the mushroom banks.
-	bank.position.z = 327 if near else -280
+	strip.position.z = 327 if near else -280
 	if near:
-		mark_foreground(bank)
+		mark_foreground(strip)
+	else:
+		bank = strip
 	for i in range(first,clusters.size()):
 		var cluster := clusters[i]
-		cluster.illuminate(bank)
+		cluster.illuminate(strip)
 
 
 func _cluster(marker: Mushroom) -> void:

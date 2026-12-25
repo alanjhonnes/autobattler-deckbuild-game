@@ -17,7 +17,7 @@ void fragment(){
 	// luminous haze as the far end of the path.
 	for(int i=0;i<3;i++){
 		float k=float(i);
-		float u=x*(1.+.1*k)+k*87.+sin(y*.021+k)*13.;
+		float u=(p.x+drift*(.25+.375*k))*(1.+.1*k)+k*87.+sin(y*.021+k)*13.;
 		float span=81.+k*41.;
 		float cell=floor(u/span);
 		float v=mod(u,span)-span*.5;

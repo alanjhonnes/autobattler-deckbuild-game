@@ -31,13 +31,13 @@ float ridge(float x) {
 vec3 moonlight(vec3 sky, vec2 p) {
 	vec2 q = p-vec2(643.,48.);
 	float d = length(q);
-	sky += vec3(.14,.33,.38)*exp(-d*.009) + vec3(.42,.5,.44)*exp(-abs(d-37.)*.11);
+	sky += vec3(.11,.26,.32)*exp(-d*.012) + vec3(.31,.38,.36)*exp(-abs(d-23.)*.14);
 	// High cloud veils cross the lunar surface separately from the slow cloud bank.
 	float craters = wisps(q*.111+14.);
 	float maria = smoothstep(.42,.66,craters+q.x*.0023);
 	vec3 disk = mix(vec3(1.,1.,.91),vec3(.67,.89,.92),maria*.77);
-	disk += vec3(.21,.14,.07)*smoothstep(32.,38.,d);
-	sky = mix(sky,disk,1.-smoothstep(36.,37.,d));
+	disk += vec3(.21,.14,.07)*smoothstep(19.,24.,d);
+	sky = mix(sky,disk,1.-smoothstep(22.,23.,d));
 	return sky;
 }
 

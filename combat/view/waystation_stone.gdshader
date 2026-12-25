@@ -21,6 +21,8 @@ void fragment() {
 	float grain = .08*speckle(p)+.18*speckle(floor(p*vec2(.2,.5)));
 	float fade = 1.-smoothstep(215.,325.,local.z);
 	EMISSION = COLOR.rgb * (.86+grain)*(.55+.45*fade);
+	float haze = smoothstep(425.,690.,-local.z);
+	EMISSION = mix(EMISSION,vec3(.034,.082,.15),.24*haze);
 	ALBEDO = vec3(.10) + .21 * sqrt(COLOR.rgb);
 	ROUGHNESS = .78;
 }

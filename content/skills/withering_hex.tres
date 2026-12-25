@@ -1,40 +1,44 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://bt1r368dui3gh"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
-[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="effect"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
-[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="profession"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" uid="uid://c2ltuhipv7116" path="res://combat/effects/poison_effect.gd" id="effect"]
+[ext_resource type="Resource" uid="uid://cxfc2vls74fyo" path="res://content/professions/warlock.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Resource" uid="uid://c7rq0rlwwet2j" path="res://content/statuses/withering_hex.tres" id="status"]
 [ext_resource type="Resource" path="res://content/visuals/withering_hex.tres" id="visual"]
-[ext_resource type="Resource" path="res://content/statuses/withering_hex.tres" id="status"]
-
-[sub_resource type="Resource" id="Magnitude"]
-script = ExtResource("scale")
-weights = {"Hexes":1}
 
 [sub_resource type="Resource" id="Speed"]
 script = ExtResource("scale")
-weights = {"Disruption":1}
+weights = Dictionary[StringName, float]({
+&"Disruption": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
 
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+
 [sub_resource type="Resource" id="Impact"]
 script = ExtResource("effect")
+status = ExtResource("status")
 damage_per_second = 5
 damage_per_second_scaling = SubResource("Magnitude")
-status = ExtResource("status")
 
 [resource]
 script = ExtResource("script")
 id = &"withering_hex"
-title = "Withering Hex"
 profession = ExtResource("profession")
-visual = ExtResource("visual")
-cooldown_scaling = SubResource("Speed")
+title = "Withering Hex"
 timing = 1
 cast_time = 0.7
-aftercast = 0.35
 cooldown = 6
+aftercast = 0.35
 energy_cost = 8
+cooldown_scaling = SubResource("Speed")
+visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Impact")])

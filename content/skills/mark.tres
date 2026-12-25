@@ -1,18 +1,17 @@
-[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://cf202ucw3e02c"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
-[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="3"]
-
-[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
-
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
-
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Script" uid="uid://w7gssjkrwcyf" path="res://combat/effects/apply_status_effect.gd" id="3"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 [ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status_Mark"]
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
 
 [sub_resource type="Resource" id="Scale_cast_time"]
 script = ExtResource("scaling_type")
-weights = {"Marksmanship":1}
+weights = Dictionary[StringName, float]({
+&"Marksmanship": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
@@ -23,13 +22,13 @@ status = ExtResource("status_Mark")
 
 [resource]
 script = ExtResource("1")
-cast_scaling = SubResource("Scale_cast_time")
-visual = ExtResource("visual")
 id = &"mark"
 title = "Mark"
 timing = 1
 cast_time = 0.65
 cooldown = 12.0
-energy_cost = 12
 aftercast = 0.65
+energy_cost = 12
+cast_scaling = SubResource("Scale_cast_time")
+visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

@@ -1,24 +1,20 @@
-[gd_resource type="Resource" script_class="CombatantDefinition" format=3]
+[gd_resource type="Resource" script_class="CombatantDefinition" format=3 uid="uid://btxj8x4jqwdl6"]
 
-[ext_resource type="Script" path="res://combat/definitions/combatant_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="primary"]
-[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="2"]
-[ext_resource type="Resource" path="res://content/skills/basic_attack.tres" id="3"]
-
-[ext_resource type="Resource" path="res://content/ai/heal.tres" id="preset_heal"]
-
-[ext_resource type="Resource" path="res://content/ai/purify.tres" id="preset_purify"]
-
+[ext_resource type="Script" uid="uid://odmi6whmt7xi" path="res://combat/definitions/combatant_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://k0lcxvw1rwwh" path="res://combat/ai/skill_rule.gd" id="2"]
+[ext_resource type="Resource" uid="uid://chgp80v0ahd1y" path="res://content/skills/basic_attack.tres" id="3"]
 [ext_resource type="Resource" path="res://content/actors/cleric.tres" id="appearance"]
-
 [ext_resource type="Resource" path="res://content/ai/aegis.tres" id="preset_aegis"]
+[ext_resource type="Resource" path="res://content/ai/heal.tres" id="preset_heal"]
+[ext_resource type="Resource" path="res://content/ai/purify.tres" id="preset_purify"]
+[ext_resource type="Resource" uid="uid://cih8adkdwfpdw" path="res://content/professions/cleric.tres" id="primary"]
 
 [resource]
 script = ExtResource("1")
-id = &"Cleric"
-title = "Cleric"
-appearance = ExtResource("appearance")
 primary = ExtResource("primary")
+id = &"Cleric"
+appearance = ExtResource("appearance")
+title = "Cleric"
 max_health = 140
 max_energy = 65
 priorities = Array[ExtResource("2")]([ExtResource("preset_heal"), ExtResource("preset_purify"), ExtResource("preset_aegis")])

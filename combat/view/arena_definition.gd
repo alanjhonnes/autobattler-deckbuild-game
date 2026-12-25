@@ -6,7 +6,7 @@ extends Resource
 @export var sky: Shader
 @export var ground: Shader
 @export var lens: Shader
-@export var sky_speed := 72.0
+@export var sky_speed := 6.0
 @export var reflections := false
 @export_range(0,128) var fireflies := 32
 @export var firefly_tint := Color.TRANSPARENT

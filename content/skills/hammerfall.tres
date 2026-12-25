@@ -1,27 +1,31 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://d1n3n3rjaw07v"]
 
-[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
-[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
-[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="effect"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
-[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="profession"]
+[ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="effect"]
+[ext_resource type="Script" uid="uid://b3q5n1fstphi3" path="res://combat/effects/interrupt_activation_effect.gd" id="interrupt"]
+[ext_resource type="Resource" uid="uid://dowmbebxat0t5" path="res://content/professions/paladin.tres" id="profession"]
+[ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="script"]
 [ext_resource type="Resource" path="res://content/visuals/hammerfall.tres" id="visual"]
 [ext_resource type="Resource" path="res://content/weapons/hammer.tres" id="weapon"]
-[ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="interrupt"]
-
-[sub_resource type="Resource" id="Magnitude"]
-script = ExtResource("scale")
-weights = {"Valor":1}
 
 [sub_resource type="Resource" id="Speed"]
 script = ExtResource("scale")
-weights = {"Inspiration":1}
+weights = Dictionary[StringName, float]({
+&"Inspiration": 1.0
+})
 gain = -0.015
 minimum = 0.7
 integer = false
 
 [sub_resource type="Resource" id="Interrupt"]
 script = ExtResource("interrupt")
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Valor": 1.0
+})
 
 [sub_resource type="Resource" id="Impact"]
 script = ExtResource("effect")
@@ -31,11 +35,11 @@ amount_scaling = SubResource("Magnitude")
 [resource]
 script = ExtResource("script")
 id = &"hammerfall"
-title = "Hammerfall"
 profession = ExtResource("profession")
-visual = ExtResource("visual")
 weapon = ExtResource("weapon")
-cooldown_scaling = SubResource("Speed")
+title = "Hammerfall"
 cooldown = 7
 energy_cost = 6
+cooldown_scaling = SubResource("Speed")
+visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Interrupt"), SubResource("Impact")])

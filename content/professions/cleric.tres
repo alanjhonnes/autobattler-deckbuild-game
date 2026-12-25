@@ -1,9 +1,8 @@
-[gd_resource type="Resource" script_class="ProfessionDefinition" format=3]
+[gd_resource type="Resource" script_class="ProfessionDefinition" format=3 uid="uid://cih8adkdwfpdw"]
 
-[ext_resource type="Script" path="res://combat/definitions/profession_definition.gd" id="1"]
-
+[ext_resource type="Script" uid="uid://bg8w4p5bimgve" path="res://combat/definitions/profession_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://content/weapons/scepter.tres" id="weapon"]
-[ext_resource type="Script" path="res://combat/definitions/weapon_definition.gd" id="weapon_type"]
+[ext_resource type="Script" uid="uid://84m6kp03clnq" path="res://combat/definitions/weapon_definition.gd" id="weapon_type"]
 
 [resource]
 script = ExtResource("1")
