@@ -8,6 +8,8 @@ enum Category { TAG, BUFF, AILMENT, CURSE, STANCE }
 enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
 @export var id: StringName
 @export var title: String
+## Tooltip text may use {potency} and {duration} from the active effect.
+@export_multiline var description: String
 @export var category := Category.TAG
 @export var stacking := Stacking.UNIQUE
 @export var duration := 0.0

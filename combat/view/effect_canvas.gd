@@ -9,6 +9,13 @@ const INK := Color("100e24")
 const PEARL := Color("fffbea")
 
 var halo := GradientTexture2D.new()
+var artwork := Transform2D.IDENTITY
+
+
+func scale_artwork(point: Vector2, factor: float) -> void:
+	# Keep the contact point fixed, including when rings add a local squash.
+	artwork = Transform2D(0,Vector2.ONE*factor,0,point*(1.0-factor))
+	draw_set_transform_matrix(artwork)
 
 
 func _ready() -> void:
@@ -55,9 +62,9 @@ func _slash(p: Vector2, angle: float, length: float, bend: float, width: float, 
 
 
 func _ring(p: Vector2, radius: float, color: Color, width: float, squash := .25) -> void:
-	draw_set_transform(p,0,Vector2(1,squash))
+	draw_set_transform_matrix(artwork * Transform2D(0,Vector2(1,squash),0,p))
 	draw_arc(Vector2.ZERO,radius,0,TAU,64,color,width,true)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform_matrix(artwork)
 
 
 func _sigil(p: Vector2, r: float, tint: Color, alpha: float, rotation_angle: float, squash := .25) -> void:

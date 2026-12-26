@@ -4,6 +4,7 @@ const Inspect = preload("res://app/inspect.gd")
 var tips := Inspect.new()
 
 signal edit_party
+signal battle_created(state: BattleState)
 signal open_menu
 signal checkpoint(run_state)
 signal expedition_result(state: BattleState)
@@ -173,6 +174,7 @@ func _load_stage() -> void:
 	pause_button.disabled = false
 	var previous := battle.state if stage > 0 and not adventure else null
 	battle = BattleSimulation.new(encounter,PriorityAI.new())
+	battle_created.emit(battle.state)
 	if expedition_party:
 		if previous:
 			expedition_party.carry_between_fights(battle.state,previous)

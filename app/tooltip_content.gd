@@ -5,6 +5,35 @@ const Rows = preload("res://party/attribute_rows.gd")
 const SkillStats = preload("res://party/skill_stats.gd")
 
 
+static func status_info(effect: StatusInstance, count: int, potency: int, visual: SkillVisual) -> Dictionary:
+	var data := effect.definition
+	var parts := PackedStringArray()
+	if data.description:
+		parts.append(data.description.format({"potency":potency,"duration":str(float(effect.duration_ticks)/BattleState.HZ)}))
+	for behavior in data.behaviors:
+		if behavior is MitigationBehavior:
+			var target := "the next hit" if behavior.consume else "each hit"
+			parts.append("Blocks up to %d damage from %s." % [potency,target])
+		elif behavior is PeriodicDamageBehavior:
+			var interval := "second" if behavior.interval == 1 else "%s seconds" % str(behavior.interval)
+			var total := " in total" if count > 1 else ""
+			parts.append("Deals %d damage%s every %s." % [potency,total,interval])
+	for stat in data.modifiers:
+		var value: float = data.modifiers[stat] * count
+		var label := String(CombatStat.Type.keys()[stat]).replace("_"," ").to_lower()
+		match stat:
+			CombatStat.Type.BLOCK_CHANCE:
+				parts.append("%+d%% chance to block a direct hit and its on-hit effects." % roundi(value*100))
+			CombatStat.Type.ATTACK_SPEED, CombatStat.Type.CAST_SPEED, CombatStat.Type.WEAPON_DAMAGE, CombatStat.Type.RECHARGE_RATE:
+				if stat == CombatStat.Type.RECHARGE_RATE: label = "cooldown recharge rate"
+				parts.append("%+d%% %s" % [roundi(value*100),label])
+			_:
+				parts.append("%+d %s" % [roundi(value),label])
+	var kind := String(StatusDefinition.Category.keys()[data.category]).capitalize()
+	if count > 1: kind += "  ·  %d stacks" % count
+	return {"kind":kind,"title":data.title,"body":"\n".join(parts),"icon":visual.duplicate()}
+
+
 ## Capture strings only. Rebuilding a loadout cannot change a pinned comparison.
 static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: SkillRule, manual: bool, owner := "", stats: Stats = null) -> Dictionary:
 	if hero and not stats: stats = Stats.new(hero)

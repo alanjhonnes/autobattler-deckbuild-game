@@ -28,6 +28,9 @@ var id: int
 var hostile: bool
 var rear := false
 var health: int
+var invincible := false
+var unlimited_resources := false
+var no_cooldowns := false
 var energy: float
 var adrenaline := 0
 var statuses: Array[StatusInstance] = []
@@ -159,10 +162,14 @@ func clear_temporary() -> void:
 
 
 func can_pay(skill: SkillDefinition) -> bool:
+	if unlimited_resources:
+		return true
 	return skill.energy_cost >= 0 and skill.adrenaline_cost >= 0 and energy >= skill.energy_cost and adrenaline >= skill.adrenaline_cost
 
 
 func pay(skill: SkillDefinition) -> bool:
+	if unlimited_resources:
+		return true
 	if not can_pay(skill):
 		return false
 	energy -= skill.energy_cost
@@ -180,7 +187,8 @@ func advance() -> void:
 
 
 func end_action(completed: bool, activation: ActiveAction = action) -> void:
-	activation.slot.start_cooldown()
+	if not no_cooldowns:
+		activation.slot.start_cooldown()
 	if completed and activation.aftercast_ticks > 0:
 		delays.append(AftercastState.new(activation.aftercast_ticks))
 	if action == activation:

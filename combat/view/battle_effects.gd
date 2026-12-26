@@ -50,6 +50,8 @@ var tail := 0.0
 var walking := false
 var previous_clock := 0.0
 var time_offset := 0.0
+var effect_scale := 1.0
+var light_strength := 1.0
 
 
 func _ready() -> void:
@@ -236,6 +238,7 @@ func _shoot(c: Charge, destination: Vector2, point: Vector2, progress: float) ->
 
 
 func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: float) -> void:
+	power *= light_strength
 	if power < .015 or lit == MAX_LIGHTS:
 		return
 	arena.illuminate(lit,point,foot,tint,radius,power)
@@ -265,7 +268,9 @@ func _under() -> void:
 	for c in charges:
 		$Ground.charge_ground(c,clock)
 	for p in pulses:
+		if effect_scale != 1.0: $Ground.scale_artwork(p.foot,effect_scale)
 		$Ground.ripple(p)
+	if effect_scale != 1.0: $Ground.scale_artwork(Vector2.ZERO,1.0)
 	for card in reviving:
 		$Ground.revival_circle(card.actor.position,revival_age,RETURN_LIGHT)
 
@@ -273,13 +278,17 @@ func _under() -> void:
 func _over() -> void:
 	arena.world.draw_foreground($Bursts,clock)
 	for c in charges:
+		if effect_scale != 1.0: $Bursts.scale_artwork(c.tip,effect_scale)
 		$Bursts.charge(c,clock)
 	for shot in shots:
+		if effect_scale != 1.0: $Bursts.scale_artwork(shot.trail[0],effect_scale)
 		$Bursts.projectile(shot,clock)
 	for p in pulses:
+		if effect_scale != 1.0: $Bursts.scale_artwork(p.point,effect_scale)
 		if p.event.kind == BattleEvent.DEFEAT and p.event.target_id < state.party_size:
 			$Bursts.soul(p.point,p.age,SOUL)
 		else:
 			$Bursts.impact(p,clock)
+	if effect_scale != 1.0: $Bursts.scale_artwork(Vector2.ZERO,1.0)
 	for card in reviving:
 		$Bursts.soul(card.actor.chest(),revival_age,RETURN_LIGHT,true)

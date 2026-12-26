@@ -18,6 +18,7 @@ var world: Scenery
 const FIELD := Vector2(1280,560)
 const ORIGIN := Vector2(0,76)
 var backdrop_size := QuadMesh.new()
+var backdrop := MeshInstance3D.new()
 var court_size := PlaneMesh.new()
 var court := MeshInstance3D.new()
 var margin := 0.
@@ -38,7 +39,6 @@ func _ready() -> void:
 	camera.cull_mask &= ~Scenery.FOREGROUND
 	foreground.add_child(near_camera)
 	material = ShaderMaterial.new()
-	var backdrop := MeshInstance3D.new()
 	backdrop_size.size = FIELD
 	backdrop.mesh = backdrop_size
 	backdrop.material_override = sky

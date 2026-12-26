@@ -27,6 +27,13 @@ const GRIP := Vector2(12,-15)
 const REFLECTION := Transform2D(Vector2.RIGHT,Vector2(0,-.48),Vector2(0,3))
 
 
+func combat_pose(recovery: float, windup: float, push: float) -> void:
+	var melee := not (weapon and weapon.ranged) and not profile.ranged
+	lunge = roundf((32*recovery-7*windup if melee else -6*recovery)-push*8)
+	swing = (1.04*recovery-.35*windup) if melee else 0.0
+	lean = (.084*recovery-.048*windup if melee else -.052*recovery)-.113*push
+
+
 func _lift() -> int:
 	return -roundi(absf(sin(stride))) if walking else roundi(sin(clock*3 + position.x))
 

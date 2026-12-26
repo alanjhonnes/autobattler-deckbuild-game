@@ -33,6 +33,8 @@ class FloatingEffect:
 
 
 var popups: Array[FloatingEffect] = []
+var show_numbers := true
+var show_flash := true
 var popup_tick := 0.0
 var impact := -100
 var attack := -100
@@ -211,20 +213,17 @@ func refresh(state: BattleState) -> void:
 
 func _animate() -> void:
 	actor.clock = popup_tick / BattleState.HZ
-	var melee := not (actor.weapon and actor.weapon.ranged) and not actor.profile.ranged
 	var recovery := 1.0-smoothstep(0,15,popup_tick-attack)
 	var windup := 0.0
 	if unit.action and unit.action.skill.timing == SkillDefinition.Timing.WEAPON:
 		windup = 1.0-smoothstep(0,14,unit.action.due-tick)
 	var push := 1.0-smoothstep(0,11,popup_tick-stagger)
-	actor.lunge = roundf((32*recovery-7*windup if melee else -6*recovery)-push*8)
-	actor.swing = (1.04*recovery-.35*windup) if melee else 0.0
-	actor.lean = (.084*recovery-.048*windup if melee else -.052*recovery)-.113*push
+	actor.combat_pose(recovery,windup,push)
 	actor.draw_bow = 0
 	actor.alive = unit.health > 0
 	actor.dissolve = clampf((popup_tick-fallen_at)/18,0,1)
 	var flash := 1.0+.26*(1.0-smoothstep(0,7,popup_tick-impact))
-	actor.modulate = Color(flash,flash,flash)
+	actor.modulate = Color(flash,flash,flash) if show_flash else Color.WHITE
 	actor.queue_redraw()
 
 
@@ -361,7 +360,7 @@ func _overlay() -> void:
 		top -= status_height
 		if not grid:
 			top = _draw_status(top)
-	if popups:
+	if show_numbers and popups:
 		if grid:
 			_draw_popups(79,-68,-28)
 		else:
@@ -437,10 +436,12 @@ func _prominent() -> StatusInstance:
 func _sync_status_icons() -> void:
 	var groups: Dictionary[StringName, StatusInstance] = {}
 	var counts: Dictionary[StringName, int] = {}
+	var totals: Dictionary[StringName, int] = {}
 	if unit.health > 0:
 		for status in unit.statuses:
 			var id := status.definition.id
 			counts[id] = counts.get(id,0) + 1
+			totals[id] = totals.get(id,0) + status.potency
 			# Track the next expiry even when a later stack has a shorter duration.
 			var current: StatusInstance = groups.get(id)
 			if not current or (status.timed and (not current.timed or status.remaining < current.remaining)):
@@ -463,7 +464,7 @@ func _sync_status_icons() -> void:
 		var row_size := mini(columns,groups.size()-index+column)
 		badge.scale = Vector2.ONE * ((pitch-4)/44.0)
 		badge.position = Vector2((column-(row_size-1)*.5)*pitch,_plate().position.y-8-status_height+pitch*.5)
-		badge.sync(groups[id],counts[id],skill_styles)
+		badge.sync(groups[id],counts[id],totals[id],skill_styles)
 		index += 1
 	for unused in range(index,status_icons.size()):
 		status_icons[unused].hide()

@@ -163,7 +163,7 @@ func periodic_hit(status: StatusInstance) -> void:
 	var event := BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.PERIODIC_DAMAGE, status.definition.id)
 	event.status_id = status.definition.id
 	event.status_title = status.definition.title
-	event.amount = mini(status.potency, _target.health)
+	event.amount = 0 if _target.invincible else mini(status.potency, _target.health)
 	_target.health -= event.amount
 	_events.append(event)
 	if _target.health == 0:

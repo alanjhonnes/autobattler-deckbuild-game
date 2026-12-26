@@ -43,7 +43,7 @@ func _run() -> void:
 	var poison := preload("res://content/statuses/poison.tres")
 	var ward := preload("res://content/statuses/sacred_ward.tres")
 	var unit: CombatantState = card.unit
-	unit.apply_status(poison,1,2,5.0)
+	unit.apply_status(poison,1,3,5.0)
 	var short_stack := unit.apply_status(poison,1,2,2.0).instance
 	short_stack.skill_id = FROST.id
 	short_stack.remaining = BattleState.HZ
@@ -59,6 +59,25 @@ func _run() -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/status-proof.png")
+	var motion := InputEventMouseMotion.new()
+	motion.position = icons[1].get_global_transform().origin
+	motion.global_position = motion.position
+	root.push_input(motion,true)
+	await create_timer(0.35).timeout
+	var tips = scene.tips
+	check(tips.shown.get("title") == "Poison", "hovering a status reveals its name")
+	check(tips.shown.get("body","").contains("5 damage"), "tooltip sums different stack strengths")
+	var preview = tips.preview
+	if preview:
+		check(preview.get_node("%Timer").text == "Next stack expires in 1.0s", "next expiry is labeled")
+		short_stack.remaining = BattleState.ticks(0.5)
+		view.refresh(scene.battle.events)
+		await process_frame
+		await process_frame
+		check(tips.preview == preview and preview.get_node("%Timer").text.ends_with("0.5s"), "live timer updates in place")
+		if "--capture" in OS.get_cmdline_user_args():
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://.godot/status-tooltip.png")
 	unit.remove_instance(short_stack)
 	unit.apply_status(ward,0,1,6.0)
 	view.refresh(scene.battle.events)
@@ -67,6 +86,8 @@ func _run() -> void:
 	unit.remove_status(poison.id)
 	view.refresh(scene.battle.events)
 	check(icons[1].accessibility_name == ward.title and not icons[3].visible, "removal collapses the icon row")
+	await create_timer(0.45).timeout
+	check(tips.shown.get("title") != "Poison", "removed status cannot leave a stale tooltip")
 	scene.queue_free()
 	await process_frame
 

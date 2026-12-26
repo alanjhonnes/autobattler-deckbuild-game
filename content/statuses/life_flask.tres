@@ -11,6 +11,7 @@ script = ExtResource("behavior")
 script = ExtResource("script")
 id = &"life_flask"
 title = "Life Flask"
+description = "Restores {potency} HP over {duration} seconds, healing once per second."
 category = 1
 stacking = 1
 duration = 8.0

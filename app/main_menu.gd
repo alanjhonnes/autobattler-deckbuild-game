@@ -1,6 +1,10 @@
 extends "res://app/screen.gd"
 
 signal codex
+signal arena_viewer
+signal character_viewer
+signal vfx_lab
+signal battle_sandbox
 signal expedition
 var expedition_active := false
 var unread := 0
@@ -60,9 +64,15 @@ func _buttons() -> void:
 		if can_resume:
 			entries[1] = entries[0]
 			entries[0] = ["Resume","Resume battle",resume.emit]
+		if OS.is_debug_build():
+			entries.insert(5, ["BattleSandbox", "Developer  ·  Battle Sandbox", battle_sandbox.emit])
+			entries.insert(6, ["ArenaViewer", "Developer  ·  Arena Viewer", arena_viewer.emit])
+			entries.insert(7, ["CharacterViewer", "Developer  ·  Character & Animation", character_viewer.emit])
+			entries.insert(8, ["VfxLab", "Developer  ·  VFX & Game Feel", vfx_lab.emit])
+		var spacing := mini(60, 370 / entries.size())
 		for i in entries.size():
 			var entry: Array = entries[i]
-			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+60*i,400,50),entry[2],i==0)
+			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+spacing*i,400,spacing-10),entry[2],i==0)
 			item.add_theme_font_size_override("font_size",19)
 			if i == 0:
 				item.grab_focus()

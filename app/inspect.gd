@@ -176,6 +176,12 @@ func _process(delta):
 		return
 	if preview and (not is_instance_valid(source) or not source.is_visible_in_tree()):
 		_dismiss()
+	if preview and source.has_meta("inspect_timer"):
+		# A pooled icon can change effects while the pointer stays still.
+		if shown != source.get_meta("inspect"):
+			_dismiss()
+		else:
+			preview.get_node("%Timer").text = source.get_meta("inspect_timer").call()
 	if moving or (held and preview):
 		return
 	var over := viewport.gui_get_focus_owner() if keyboard else viewport.gui_get_hovered_control()
@@ -346,6 +352,11 @@ func _show_card(info: Dictionary):
 	if info.has("metrics"): Content.SkillStats.details(list,info.metrics)
 	elif info.get("cost",""): _text(list,info.cost,16,BLUE)
 	if info.get("body",""): _text(list,info.body,16)
+	if is_instance_valid(source) and source.has_meta("inspect_timer"):
+		var timer = _text(list,source.get_meta("inspect_timer").call(),16,BLUE)
+		timer.name = "Timer"
+		timer.owner = card
+		timer.unique_name_in_owner = true
 	if info.get("traits",""): _text(list,info.traits,15,MINT)
 	if info.get("extra",""): _text(list,info.extra,15,DIM)
 	var glossary = _text(list,info.get("glossary",""),14,BLUE)

@@ -11,6 +11,7 @@ script = ExtResource("behavior")
 script = ExtResource("script")
 id = &"arcane_renewal"
 title = "Arcane Renewal"
+description = "Restores HP equal to {potency}% of the energy spent on each subsequent successful skill."
 category = 1
 stacking = 1
 duration = 8.0

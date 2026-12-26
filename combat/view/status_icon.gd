@@ -3,9 +3,30 @@ extends "res://party/skill_icon.gd"
 var fraction := 0.0
 var stacks := 0
 var fallback := SkillVisual.new()
+const Inspect = preload("res://app/inspect.gd")
+var hit_area := Control.new()
+var active: StatusInstance
+var total_potency := 0
+var full_duration := 0
 
 
-func sync(status: StatusInstance, count: int, styles: Array[Dictionary]) -> void:
+func _init() -> void:
+	hit_area.position = Vector2(-22,-22)
+	hit_area.size = Vector2(44,44)
+	hit_area.mouse_filter = MOUSE_FILTER_PASS
+	hit_area.set_meta("inspect_timer",_duration_text)
+	add_child(hit_area)
+
+
+func _duration_text() -> String:
+	if not active.timed:
+		return "No time limit"
+	var seconds := ceilf(active.remaining * 10.0 / BattleState.HZ) / 10.0
+	return ("Next stack expires in %.1fs" if stacks > 1 else "%.1fs remaining") % seconds
+
+
+func sync(status: StatusInstance, count: int, potency: int, styles: Array[Dictionary]) -> void:
+	var previous_visual := visual
 	var data := status.definition
 	var source_visual: SkillVisual
 	if status.source_id >= 0 and status.source_id < styles.size():
@@ -17,7 +38,13 @@ func sync(status: StatusInstance, count: int, styles: Array[Dictionary]) -> void
 	else:
 		visual = source_visual
 	accessibility_name = data.title
-	stacks = count if data.stacking == StatusDefinition.Stacking.INDEPENDENT else 0
+	var stack_count := count if data.stacking == StatusDefinition.Stacking.INDEPENDENT else 0
+	if active != status or stacks != stack_count or total_potency != potency or full_duration != status.duration_ticks or previous_visual != visual:
+		active = status
+		stacks = stack_count
+		total_potency = potency
+		full_duration = status.duration_ticks
+		Inspect.bind(hit_area,Inspect.Content.status_info(status,count,potency,visual))
 	fraction = float(status.remaining) / status.duration_ticks if status.duration_ticks > 0 else 0.0
 	show()
 	queue_redraw()
