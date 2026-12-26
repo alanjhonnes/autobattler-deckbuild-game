@@ -71,7 +71,9 @@ func _ready() -> void:
 func _layout_header() -> void:
 	var zoom: float = $BattleView.header_zoom
 	$Controls.scale = Vector2.ONE*zoom
-	$Controls.position = Vector2(size.x-565*zoom,17*zoom)
+	var width := 293.0 if expedition_party else 540.0
+	$Controls.size.x = width
+	$Controls.position = Vector2(size.x-(width+25)*zoom,17*zoom)
 
 
 func _open_camp() -> void:

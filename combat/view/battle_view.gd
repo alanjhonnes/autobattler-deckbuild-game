@@ -313,6 +313,23 @@ func _result() -> void:
 			$Result.label(422,197,last,16,MINT,false,436,HORIZONTAL_ALIGNMENT_CENTER)
 
 
+func _fight_progress(center: float) -> void:
+	var first := center-22*(stage_count-1)
+	for i in stage_count:
+		var pos := Vector2(first+44*i,37)
+		var cleared := i<stage_index or (i==stage_index and state.outcome=="Victory")
+		var active := i==stage_index and not cleared
+		var color := MINT if cleared else GOLD if active else Color("4c6682")
+		if i:
+			draw_line(pos-Vector2(29,0),pos-Vector2(15,0),color,2,true)
+		draw_circle(pos,15,color if active else Color("162538"),true,-1,true)
+		draw_circle(pos,15,color,false,1.5,true)
+		if cleared:
+			draw_polyline(PackedVector2Array([pos+Vector2(-6,0),pos+Vector2(-2,5),pos+Vector2(7,-5)]),MINT,2.5,true)
+		else:
+			label(pos.x-15,pos.y+5,str(i+1),15,Color("0b1524") if active else MUTED,false,30,HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("0d1423"))
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*header_zoom)
@@ -356,13 +373,23 @@ func _draw() -> void:
 		var message := reward_text if reward_text else hint
 		label(info_x,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
 		label(235,57,"ENEMY LV  %d" % adventure.fights[stage_index].enemy_level,12,PURPLE)
+	elif expedition:
+		_fight_progress(head_width-568)
+		if discoveries:
+			label(info_x+38,15,"NEW SKILL DISCOVERED",11,discovery_tints[0])
+			label(info_x+38,34,discoveries[0].title,16,IVORY,true)
+		if not state.outcome:
+			if discoveries:
+				focus_bounds.position.y = 38
+			label(info_x,58 if discoveries else 45,hint,15,MINT if state.focus_id >= 0 else MUTED)
 	elif not state.outcome:
 		label(info_x,45,hint,15,MINT if state.focus_id >= 0 else MUTED)
 	var seconds := state.tick / BattleState.HZ
+	var clock_x := head_width-(414 if expedition else 661)
 	if state.outcome:
-		label(head_width-661,46,"%.2f s" % (float(state.tick)/BattleState.HZ),16,IVORY)
+		label(clock_x,46,"%.2f s" % (float(state.tick)/BattleState.HZ),16,IVORY)
 	else:
-		label(head_width-654,46,"%02d:%02d" % [seconds/60,seconds%60],20,IVORY)
+		label(clock_x+7,46,"%02d:%02d" % [seconds/60,seconds%60],20,IVORY)
 	if not $Performance.showing_log:
 		return
 	draw_set_transform($Performance.position,0,$Performance.scale)

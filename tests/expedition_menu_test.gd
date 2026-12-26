@@ -10,6 +10,13 @@ func check(ok: bool, why: String) -> void:
 		failed = true
 		printerr("FAIL ",why)
 
+func press(view: Node, key: String) -> void:
+	var button := view.find_child(key,true,false) as Button
+	if not button or button.disabled:
+		check(false,"missing or disabled "+key)
+		return
+	button.pressed.emit()
+
 func capture(id: String) -> void:
 	await process_frame
 	await process_frame
@@ -31,10 +38,16 @@ func run() -> void:
 	page.game.unlock("Cross-training")
 	page.game.unlock("life_flask")
 	page._render()
-	var schools = page.ui.find_children("*","OptionButton",true,false)[3]
+	press(page.ui,"NextHero")
+	check(page.starter=="Cleric","cycle through unlocked heroes")
+	press(page.ui,"PreviousHero")
+	press(page.ui,"Challenge0")
+	check(page.flags==[0],"select a challenge")
+	press(page.ui,"Challenge0")
+	var schools = page.ui.find_child("Secondary",true,false)
 	schools.item_selected.emit(2)
 	check(page.starting_secondary == "Ranger","select unlocked secondary before legacy")
-	var legacy = page.ui.find_children("*","OptionButton",true,false)[4]
+	var legacy = page.ui.find_child("LegacySkill",true,false)
 	legacy.item_selected.emit(1)
 	check(page.extra == "life_flask","secondary skill available")
 	var preview := false
@@ -42,12 +55,23 @@ func run() -> void:
 		if label.text.contains("Lion's Fortitude, Execute, Life Flask"):
 			preview = true
 	check(preview,"preview includes both heals")
+	press(page.ui,"Legacy")
+	check(page.ui.find_child("LegacyList",true,false)!=null,"legacy collection opens")
+	press(page.ui,"Back")
+	check(page.starter=="Warrior" and page.starting_secondary=="Ranger" and page.extra=="life_flask" and page.config_seed==561,"legacy collection preserves setup")
 	await capture("setup")
 	var started := Time.get_ticks_msec()
-	page._begin()
+	press(page.ui,"Begin")
 	check(page.game.party.setup.owner("life_flask") == "Warrior","preview matches starting bar")
 	print("Creation including atlas mesh (ms) ",Time.get_ticks_msec()-started)
 	await capture("world")
+	check(page.selected==1 and page.ui.stages.size()==3,"first preview shows three fights")
+	press(page.ui,"Fight2")
+	check(page.ui.expanded==2 and page.ui.find_child("Scouting",true,false)!=null,"inspect final fight")
+	press(page.ui,"Tab2")
+	press(page.ui,"Route1")
+	press(page.ui,"Tab1")
+	check(page.game.threat==0 and page.game.phase=="atlas" and page.ui.offers==page.game.choices(1),"route and reward scouting is free")
 	if "--capture" in OS.get_cmdline_user_args():
 		var frames := []
 		for frame in 60:
@@ -59,15 +83,31 @@ func run() -> void:
 		frames.sort()
 		print("Zoom median %.1f ms, p95 %.1f ms, static peak %.1f MiB" % [frames[30],frames[56],OS.get_static_memory_peak_usage()/1048576.0])
 		page.atlas.center()
-	page._edit()
+	press(page.ui,"ZoomIn")
+	var zoom: float = page.atlas.terrain.zoom
+	press(page.ui,"Party")
+	press(page.ui,"Attributes")
+	var points: int = page.game.party.setup.builds.Warrior.remaining()
+	press(page.ui,"Raise0")
+	check(page.attributes and page.game.party.setup.builds.Warrior.remaining()<points,"spend attribute points")
+	press(page.ui,"Refund0")
+	press(page.ui,"Skills")
+	press(page.ui.find_child("Slot0",true,false),"Down")
+	check(page.game.party.setup.bars.Warrior[1]=="lions_fortitude","change skill priority")
+	press(page.ui.find_child("Slot1",true,false),"Up")
+	press(page.ui.find_child("Slot1",true,false),"Mode")
+	check(&"execute" in page.game.party.setup.reserved,"toggle manual mode")
+	press(page.ui.find_child("Slot1",true,false),"Mode")
 	await capture("party")
-	page._back()
+	press(page.ui,"Return")
+	check(page.ui.tab==1 and page.selected==1 and page.atlas.terrain.zoom==zoom and zoom>1,"party returns to the same map preview")
+	press(page.ui,"Recenter")
 	var slot: String = page.game.path
 	page.game.path = slot + "/unavailable"
-	page._commit(1)
+	press(page.ui,"Enter")
 	check(page.failure and not page.fight,"commit failure blocks combat")
 	page.game.path = slot
-	page._save()
+	press(page.ui,"Retry")
 	check(not page.failure and page.fight != null,"retry committed fight")
 	var original_battle = page.fight.battle
 	page.fight.restart()
@@ -116,17 +156,36 @@ func run() -> void:
 			break
 		page.fight._process(0.1)
 	check(page.game.phase=="reward","opening victory")
-	page._leave_fight()
+	await capture("cleared")
+	press(page.fight,"Continue")
 	await capture("reward")
 	if page.game.phase=="reward":
-		page._claim(page.game.offers[0])
+		var revision: int = page.game.revision
+		press(page.ui,"Choice1")
+		check(page.reward_index==1 and page.game.revision==revision and page.game.phase=="reward","preview without claiming")
+		press(page.ui,"Choice0")
+		press(page.ui,"Claim")
 		check(page.game.threat==1,"reward once")
 		for id in ["Cleric","Ranger","Sorcerer"]:
 			page.game.party.recruit(id)
 		page._commit(2)
 		check(page.game.phase=="camp","open camp")
-		page._inspect("Sorcerer")
-		page._swap("Ranger")
+		press(page.ui,"Hero3")
+		check(page.inspected=="Sorcerer" and page.game.party.active.has("Ranger"),"reserve selection previews without swapping")
+		press(page.ui,"Swap2")
+		var field: LineEdit = page.ui.find_child("Search",true,false)
+		field.text_changed.emit("mark")
+		press(page.ui,"Compatible")
+		check(page.ui.pool.get_child_count()==1,"filter compatible reserve skills")
+		press(page.ui,"Copymark")
+		check(page.game.party.setup.owner(&"mark")=="Sorcerer","transfer skill from a reserve")
+		press(page.ui.find_child("Slot3",true,false),"Remove")
+		press(page.ui,"Hero2")
+		press(page.ui,"Copymark")
+		press(page.ui,"Hero3")
+		press(page.ui,"Compatible")
+		page.ui.find_child("Search",true,false).text_changed.emit("")
+		check(page.game.party.setup.owner(&"mark")=="Ranger","unequip and return reserve skill")
 		await capture("camp")
 		var camp = preload("res://expedition/run.gd").new()
 		camp.load_slot(main.save_path+".expedition")
@@ -158,7 +217,8 @@ func run() -> void:
 		page._leave_fight()
 		await capture("result")
 		if page.game.phase=="legacy":
-			page._claim(page.game.offers[0])
+			press(page.ui,"Claim")
+		await capture("summary")
 		var finished = preload("res://expedition/run.gd").new()
 		finished.load_slot(main.save_path+".expedition")
 		check(finished.phase==page.game.phase,"finished state persists")

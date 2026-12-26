@@ -107,11 +107,12 @@ static func make(world: World, party: Party, id: int, threat: int, wave := -1, l
 static func arena(world: World, id: int) -> String:
 	return "ashlands" if id == world.boss else ["forest","ashlands","ruins"][world.sites[id].region]
 
-static func scout(fight: EncounterDefinition) -> String:
+static func scout(fight: EncounterDefinition, include_stats := true) -> String:
 	var lines := PackedStringArray()
 	for unit in fight.enemies:
 		var stats := CombatantState.Stats.new(unit)
-		lines.append("%s   ·   %d HP" % [unit.title,stats.max_health])
+		if include_stats:
+			lines.append("%s   ·   %d HP" % [unit.title,stats.max_health])
 		var spells: Array[SkillDefinition] = [unit.basic_attack]
 		for rule in unit.priorities:
 			spells.append(rule.skill)
