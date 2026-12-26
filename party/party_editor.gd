@@ -297,7 +297,9 @@ func _member(index: int) -> void:
 	item.add_child(actor)
 	caption(item,"FRONT" if index==0 else "REAR  %d" % index,Rect2(80,4,155,20),tint,13)
 	caption(item,setup.hero_name(hero),Rect2(79,22,150,30),IVORY,23,true)
-	caption(item,"%d HP  ·  %d armor\n%d energy  ·  +%d/s" % [stats.max_health, stats.get_value(CombatStat.Type.ARMOR), stats.max_energy, stats.get_value(CombatStat.Type.ENERGY_REGEN)],Rect2(80,45,160,32),MUTED,12)
+	var values := UnitStats.vitals(stats)
+	UnitStats.row(item,{"Health":values.Health,"Armor":values.Armor},Rect2(78,45,0,17),12,6)
+	UnitStats.row(item,{"Energy":values.Energy,"Energy regeneration":values["Energy regeneration"]},Rect2(78,61,0,17),12,6)
 	var secondary := setup.builds[hero].secondary
 	var role := secondary.title if secondary else "No secondary"
 	caption(item,"%s   ·   %d/%d" % [role,setup.bars[hero].size(),setup.limit()],Rect2(80,75,156,20),tint,13)
@@ -524,6 +526,7 @@ func _draw() -> void:
 	label(386,139,"Primary",15,GOLD,true)
 	label(392+span,139,"Secondary",15,IVORY,true)
 	label(398+2*span,139,"Weapon",15,IVORY,true)
+	UnitStats.draw(self,"Attack time",511+2*span,124,18)
 	label(512+2*span,139,"%.2fs" % setup.builds[active].stats_for(setup.roster[active]).weapon_time(),13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
 
 	label(386,447,"Attributes   ·   %d points left" % setup.builds[active].remaining(),16,GOLD)

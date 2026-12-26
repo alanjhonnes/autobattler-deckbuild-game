@@ -113,15 +113,20 @@ static func scout(fight: EncounterDefinition, include_stats := true) -> String:
 		var stats := CombatantState.Stats.new(unit)
 		if include_stats:
 			lines.append("%s   ·   %d HP" % [unit.title,stats.max_health])
-		var spells: Array[SkillDefinition] = [unit.basic_attack]
-		for rule in unit.priorities:
-			spells.append(rule.skill)
-		for spell in spells:
-			var cues := PackedStringArray()
-			for effect in spell.all_effects():
-				if effect.children().is_empty():
-					var detail := "%d damage" % effect.damage_for(stats.attack_value()) if effect is DamageEffect and effect.uses_weapon() else effect.describe()
-					if detail:
-						cues.append(detail)
-			lines.append("    %s  ·  %.2fs  ·  %s" % [spell.title,stats.activation_time(spell)," · ".join(cues)])
+		lines.append(scout_skills(unit,stats))
+	return "\n".join(lines)
+
+static func scout_skills(unit: CombatantDefinition, stats: CombatantState.Stats) -> String:
+	var lines := PackedStringArray()
+	var spells: Array[SkillDefinition] = [unit.basic_attack]
+	for rule in unit.priorities:
+		spells.append(rule.skill)
+	for spell in spells:
+		var cues := PackedStringArray()
+		for effect in spell.all_effects():
+			if effect.children().is_empty():
+				var detail := "%d damage" % effect.damage_for(stats.attack_value()) if effect is DamageEffect and effect.uses_weapon() else effect.describe()
+				if detail:
+					cues.append(detail)
+		lines.append("    %s  ·  %.2fs  ·  %s" % [spell.title,stats.activation_time(spell)," · ".join(cues)])
 	return "\n".join(lines)

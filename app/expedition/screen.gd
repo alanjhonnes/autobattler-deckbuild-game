@@ -1,6 +1,7 @@
 extends "res://app/screen.gd"
 
 const Run = preload("res://expedition/run.gd")
+const Icons = preload("res://party/build_icons.gd")
 const World = Run.World
 const Emblem = preload("res://expedition/emblem.gd")
 const Inspect = preload("res://app/inspect.gd")
@@ -232,13 +233,58 @@ func picker(parent: Node, key: String, options: Array, current: String, bounds: 
 	item.clip_text = true
 	item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	for choice in options:
-		item.add_item(choice)
+		if choice in Run.CLASSES:
+			item.add_icon_item(Icons.profession(choice),choice)
+		else:
+			item.add_item(choice)
 	item.select(options.find(current))
 	item.disabled = options.size()<2
 	style_picker(item)
 	place(parent,item,bounds)
 	item.item_selected.connect(func(index: int): changed.call(options[index]))
 	return item
+
+func weapon_picker(parent: Control, build_data: Run.Party.Setup.Build, bounds: Rect2, changed: Callable) -> void:
+	var weapons := build_data.weapon_options()
+	var titles := weapons.map(func(data): return data.title)
+	var field := picker(parent,"Weapon",titles,build_data.equipped.title,bounds,func(title): changed.call(String(weapons[titles.find(title)].id)))
+	for i in weapons.size():
+		field.set_item_icon(i,Icons.weapon(weapons[i]))
+		field.get_popup().set_item_tooltip(i,weapons[i].attack_summary())
+	field.select(titles.find(build_data.equipped.title))
+	Inspect.bind(field,{"kind":"Weapon","title":build_data.equipped.title,"weapon_stats":UnitStats.weapon(build_data.equipped),"side":true})
+	field.add_theme_font_size_override("font_size",14)
+	field.add_theme_constant_override("arrow_margin",5)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		field.get_theme_stylebox(state).content_margin_left = 6
+
+func passive_style(item: OptionButton, schools: Array) -> void:
+	for i in schools.size():
+		item.set_item_icon(i,Icons.profession(schools[i],true))
+	item.select(item.selected)
+	item.add_theme_constant_override("h_separation",12)
+	for state in ["normal","hover","disabled","pressed"]:
+		var box := item.get_theme_stylebox(state) as StyleBoxFlat
+		box.bg_color = Color("483b36") if state=="hover" else Color("2b2630")
+		box.border_color = BRASS if item.disabled else GOLD
+		box.set_border_width_all(2)
+		box.shadow_size = 4
+		box.shadow_color = Color(GOLD,0.12)
+		box.content_margin_left = 7
+	item.add_theme_color_override("font_color",PAPER)
+
+func build_icon(parent: Node, icon: Texture2D, bounds := Rect2()) -> void:
+	var image := TextureRect.new()
+	image.texture = icon
+	image.mouse_filter = MOUSE_FILTER_IGNORE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	place(parent,image,bounds)
+
+func base_stats(parent: Control, unit: CombatantDefinition, y: float) -> void:
+	var stats := CombatantState.Stats.new(unit)
+	var w := parent.size.x-2*PAD
+	UnitStats.row(parent,UnitStats.vitals(stats),Rect2(PAD,y,w,25))
+	UnitStats.row(parent,UnitStats.attacks(stats),Rect2(PAD,y+26,w,25))
 
 func style_picker(item: OptionButton) -> void:
 	dress(item)

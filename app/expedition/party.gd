@@ -76,12 +76,18 @@ func _member(list: VBoxContainer, id: String, w: float) -> void:
 	var item := action(list,"Hero"+str(setup.formation.find(id)),"",Rect2(),flow._inspect.bind(id),false,id==hero)
 	item.accessibility_name = "%s, %d of %d health, %d energy" % [setup.hero_name(id),hp,stats.max_health,en]
 	item.custom_minimum_size.y = 99
-	portrait(item,actor,Vector2(41,81),0.39)
+	portrait(item,actor,Vector2(41,68),0.35)
+	build_icon(item,Icons.profession(actor.primary.id),Rect2(9,72,24,24))
+	if actor.secondary:
+		build_icon(item,Icons.profession(actor.secondary.id),Rect2(32,72,24,24))
+	build_icon(item,Icons.weapon(actor.equipment),Rect2(55,72,24,24))
 	var meters := w-102
 	caption(item,setup.hero_name(id),Rect2(87,6,meters,27),GOLD if id==hero else PAPER,17)
-	caption(item,"%d / %d HP" % [hp,stats.max_health],Rect2(87,34,meters,22),IVORY,13)
+	UnitStats.icon(item,"Health",Vector2(85,35),19)
+	caption(item,"%d / %d HP" % [hp,stats.max_health],Rect2(107,34,meters-20,22),IVORY,13)
 	_meter(item,Rect2(87,57,meters,5),hp,stats.max_health,ROSE if hp<=stats.max_health*0.3 else MINT)
-	caption(item,"%d / %d EN" % [en,stats.max_energy],Rect2(87,64,meters,21),SUBTLE,13)
+	UnitStats.icon(item,"Energy",Vector2(85,64),19)
+	caption(item,"%d / %d EN" % [en,stats.max_energy],Rect2(107,64,meters-20,21),SUBTLE,13)
 	_meter(item,Rect2(87,85,meters,4),en,stats.max_energy,BLUE)
 
 func _meter(item: Control, bounds: Rect2, value: int, maximum: int, color: Color) -> void:
@@ -97,20 +103,14 @@ func _editor(panel: Control) -> void:
 	caption(panel,"Weapon",Rect2(PAD+half+12,57,half,22),SUBTLE,14)
 	var schools := ["None"]
 	for id in Run.CLASSES:
-		if id != String(build_data.primary.id) and (id in game.training or ("Cross-training" in game.profile and id in Run.STARTERS)):
+		if id != String(build_data.primary.id) and (id in game.training or (build_data.secondary and id==build_data.secondary.id) or ("Cross-training" in game.profile and id in Run.STARTERS)):
 			schools.append(id)
 	var current := String(build_data.secondary.id) if build_data.secondary else "None"
 	var school := picker(panel,"School",schools,current,Rect2(PAD,84,half,39),flow._secondary)
 	if school.disabled:
 		school.tooltip_text = "Find training or unlock Cross-training to choose a secondary profession."
-	var weapons := {}
-	for weapon in build_data.weapon_options():
-		weapons[weapon.title] = weapon.id
-	picker(panel,"Weapon",weapons.keys(),build_data.equipped.title,Rect2(PAD+half+12,84,half,39),func(title): flow._weapon(weapons[title]))
-	var stats := CombatantState.Stats.new(unit)
-	caption(panel,stats.attack_summary(),Rect2(PAD,134,w,23),IVORY,15)
-	var defense := "%d armor   ·   +%d energy/s" % [stats.get_value(CombatStat.Type.ARMOR),stats.get_value(CombatStat.Type.ENERGY_REGEN)]
-	caption(panel,defense,Rect2(PAD,158,w,23),SUBTLE,14)
+	weapon_picker(panel,build_data,Rect2(PAD+half+12,84,half,39),flow._weapon)
+	base_stats(panel,unit,134)
 	var attributes: bool = flow.attributes
 	var skills := "Skills   %d / %d" % [setup.bars[hero].size(),setup.limit()]
 	var ranks := "Attributes   ·   %d pts" % build_data.remaining()
@@ -157,8 +157,10 @@ func _priority(list: VBoxContainer, w: float) -> void:
 		list.add_child(row)
 		caption(row,str(i+1),Rect2(0,0,21,44),SUBTLE,14)
 		skill_icon(row,skill,Vector2(43,22),39)
-		caption(row,skill.title,Rect2(74,0,w-281,44),PAPER,15).clip_text = true
-		Inspect.bind(row,Details.describe(skill,unit,ability,manual,unit.title))
+		caption(row,skill.title,Rect2(74,0,w-281,23),PAPER,15).clip_text = true
+		var info := Details.describe(skill,unit,ability,manual,unit.title)
+		Details.SkillStats.summary(row,info.metrics,Vector2(72,23))
+		Inspect.bind(row,info)
 		var mode := action(row,"Mode","Manual" if manual else "Auto",Rect2(w-201,4,77,36),flow._manual.bind(key),false,manual)
 		mode.tooltip_text = "Switch to automatic use" if manual else "Reserve for manual use"
 		for step in [-1,1]:
@@ -176,19 +178,24 @@ func _passive(list: VBoxContainer, w: float) -> void:
 	line.custom_minimum_size.y = 15
 	list.add_child(line)
 	fill(line,Rect2(0,9,w,1),RIM)
-	var passive := build_data.primary.passive
+	var passive := setup.equipped_passive(hero)
+	if not passive:
+		passive = build_data.primary.passive
 	if setup.passive_options(hero).size()==1:
 		text_line(list,"Passive   ·   " + passive.title,GOLD,16)
 		text_line(list,"Defeat a guardian to unlock this passive.",SUBTLE,14)
 	else:
 		var row := Control.new()
-		row.custom_minimum_size.y = 39
+		row.custom_minimum_size.y = 52
 		list.add_child(row)
-		caption(row,"Passive",Rect2(0,0,85,39),GOLD,16)
+		Details.SkillStats.icon(row,"Passive",Vector2(0,15),22)
+		caption(row,"Passive",Rect2(24,0,63,52),GOLD,15)
 		var item := PassivePicker.new(setup,hero,flow._save)
 		item.clip_text = true
 		style_picker(item)
-		place(row,item,Rect2(87,0,w-87,39))
+		var schools := setup.passive_options(hero).map(func(copy): return String(setup.passive_pool.get(copy,"")))
+		passive_style(item,schools)
+		place(row,item,Rect2(87,0,w-87,52))
 	text_line(list,passive.describe(),SUBTLE,14)
 
 func _shared(panel: Control) -> void:

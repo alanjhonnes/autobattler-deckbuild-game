@@ -13,7 +13,7 @@ static func rejection(actor: CombatantState, slot: SkillSlotState, target: Comba
 		return "Hero defeated"
 	if slot == null or slot.definition == null:
 		return "Skill unavailable"
-	if not queuing and actor.action != null:
+	if not queuing and actor.action != null and slot.definition.timing != SkillDefinition.Timing.INSTANT:
 		return "Already acting"
 	if not slot.is_ready():
 		return "Skill on cooldown"

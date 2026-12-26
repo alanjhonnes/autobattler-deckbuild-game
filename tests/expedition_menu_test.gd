@@ -24,7 +24,63 @@ func capture(id: String) -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/expedition_"+id+".png")
 
+func check_loadout() -> void:
+	var page := preload("res://app/expedition_controller.gd").new()
+	for id in ["life_flask","interrupt","heavy_blow","mark","purify","lions_fortitude"]:
+		page.game.unlock(id)
+	root.add_child(page)
+	check(page.ui.find_child("StartingPassive",true,false).disabled,"passive locked before milestone")
+	page.game.unlock("Cross-training")
+	page._render()
+	var passives := page.ui.find_child("StartingPassive",true,false) as OptionButton
+	check(passives.item_count==2,"only empty and primary passive")
+	passives.item_selected.emit(1)
+	check(page.starting_passive=="Warrior","choose primary passive")
+	press(page.ui,"NextHero")
+	check(page.starting_passive=="" and page.ui.unit.passive==null,"changing primary clears the old passive")
+	press(page.ui,"PreviousHero")
+	page.ui.find_child("StartingPassive",true,false).item_selected.emit(1)
+	page.ui.find_child("Secondary",true,false).item_selected.emit(2)
+	check(page.ui.find_child("StartingPassive",true,false).item_count==2 and page.starting_passive=="Warrior","secondary adds no passive")
+	var picker := page.ui.find_child("Weapon",true,false) as OptionButton
+	check(picker.get_item_icon(0)!=null and page.ui.find_child("Starter",true,false).get_item_icon(0)!=null,"weapon and profession icons")
+	for i in picker.item_count:
+		if picker.get_item_text(i)=="Bow":
+			picker.item_selected.emit(i)
+			break
+	press(page.ui,"EditSkills")
+	check(page.ui.find_child("Pickexecute",true,false)==null,"sword skill removed for bow")
+	check(page.ui.find_child("Pickpurify",true,false)==null,"other professions excluded")
+	for id in ["interrupt","life_flask","mark","heavy_blow"]:
+		press(page.ui,"Pick"+id)
+	press(page.ui,"Slot0")
+	press(page.ui,"Pickinterrupt")
+	check(page.ui.find_child("Spare",true,false)==null,"no spare skill option")
+	var expected := ["interrupt","lions_fortitude","life_flask","mark","heavy_blow"]
+	check(page.starting_bar==expected,"five skills in chosen order")
+	await capture("skills")
+	press(page.ui,"Done")
+	await capture("loadout")
+	press(page.ui,"Begin")
+	var restored := preload("res://expedition/run.gd").new()
+	check(restored.restore(JSON.parse_string(JSON.stringify(page.game.snapshot()))),"restore starting build")
+	var hero := restored.combat_route(1)[0].party[0]
+	check(hero.passive==restored.party.setup.templates[&"Warrior"].primary.passive,"selected passive reaches first fight after reload")
+	var setup := restored.party.setup
+	check(setup.equip_passive("Warrior","") and not setup.equipped_passive("Warrior"),"remove starter passive")
+	check(setup.equip_passive("Warrior","hero/Warrior"),"restore starter passive")
+	setup.grant_passive("Warrior")
+	check(setup.passive_options("Warrior").size()==2 and setup.equipped_passive("Warrior")==hero.passive,"guardian preserves primary passive")
+	check(not restored.party.setup.copies.has(&"lions_fortitude#2"),"no repeated starting heal")
+	check(hero.secondary.id==&"Ranger" and hero.equipment.title=="Bow","restore secondary and weapon")
+	var actual := hero.priorities.map(func(rule): return String(rule.skill.id))
+	check(actual==expected,"first encounter priorities match preview, got "+str(actual))
+	check(hero.copy_ids.map(func(key): return String(key))==expected,"first encounter uses selected copies "+str(hero.copy_ids))
+	page.queue_free()
+	await process_frame
+
 func run() -> void:
+	await check_loadout()
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = "res://.godot/expedition_test_%d" % Time.get_ticks_usec()
 	root.add_child(main)
@@ -47,9 +103,10 @@ func run() -> void:
 	var schools = page.ui.find_child("Secondary",true,false)
 	schools.item_selected.emit(2)
 	check(page.starting_secondary == "Ranger","select unlocked secondary before legacy")
-	var legacy = page.ui.find_child("LegacySkill",true,false)
-	legacy.item_selected.emit(1)
-	check(page.extra == "life_flask","secondary skill available")
+	press(page.ui,"EditSkills")
+	press(page.ui,"Picklife_flask")
+	press(page.ui,"Done")
+	check("life_flask" in page.starting_bar,"secondary skill available")
 	var preview := false
 	for label in page.ui.find_children("*","Label",true,false):
 		if label.text.contains("Lion's Fortitude, Execute, Life Flask"):
@@ -58,7 +115,7 @@ func run() -> void:
 	press(page.ui,"Legacy")
 	check(page.ui.find_child("LegacyList",true,false)!=null,"legacy collection opens")
 	press(page.ui,"Back")
-	check(page.starter=="Warrior" and page.starting_secondary=="Ranger" and page.extra=="life_flask" and page.config_seed==561,"legacy collection preserves setup")
+	check(page.starter=="Warrior" and page.starting_secondary=="Ranger" and "life_flask" in page.starting_bar and page.config_seed==561,"legacy collection preserves setup")
 	await capture("setup")
 	var started := Time.get_ticks_msec()
 	press(page.ui,"Begin")
@@ -184,7 +241,9 @@ func run() -> void:
 		press(page.ui,"Copymark")
 		press(page.ui,"Hero3")
 		press(page.ui,"Compatible")
-		page.ui.find_child("Search",true,false).text_changed.emit("")
+		var search := page.ui.find_child("Search",true,false) as LineEdit
+		search.text = ""
+		search.text_changed.emit("")
 		check(page.game.party.setup.owner(&"mark")=="Ranger","unequip and return reserve skill")
 		await capture("camp")
 		var camp = preload("res://expedition/run.gd").new()
@@ -205,6 +264,9 @@ func run() -> void:
 		page._render()
 		await capture("late")
 		page._commit(page.game.world.boss)
+		var boss_arena = page.fight.get_node("BattleView/Arena")
+		check(boss_arena.level == preload("res://content/arenas/ashlands.tres"),"final boss uses Cinderfall Pass")
+		check(not boss_arena.level.reflections,"dry basalt battlefield")
 		await capture("boss")
 		var locked = preload("res://expedition/run.gd").new()
 		locked.load_slot(main.save_path+".expedition")

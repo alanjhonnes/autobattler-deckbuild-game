@@ -27,6 +27,19 @@ var bars: Dictionary = {}
 # Passive copies have a stable origin, independent of their current owner.
 var passive_pool: Dictionary[String, StringName] = {}
 var passive_slots: Dictionary[String, String] = {}
+var starting_passive := ""
+
+func add_starting_passive(school: String) -> void:
+	var hero := formation[0]
+	if school != builds[hero].primary.id:
+		return
+	starting_passive = school
+	grant_passive(hero)
+
+func equipped_passive(hero: String) -> ProfessionDefinition.Passive:
+	if not passive_slots.has(hero):
+		return null
+	return templates[passive_pool[passive_slots[hero]]].primary.passive
 
 func grant_passive(hero: String) -> bool:
 	var copy := "hero/" + hero
@@ -43,7 +56,7 @@ func passive_owner(copy: String) -> String:
 func passive_options(hero: String) -> Array[String]:
 	var options: Array[String] = [""]
 	for copy in passive_pool:
-		if passive_pool[copy] == builds[hero].primary.id:
+		if passive_pool[copy]==builds[hero].primary.id:
 			options.append(copy)
 	return options
 
@@ -52,7 +65,7 @@ func passive_labels(hero: String) -> Array[String]:
 	for copy in passive_options(hero):
 		if copy.is_empty(): continue
 		var holder := passive_owner(copy)
-		var title := builds[hero].primary.passive.title
+		var title := templates[passive_pool[copy]].primary.passive.title
 		if holder and holder != hero: title += "  ·  Take from " + hero_name(holder)
 		elif not holder: title += "  ·  Available"
 		labels.append(title)
@@ -262,7 +275,7 @@ func snapshot() -> EncounterDefinition:
 		unit.instance_id = StringName(hero)
 		unit.title = hero_name(hero)
 		unit.copy_ids.assign(bars[hero])
-		unit.passive = build.primary.passive if passive_slots.has(hero) else null
+		unit.passive = equipped_passive(hero)
 		var order: Array[SkillRule] = []
 		for id in bars[hero]:
 			var rule := rules[id].duplicate() as SkillRule
@@ -385,7 +398,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 		if not hero is String or not candidates.has(hero): return false
 		var copy = equipped[hero]
 		if not copy is String or not passive_pool.has(copy) or copy in selected.values(): return false
-		if passive_pool[copy] != candidates[hero].primary.id: return false
+		if passive_pool[copy]!=candidates[hero].primary.id: return false
 		selected[hero] = copy
 	var manual: Array[StringName] = []
 	var saved = data.get("reserved", [])

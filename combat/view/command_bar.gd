@@ -7,6 +7,7 @@ signal focus_requested(id: int)
 signal selection_changed
 
 const Inspect = preload("res://app/inspect.gd")
+const Metrics = preload("res://party/skill_stats.gd")
 const Icon = preload("res://party/skill_icon.gd")
 var state: BattleState
 var hero: CombatantState
@@ -38,6 +39,7 @@ func _ready() -> void:
 	passive_label = caption(skills, "", Rect2(10, 0, 224, 28), GOLD, 13)
 	passive_label.mouse_filter = MOUSE_FILTER_STOP
 	passive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Metrics.icon(passive_label,"Passive",Vector2(0,3),22)
 
 
 func _create_controls(count: int) -> void:
@@ -55,8 +57,10 @@ func _create_controls(count: int) -> void:
 		item.add_child(icon)
 		var title := caption(item,"",Rect2(45,3,148,24),IVORY,14)
 		title.clip_text = true
-		caption(item,"",Rect2(45,26,179,22),MUTED,13)
+		caption(item,"",Rect2(87,26,138,22),MUTED,13)
 		caption(item,str(i+1),Rect2(195,5,23,20),GOLD,13).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		Metrics.icon(item,"Attack",Vector2(43,27),20).name = "Type"
+		Metrics.icon(item,"Free",Vector2(65,27),20).name = "Status"
 		controls.append(item)
 
 
@@ -77,7 +81,7 @@ func select_hero(id: int) -> void:
 	passive_label.visible = passive != null
 	if passive:
 		passive_label.position.y = cancel.position.y
-		passive_label.text = "Passive   ·   " + passive.title
+		passive_label.text = passive.title
 		Inspect.hint(passive_label, passive.title, passive.describe())
 		cancel.position.y += 32
 	skills.size.y = cancel.position.y+42
@@ -95,6 +99,9 @@ func select_hero(id: int) -> void:
 		item.get_child(0).visual = skill.visual
 		item.get_child(0).queue_redraw()
 		item.get_child(1).text = skill.title
+		var type_icon := item.get_node("Type") as TextureRect
+		type_icon.accessibility_name = Metrics.kind(skill)
+		type_icon.texture = Metrics.texture(type_icon.accessibility_name)
 	refresh()
 
 
@@ -120,11 +127,18 @@ func refresh() -> void:
 		if skill.adrenaline_cost:
 			cost.append("%d ADR" % skill.adrenaline_cost)
 		var note := " + ".join(cost) if cost else "Free"
+		var metric := "Energy" if skill.energy_cost else "Adrenaline" if skill.adrenaline_cost else "Free"
 		if slot.remaining:
+			metric = "Cooldown"
 			var eta := hero.stats.cooldown_seconds(slot.work_remaining)
 			note = "%.1fs" % eta if is_finite(eta) else "Paused"
 		elif hero.action and hero.action.slot == slot:
+			metric = "Activation"
 			note = "Active"
+		var status := item.get_node("Status") as TextureRect
+		if status.accessibility_name != metric:
+			status.accessibility_name = metric
+			status.texture = Metrics.texture(metric)
 		if hero.definition.priorities[i].manual_only:
 			note += " · Manual"
 		item.disabled = not slot.is_ready() or not hero.can_pay(skill) or (hero.action != null and hero.action.slot == slot)
@@ -193,7 +207,7 @@ func cancel_selection() -> void:
 func _draw() -> void:
 	if not hero:
 		return
-	var hint := "%s   ·   %d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [hero.display_name,floori(hero.energy),hero.max_energy]
+	var hint := ""
 	var tint := MUTED
 	if aiming >= 0:
 		var skill := hero.loadout.get_slot(aiming).definition
@@ -202,4 +216,11 @@ func _draw() -> void:
 	if message and state.tick < until:
 		hint = message + ("   ·   Retry or Esc to cancel" if aiming >= 0 else "")
 		tint = ROSE if failed else MINT
-	label(182,17,hint,14,tint,false,720)
+	if hint:
+		label(182,17,hint,14,tint,false,720)
+		return
+	var energy_x := 192 + ThemeDB.fallback_font.get_string_size(hero.display_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	label(182,17,hero.display_name,14,MUTED)
+	UnitStats.draw(self,"Energy",energy_x,1,20)
+	hint = "%d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [floori(hero.energy),hero.max_energy]
+	label(energy_x+22,17,hint,14,MUTED,false,880-energy_x)

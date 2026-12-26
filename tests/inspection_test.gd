@@ -131,6 +131,7 @@ func run():
 	await hover(staff)
 	check(not tips.preview.get_global_rect().intersects(weapon.menu.get_global_rect()),"weapon options remain clear")
 	check(tips.shown.get("title") == "Staff","weapon preview")
+	check(tips.shown.get("weapon_stats",{}).keys()==["Attack damage","Attack time","DPS"],"weapon preview shows all three attack stats")
 	await capture("weapon")
 	if tips.preview:
 		press(tips.preview.get_node("%Pin").get_global_rect().get_center())
@@ -156,6 +157,15 @@ func run():
 	await settle()
 	await hover(arena.orders.controls[0])
 	check(tips.shown.get("title") == "Execute","battle preview")
+	var order = arena.orders.controls[0]
+	var slot = arena.orders.hero.loadout.get_slot(0)
+	check(order.get_node("Type").accessibility_name=="Attack" and order.get_node("Status").accessibility_name=="Adrenaline","combat type and cost icons")
+	var previous_work = slot.work_remaining
+	slot.work_remaining = 30
+	arena.orders.refresh()
+	check(order.get_node("Status").accessibility_name=="Cooldown","remaining cooldown replaces the cost icon")
+	slot.work_remaining = previous_work
+	arena.orders.refresh()
 	key(KEY_ALT,true)
 	await settle()
 	if tips.preview:

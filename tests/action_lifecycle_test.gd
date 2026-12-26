@@ -2,6 +2,8 @@ extends RefCounted
 
 
 func run(t) -> bool:
+	for manual in [true, false]:
+		_test_instant_during_cast(t, manual)
 	var basic := preload("res://content/skills/basic_attack.tres")
 	var basic_sim: BattleSimulation = t.duel(basic)
 	var attacker := basic_sim.state.units[0]
@@ -81,3 +83,46 @@ func run(t) -> bool:
 		t.check(shooter.health == (150 if offset < 0 else 140), "same-tick completion beats interrupt")
 		t.check(caster.adrenaline == 0, "spells and cancellations grant no adrenaline")
 	return true
+
+
+func _test_instant_during_cast(t, manual: bool) -> void:
+	var cast := SkillDefinition.new()
+	cast.timing = SkillDefinition.Timing.CAST
+	cast.cast_time = 1.0
+	cast.cooldown = 3.0
+	cast.effects = [DamageEffect.new()]
+	var instant := SkillDefinition.new()
+	instant.timing = SkillDefinition.Timing.INSTANT
+	instant.energy_cost = 5
+	instant.cooldown = 2.0
+	instant.aftercast = 1.5
+	instant.effects = [DamageEffect.new()]
+	var rule := SkillRule.new()
+	rule.skill = instant
+	rule.manual_only = manual
+	var encounter := EncounterDefinition.new()
+	var hero := CombatantDefinition.new()
+	hero.basic_attack = cast
+	hero.priorities.append(rule)
+	encounter.party.append(hero)
+	var enemy := CombatantDefinition.new()
+	enemy.basic_attack = cast
+	encounter.enemies.append(enemy)
+	var sim := BattleSimulation.new(encounter, PriorityAI.new())
+	var caster := sim.state.units[0]
+	var target := sim.state.units[1]
+	var slot := caster.loadout.get_slot(0)
+	t.check(sim.start(caster, caster.loadout.get_slot(1), target), "begin timed cast")
+	var original := caster.action
+	if manual:
+		t.check(sim.queue_skill(0, 0, 1).is_empty(), "order instant mid-cast")
+	sim.step()
+	t.check(caster.action == original and original.due == 60 and original.target_id == 1, "cast continues unchanged")
+	t.check(caster.pending == null and target.health == 140 and caster.energy == 45, "instant resolves and pays immediately")
+	t.check(slot.remaining == 120 and original.slot.is_ready(), "only instant enters cooldown")
+	t.check(not sim.start(caster, slot, target), "instant cannot bypass its own cooldown")
+	for i in 58:
+		sim.step()
+	t.check(target.health == 140 and caster.action == original, "cast still pending before deadline")
+	sim.step()
+	t.check(target.health == 130 and original.slot.remaining == 180 and caster.action == null, "cast resolves on time during instant aftercast")

@@ -310,7 +310,9 @@ func _result() -> void:
 		if previous:
 			$Result.box(444,170,392,1,LINE)
 			var last := "Previous   ·   %s   ·   %.2f s   ·   %.1f DPS" % [previous.outcome,previous.seconds,previous.dps]
-			$Result.label(422,197,last,16,MINT,false,436,HORIZONTAL_ALIGNMENT_CENTER)
+			var last_width := ThemeDB.fallback_font.get_string_size(last,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+			UnitStats.draw($Result,"DPS",628-last_width/2,180,20)
+			$Result.label(434,197,last,16,MINT,false,436,HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _fight_progress(center: float) -> void:
@@ -404,5 +406,12 @@ func _draw() -> void:
 			box(182,y-18,hud_width-209,23,Color("19253a"))
 		label(189,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
 		diamond(260,y-5,4,tints[e.actor_id])
-		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id])
+		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id],false,145)
+		match e.kind:
+			BattleEvent.HEAL:
+				UnitStats.draw(self,"Health",423,y-15,18)
+			BattleEvent.HIT:
+				UnitStats.draw(self,"Armor" if e.armor_prevented else "Attack damage",423,y-15,18)
+			BattleEvent.START when e.energy:
+				UnitStats.draw(self,"Energy",423,y-15,18)
 		label(445,y,_description(e),15,GOLD if e.bonus or e.kind == BattleEvent.END else IVORY)

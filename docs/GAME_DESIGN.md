@@ -30,6 +30,10 @@ Corruption spreads unevenly from the center. Each global threshold strengthens e
 
 ### Build a company
 
+In New Expedition, choose an optional secondary profession from the other unlocked starting classes. Choose a weapon from either profession. Edit skills to set up to five distinct skills in priority order, drawn from the hero’s starter kit and compatible Expedition discoveries. Changing profession or weapon removes incompatible skills from the starting bar.
+
+After defeating a guardian or the Heart, choose an optional starting passive from the hero’s primary profession. It occupies a separate slot. Secondary professions do not grant access to passives.
+
 Start with one hero. Field up to three and keep unlimited reserves. Swap reserves at camps. All heroes share one level, including new recruits. Every recruit's skills immediately join the shared pool. Each copy can be equipped by one eligible hero at a time, even when its prior owner is in reserve.
 
 After victory, every hero has at least 20% of maximum health. Health above that floor, energy, adrenaline and remaining cooldowns carry between fights. A lost battle ends the run, even with healthy reserves. Relaunching during a combat node restarts its first fight with the original party state, enemy sequence and reward roll.
@@ -50,7 +54,7 @@ The current implementation counts the final boss in map size and excludes it fro
 
 ## Core loop
 
-At the start of a new run, the player assembles a single starting unit. Choose its primary profession, a secondary profession if the system is unlocked, and up to five eligible active skills. The passive slot starts empty. The five-skill limit applies to starting selection. The unit can equip up to eight active skills as its options expand during the run.
+At the start of a new run, the player assembles a single starting unit. Choose its primary profession, an optional secondary profession, up to five eligible active skills and an optional unlocked passive. The five-skill limit applies to starting selection. The unit can equip up to eight active skills as its options expand during the run.
 
 1. **Scout.** Preview the enemy lineup and signature attacks. Show who an attack can hit and how to recognize its wind-up.
 2. **Prepare.** Review the formation, skill bars, build-defining passives, automatic skill priorities, and attribute ranks. Allocate points at setup and redistribute them at camps.
@@ -96,7 +100,7 @@ Only the hero chosen at the start of an Expedition receives the extra skill by d
 
 The AI checks the caster's health. Arcane Renewal pays out once per completed cast, even if it affects several targets. Free actions, interrupted or canceled skills and the buff itself give no healing. Temporary effects end with the fight. Remaining cooldowns carry over.
 
-All four skills can appear as regular rewards and legacy unlocks. Choose an available secondary profession before the legacy skill. Cross-training makes Warrior, Cleric and Ranger available as secondary choices at setup. A compatible secondary heal starts equipped. Selecting the starting hero's own heal as the legacy pick adds a spare copy to the party pool.
+All four skills can appear as regular rewards and legacy unlocks. Starting heroes can equip compatible secondary heals from their discoveries. Each starting skill has one copy. Additional copies can come from recruitment and rewards during the run.
 
 ### Armor and energy regeneration
 
@@ -229,7 +233,7 @@ Warrior, Cleric, and Ranger face the same first tutorial boss. Each starting pro
 
 Use the real-time action lifecycle and skill resource model from `skill-node-roguelike-rpg`. [Reference combat design](../../skill-node-roguelike-rpg/docs/GAME_DESIGN.md)
 
-- **Activation.** Cast skills use an authored wind-up affected by cast speed. Weapon skills use the weapon's attack time, adjusted by the skill and attack speed. Instant skills resolve as soon as activation is accepted. Each combatant can perform one activation at a time.
+- **Activation.** Cast skills use an authored wind-up affected by cast speed. Weapon skills use the weapon's attack time, adjusted by the skill and attack speed. Each combatant can have one timed action in progress. Manual and automatic instant skills resolve immediately during a cast or weapon attack without changing its target or completion time.
 - **Aftercast and cooldown.** When a skill resolves, apply its effects and start its own cooldown. A skill can also impose an aftercast delay on its user. Timed actions wait for aftercast to finish, while eligible instant skills can execute during aftercast. Interrupts apply to an active wind-up.
 - **Energy and adrenaline.** Each member has a capped energy pool that regenerates over time and a capped adrenaline pool that builds by one per completed damaging weapon action. Skills can cost energy, adrenaline, both, or neither. Check affordability and pay all costs when activation begins. Queuing or rejecting a command spends nothing. An interrupted skill keeps its committed costs and starts its cooldown.
 - **Route resources.** Starting or restarting a route gives each hero full health and energy, zero adrenaline and ready skills. After an ordinary victory, carry the remaining health, energy, adrenaline and skill cooldowns into the next fight. Apply level gains before the next fight. Defeated heroes stay down until camp. Regeneration and cooldowns advance only during combat.
@@ -238,7 +242,7 @@ Use the real-time action lifecycle and skill resource model from `skill-node-rog
 
 Use the RPG’s [activation rules](../../skill-node-roguelike-rpg/scripts/systems/action/action_runtime.gd), [resource pools](../../skill-node-roguelike-rpg/scripts/systems/units/unit_state.gd), [interrupt effect](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/interrupt_activation_effect.gd) and [aftercast state](../../skill-node-roguelike-rpg/scripts/systems/action/action_aftercast_state.gd) as the basis for these rules.
 
-1. Check the user, target, timing, cooldown and both pools. If either cost is unaffordable, spend neither. Pay once at the start of an accepted action. Only one action can be in progress per unit, including instant actions.
+1. Check the user, target, timing, cooldown and both pools. If either cost is unaffordable, spend neither. Pay once at the start of an accepted action. An instant skill pays its own costs and starts its own cooldown and any aftercast. Its aftercast delays the next timed action without pausing the current one.
 2. A successful cast resolves its effects once. Its slot begins cooldown and its user begins any aftercast. A completed weapon action that deals damage grants one adrenaline even if it hits several times. A spell that deals damage grants none.
 3. An interrupt must resolve strictly before the target finishes its wind-up. A tie is too late. An interrupted cast keeps its spent resources and begins cooldown. Its effects, adrenaline gain and aftercast never occur.
 4. Aftercast belongs to the user and continues if the target dies. It cannot be interrupted. An eligible instant skill can resolve during it. If that skill has its own aftercast, both delays run independently and timed actions wait for both to finish.
@@ -251,7 +255,7 @@ Combat runs continuously. Each combatant acts independently when free to act. Ea
 - **Party focus.** The player can designate a living enemy for the party to prioritize during combat. Each member continues to choose skills using their own priorities and default AI rules.
 - **Prototype focus behavior.** For each new automatic enemy-targeted action, prefer the focused enemy if it meets the skill's targeting rules and AI conditions. Otherwise, use the usual target selection. Ally-targeted skills, active casts, and explicit targets on manual commands follow their normal rules. The focus order lasts until replaced, cleared by the player, or the target is defeated.
 - **Manual activation.** Choose any party member, a ready skill, and a target where needed. The command takes priority over the member's next AI choice and starts as soon as the member can use it. Manual commands share the same casting, cooldown, cost, and legal-target rules as AI activations. An authored AI condition guides automated choices, such as when to heal. The player can use the heal manually whenever its activation requirements are met.
-- **Prototype queue behavior.** Keep one pending command per member. A new valid command replaces their pending command. Wait for the current activation to end and, for a timed skill, for any aftercast. Recheck costs, cooldown, and target when the command can start. If it has become invalid, show why, clear it, and resume automation. Automation also resumes after a successful command.
+- **Prototype queue behavior.** Keep one pending command per member. A new valid command replaces their pending command. Timed commands wait for the current activation and any aftercast to end. Instant commands can execute on the next simulation tick during either. Recheck costs, cooldown, and target when the command can start. If it has become invalid, show why, clear it, and resume automation. Automation also resumes after a successful command.
 - **Interrupt window.** Show the target enemy's wind-up. An interrupt takes effect if it resolves before the charged attack completes. In the Bombardier encounter, the enemy begins its own recovery on interruption.
 - **Resolution.** Battles end when one side has no living units. Tune fight duration in playtests.
 

@@ -16,6 +16,8 @@ func choose(actor: CombatantState, state: BattleState) -> Choice:
 	var rules := actor.definition.priorities
 	for i in actor.loadout.slots.size():
 		var slot := actor.loadout.get_slot(i)
+		if actor.action and slot.definition.timing != SkillDefinition.Timing.INSTANT:
+			continue
 		var rule := rules[i] if i < rules.size() else null
 		if rule and rule.manual_only:
 			continue

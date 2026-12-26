@@ -2,6 +2,7 @@ extends RefCounted
 
 const Stats = preload("res://combat/simulation/stat_resolver.gd")
 const Rows = preload("res://party/attribute_rows.gd")
+const SkillStats = preload("res://party/skill_stats.gd")
 
 
 ## Capture strings only. Rebuilding a loadout cannot change a pinned comparison.
@@ -14,16 +15,20 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 		costs.append("%d adrenaline" % skill.adrenaline_cost)
 	if costs.is_empty():
 		costs.append("Free")
+	var activation: String
 	if not hero and skill.timing == SkillDefinition.Timing.WEAPON:
 		if skill.weapon:
 			var wielder := CombatantDefinition.new()
 			wielder.weapon = skill.weapon
-			costs.append("%.2fs activation" % skill.duration(wielder))
+			activation = "%.2fs" % skill.duration(wielder)
 		else:
-			costs.append("Weapon time × %.2f" % (1./skill.weapon_speed))
+			activation = "Weapon × %.2f" % (1./skill.weapon_speed)
 	else:
-		costs.append("%.2fs activation" % (stats.activation_time(skill) if stats else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.)))
-	var timing := "%.2fs cooldown  ·  %.2fs aftercast" % [skill.cooldown,skill.aftercast]
+		activation = "%.2fs" % (stats.activation_time(skill) if stats else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.))
+	costs.append(activation+" activation")
+	var timing := "%.2fs cooldown  ·  %.2fs recovery" % [skill.cooldown,skill.aftercast]
+	var metrics := {"type":SkillStats.kind(skill),"Energy":skill.energy_cost,"Adrenaline":skill.adrenaline_cost,
+		"Activation":activation,"Recovery":skill.aftercast,"Cooldown":skill.cooldown}
 	var requirements: String = skill.profession.title if skill.profession else "Shared"
 	if skill.weapon:
 		requirements += "  ·  " + skill.weapon.title
@@ -42,7 +47,7 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 	if hero and (not skill.profession or not hero.primary or hero.primary.id != skill.profession.id):
 		requirements = hero.title + "  /  " + requirements
 	return {"kind":requirements, "title":skill.title, "icon":skill.visual.duplicate(),
-		"cost":"  ·  ".join(costs) + "\n" + timing, "body":summary(skill,rule,stats), "traits":Rows.description(skill),
+		"metrics":metrics,"cost":"  ·  ".join(costs) + "\n" + timing, "body":summary(skill,rule,stats), "traits":Rows.description(skill),
 		"extra":extra,"glossary":"\n".join(glossary)}
 
 

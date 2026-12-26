@@ -42,11 +42,11 @@ func step() -> void:
 	# Complete due actions before choosing new ones. The roster fixes tie order.
 	for unit in state.units:
 		if unit.action != null and unit.action.due <= state.tick:
-			_resolve(unit)
+			_resolve(unit, unit.action)
 			if not state.outcome.is_empty():
 				return
 	for unit in state.units:
-		if unit.health <= 0 or unit.action != null:
+		if unit.health <= 0:
 			continue
 		if unit.pending and _handle_pending(unit):
 			if state.outcome:
@@ -97,7 +97,7 @@ func _order_event(actor: CombatantState, kind: StringName, reason := "") -> void
 ## True means this tick belongs to the command. Rejection releases the AI immediately.
 func _handle_pending(actor: CombatantState) -> bool:
 	var order := actor.pending
-	if actor.delays and order.slot.definition.timing != SkillDefinition.Timing.INSTANT:
+	if (actor.action or actor.delays) and order.slot.definition.timing != SkillDefinition.Timing.INSTANT:
 		return true
 	var target := _recipient(actor, order.slot, order.target_id)
 	var reason := ActionRules.rejection(actor, order.slot, target)
@@ -126,21 +126,22 @@ func start(actor: CombatantState, slot: SkillSlotState, target: CombatantState, 
 	var skill := slot.definition
 	if not actor.pay(skill):
 		return false
-	actor.action = ActiveAction.new(slot, target.id, state.tick, actor.activation_time(skill))
-	actor.action.target_ids = skill.targeting.collect(state, actor, target, skill.targets_ally)
+	var action := ActiveAction.new(slot, target.id, state.tick, actor.activation_time(skill))
+	action.target_ids = skill.targeting.collect(state, actor, target, skill.targets_ally)
+	if skill.timing != SkillDefinition.Timing.INSTANT:
+		actor.action = action
 	var event := BattleEvent.new(state.tick, actor.id, target.id, skill.title, BattleEvent.START, skill.id)
 	event.detail = skill.targeting.start_detail()
 	event.manual = manual
 	event.energy = skill.energy_cost
 	event.adrenaline = skill.adrenaline_cost
 	events.append(event)
-	if actor.action.due == state.tick:
-		_resolve(actor)
+	if skill.timing == SkillDefinition.Timing.INSTANT:
+		_resolve(actor, action)
 	return true
 
 
-func _resolve(actor: CombatantState) -> void:
-	var action := actor.action
+func _resolve(actor: CombatantState, action: ActiveAction) -> void:
 	var resolved := false
 	var damage := 0
 	var last_target: CombatantState
@@ -165,7 +166,7 @@ func _resolve(actor: CombatantState) -> void:
 	if resolved and last_target:
 		var resolved_context := EffectContext.new(state.tick, actor, last_target, action.skill, events)
 		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, resolved_context, action)
-	actor.end_action(resolved)
+	actor.end_action(resolved, action)
 	if resolved:
 		skill_resolved.emit(actor.id,action.skill.id)
 	if last_target:

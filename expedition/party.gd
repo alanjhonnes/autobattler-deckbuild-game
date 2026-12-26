@@ -55,9 +55,9 @@ func recruit(id: String) -> void:
 	setup.set_level(1 + xp/100)
 
 func serialize() -> Dictionary:
-	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize()}
+	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize(),"starting_passive":setup.starting_passive}
 
-func restore(data: Dictionary, starter_reward := false) -> bool:
+func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 	if not data.get("classes") is Array or data.classes.is_empty() or not data.get("active") is Array:
 		return false
 	for id in data.classes:
@@ -65,6 +65,20 @@ func restore(data: Dictionary, starter_reward := false) -> bool:
 			return false
 	professions.assign(data.classes)
 	setup = _make_setup()
+	var school = data.get("starting_passive","")
+	if not school is String or (school and school not in unlocked):
+		return false
+	# Older runs could equip a foreign passive under the special "starter" key.
+	# Retire that copy without changing the rest of the saved party.
+	if school and school!=professions[0]:
+		if not data.get("setup") is Dictionary or not data.setup.get("passives") is Dictionary:
+			return false
+		data = data.duplicate(true)
+		var starter := setup.formation[0]
+		if data.setup.passives.get(starter)=="starter":
+			data.setup.passives.erase(starter)
+	elif school:
+		setup.add_starting_passive(school)
 	for i in setup.formation.size():
 		if i > 0 or starter_reward: setup.grant_passive(setup.formation[i])
 	if not setup.restore(data.get("setup"), false) or data.active.size() != mini(3,professions.size()):

@@ -1,5 +1,6 @@
 extends Control
 
+const UnitStats = preload("res://party/unit_stats.gd")
 const IVORY := Color("f2ead8")
 const MUTED := Color("9caec4")
 const GOLD := Color("efc37b")

@@ -294,7 +294,7 @@ func _drag(event,card):
 
 func _show_card(info: Dictionary):
 	shown = info
-	var width := WIDTH if info.has("icon") else 338
+	var width := WIDTH if info.has("icon") else 380 if info.has("weapon_stats") else 338
 	var card := PanelContainer.new()
 	preview = card
 	add_child(card)
@@ -341,7 +341,10 @@ func _show_card(info: Dictionary):
 		else:
 			card.queue_free())
 	_rule(list)
-	if info.get("cost",""): _text(list,info.cost,16,BLUE)
+	if info.has("weapon_stats"):
+		preload("res://party/unit_stats.gd").row(list,info.weapon_stats,Rect2(),14,8)
+	if info.has("metrics"): Content.SkillStats.details(list,info.metrics)
+	elif info.get("cost",""): _text(list,info.cost,16,BLUE)
 	if info.get("body",""): _text(list,info.body,16)
 	if info.get("traits",""): _text(list,info.traits,15,MINT)
 	if info.get("extra",""): _text(list,info.extra,15,DIM)

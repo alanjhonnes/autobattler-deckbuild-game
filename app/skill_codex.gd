@@ -260,10 +260,10 @@ func _refresh() -> void:
         lock.draw_arc(Vector2(0,-1),4,PI,TAU,12,MUTED,2,true)
         lock.draw_rect(Rect2(-6,-1,12,8),MUTED)
         lock.draw_circle(Vector2(0,2),1.5,DEEP))
-    var cost: String = info.cost.get_slice("\n",0).rsplit("  ·  ",true,1)[0]
     var group := knowledge.group(skill)
     var tint: Color = templates[group].appearance.tint if templates.has(group) else GOLD
-    caption(item,"%s    ·    %s    ·    %s" % [skill.profession.title if skill.profession else "Shared",ACTIVATION[skill.timing],cost],Rect2(72,47,width-94,18),tint,12)
+    caption(item,skill.profession.title if skill.profession else "Shared",Rect2(72,46,84,20),tint,13)
+    Library.Content.SkillStats.summary(item,info.metrics,Vector2(157,45))
     Inspect.bind(item,info)
   rows.custom_minimum_size = Vector2(row_width,ceilf(visible_ids.size()/float(columns))*74)
   if visible_ids.is_empty():
@@ -355,7 +355,7 @@ func _details() -> void:
   caption(head,skill.title,Rect2(78,1,344,36),IVORY,24,true)
   caption(head,info.kind,Rect2(78,36,335,26),skill.visual.tint,15)
   _text(info.extra,MINT if knowledge.is_discovered(selected) else GOLD,15)
-  _text(info.cost,BLUE,15)
+  Library.Content.SkillStats.details(body,info.metrics)
   var target := skill.targeting.label(skill.targets_ally)
   if not target:
     target = "Self" if skill.targeting.pattern == TargetSelector.Pattern.SELF else ("One ally" if skill.targets_ally else "One enemy")

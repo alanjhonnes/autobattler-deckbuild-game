@@ -189,7 +189,11 @@ func _fights(body: VBoxContainer) -> void:
 	if world.corrupted(selected,game.threat):
 		text_line(body,"Corrupted   ·   +25% power, +15% attack speed",ROSE,14)
 	if rank:
-		text_line(body,"Threat tier %d   ·   +%d%% power   ·   +%d%% HP scaling" % [rank,14*rank,9*rank],ROSE,14)
+		var scaling := HBoxContainer.new()
+		body.add_child(scaling)
+		text_line(scaling,"Threat tier %d   ·   +%d%% power" % [rank,14*rank],ROSE,14)
+		UnitStats.icon(scaling,"Health",Vector2.ZERO,18)
+		text_line(scaling,"+%d%% HP scaling" % (9*rank),ROSE,14).autowrap_mode = TextServer.AUTOWRAP_OFF
 	if world.difficulty:
 		text_line(body,"%s   ·   +%d%% power" % [World.DIFFICULTY[world.difficulty],9*world.difficulty],SUBTLE,14)
 	if world.sites[selected].kind=="Boss" and selected!=world.boss and 3 in world.mods:
@@ -209,12 +213,22 @@ func _fights(body: VBoxContainer) -> void:
 			portrait(item,enemy,Vector2(55+j*21,50),0.19 if enemy==encounter.enemies[0] and last and world.sites[selected].kind=="Boss" else 0.24)
 		var x := 83.0+21*(actors-1)
 		caption(item,encounter.title,Rect2(x,4,232,26),GOLD if last else PAPER,16)
-		var description := "%s   ·   %d HP" % [encounter.enemies[0].title if actors==1 else "%d enemies" % actors,hp]
-		caption(item,description,Rect2(x,29,225,23),SUBTLE,14)
+		var description := "%d HP   ·   %s" % [hp,encounter.enemies[0].title if actors==1 else "%d enemies" % actors]
+		UnitStats.icon(item,"Health",Vector2(x-2,31),18)
+		caption(item,description,Rect2(x+18,29,204,23),SUBTLE,14)
 		emblem(item,"Up" if i==expanded else "Down",Vector2(report.size.x-34,29),16,SUBTLE)
 		if i==expanded:
-			var detail := text_line(body,Run.Encounters.scout(encounter,actors>1),SUBTLE,14)
+			var detail := VBoxContainer.new()
 			detail.name = "Scouting"
+			body.add_child(detail)
+			for enemy in encounter.enemies:
+				var stats := CombatantState.Stats.new(enemy)
+				if actors>1:
+					var heading := HBoxContainer.new()
+					detail.add_child(heading)
+					UnitStats.icon(heading,"Health",Vector2.ZERO,18)
+					text_line(heading,"%d HP   ·   %s" % [stats.max_health,enemy.title],IVORY,14)
+				text_line(detail,Run.Encounters.scout_skills(enemy,stats),SUBTLE,14)
 	if offers:
 		var names := PackedStringArray()
 		for option in offers:
@@ -229,9 +243,14 @@ func _expand(index: int) -> void:
 	_show(0)
 	report.set_deferred("scroll_vertical",scroll)
 	var item := report.find_child("Fight%d" % index,true,false) as Button
-	item.grab_focus.call_deferred()
+	_focus_fight.call_deferred(item)
+
+func _focus_fight(item: Button) -> void:
+	if not is_inside_tree() or not is_instance_valid(item) or not report.is_ancestor_of(item):
+		return
+	item.grab_focus()
 	if expanded>=0:
-		report.ensure_control_visible.call_deferred(report.find_child("Scouting",true,false))
+		report.ensure_control_visible(report.find_child("Scouting",true,false))
 
 func _rewards(body: VBoxContainer) -> void:
 	var site := game.world.sites[selected]
@@ -270,6 +289,8 @@ func _rewards(body: VBoxContainer) -> void:
 		row.add_child(words)
 		text_line(words,offer.title,IVORY,17)
 		text_line(words,offer.subtitle,offer.color.lerp(PAPER,0.27),14)
+		if offer.ability:
+			Details.SkillStats.summary(words,offer.info.metrics,Vector2.ZERO)
 		if not offer.ability:
 			text_line(words,offer.description,SUBTLE,14)
 		if offer.info:

@@ -72,7 +72,10 @@ func _choice(parent: VBoxContainer, offer: Offer, i: int, width: float) -> void:
 	else:
 		emblem(item,offer.symbol,Vector2(54,cy),42,offer.color)
 	caption(item,offer.title,Rect2(106,cy-31,width-158,32),PAPER,20,true)
-	caption(item,offer.subtitle,Rect2(106,cy+3,width-158,28),SUBTLE,15)
+	var inset := 23 if offer.option=="Risk" else 0
+	if inset:
+		UnitStats.icon(item,"Health",Vector2(106,cy+7),20)
+	caption(item,offer.subtitle,Rect2(106+inset,cy+3,width-158-inset,28),SUBTLE,15)
 	var check := emblem(item,"Check",Vector2(width-24,cy),21,GOLD)
 	check.name = "Chosen"
 	buttons.append(item)
@@ -96,7 +99,10 @@ func _select(index: int) -> void:
 	else:
 		emblem(preview,offer.symbol,Vector2(w/2,136),90,tint)
 	centered(preview,offer.title,Rect2(PAD,229,w-2*PAD,47),PAPER,32,true)
-	centered(preview,offer.subtitle,Rect2(PAD,279,w-2*PAD,27),tint,17)
+	if offer.option=="Risk":
+		UnitStats.row(preview,{"Health":offer.subtitle},Rect2(PAD,279,w-2*PAD,27),17)
+	else:
+		centered(preview,offer.subtitle,Rect2(PAD,279,w-2*PAD,27),tint,17)
 	rule(preview,329)
 	var details := column(scroll_area(preview,"Details",Rect2(PAD+10,350,w-2*PAD-10,h-449)),12)
 	if offer.actor:
@@ -120,8 +126,17 @@ func _recruit(details: VBoxContainer, actor: CombatantDefinition) -> void:
 	var unit := actor.duplicate() as CombatantDefinition
 	if not permanent:
 		unit.max_health += (game.party.setup.level-1)*Run.Party.Setup.TABLE.health_gain
-	var stats := CombatantState.Stats.new(unit)
-	text_line(details,"%d HP   ·   %d energy   ·   %s" % [stats.max_health,stats.max_energy,actor.equipment.title],IVORY,16)
+	var gear := HBoxContainer.new()
+	details.add_child(gear)
+	build_icon(gear,Icons.profession(actor.primary.id))
+	caption(gear,actor.primary.title,Rect2(),PAPER,16)
+	build_icon(gear,Icons.weapon(actor.equipment))
+	caption(gear,actor.equipment.title,Rect2(),SUBTLE,16)
+	var stats := Control.new()
+	stats.size = Vector2(details.get_parent().size.x-10,51)
+	stats.custom_minimum_size.y = 51
+	details.add_child(stats)
+	base_stats(stats,unit,0)
 	var skills := HBoxContainer.new()
 	skills.add_theme_constant_override("separation",10)
 	details.add_child(skills)
@@ -140,7 +155,7 @@ func _recruit(details: VBoxContainer, actor: CombatantDefinition) -> void:
 		text_line(details,passive.describe(),SUBTLE,15)
 
 func _skill(details: VBoxContainer, info: Dictionary) -> void:
-	text_line(details,info.cost,SUBTLE,15)
+	Details.SkillStats.details(details,info.metrics)
 	text_line(details,info.body,IVORY,17)
 	if info.traits:
 		text_line(details,info.traits,BLUE,15)
@@ -158,4 +173,7 @@ func _health(details: VBoxContainer, risk: bool) -> void:
 			var levels_up := game.party.xp/100+1 < setup.TABLE.max_level
 			var unsaved_hp := maximum+setup.TABLE.health_gain if levels_up else maximum
 			next = maxi(1,ceili((hp if game.party.vitals.has(hero) else unsaved_hp)*0.6))
-		text_line(details,"%s   ·   %d → %d HP" % [setup.hero_name(hero),hp,next],ROSE if risk else MINT,15)
+		var line := HBoxContainer.new()
+		details.add_child(line)
+		UnitStats.icon(line,"Health")
+		text_line(line,"%s   ·   %d → %d HP" % [setup.hero_name(hero),hp,next],ROSE if risk else MINT,15)

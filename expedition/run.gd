@@ -31,11 +31,11 @@ var blocked := false
 var threat: int:
 	get: return mini(world.limit,cleared.size()-1)
 
-func start(value: int, count: int, difficulty: int, mods: Array, hero: String, skill := "", secondary := "") -> void:
+func start(value: int, count: int, difficulty: int, mods: Array, hero: String, skill := "", secondary := "", weapon := "", priorities := [], passive := "") -> void:
 	run_id = "%d-%d" % [Time.get_ticks_usec(),randi()]
 	commitment = {}
 	world.generate(value,count,difficulty,mods)
-	party = starting_party(hero, secondary)
+	party = starting_party(hero,secondary,weapon,priorities,passive)
 	cleared = [0]
 	offers = []
 	training = []
@@ -54,16 +54,25 @@ func apply_legacy(roster: Party, hero: String, skill: String) -> void:
 
 func starting_secondaries(hero: String) -> Array:
 	var options := []
-	if "Cross-training" in profile:
-		for school in STARTERS:
-			if school != hero:
-				options.append(school)
+	for school in CLASSES:
+		if school != hero and (school in STARTERS or school in profile):
+			options.append(school)
 	return options
 
-func starting_party(hero: String, secondary := "") -> Party:
+static func _unlocked_schools(unlocks: Array) -> Array:
+	if "Cross-training" not in unlocks and "Crown" not in unlocks:
+		return []
+	return CLASSES.filter(func(id): return id in STARTERS or id in unlocks)
+
+func starting_passives(hero: String) -> Array:
+	return [hero] if hero in _unlocked_schools(profile) else []
+
+func starting_party(hero: String, secondary := "", weapon := "", priorities := [], passive := "") -> Party:
 	var roster := Party.new()
 	roster.recruit(hero)
 	var setup := roster.setup
+	if passive in starting_passives(hero):
+		setup.add_starting_passive(passive)
 	if secondary in starting_secondaries(hero):
 		setup.set_secondary(hero, secondary)
 	if STARTER_HEALS.has(hero):
@@ -76,7 +85,33 @@ func starting_party(hero: String, secondary := "") -> Party:
 				setup.equip(hero, copy, 1)
 			"Sorcerer": setup.equip(hero, copy, 1)
 			"Paladin": setup.equip(hero, copy)
+	if weapon:
+		setup.set_weapon(hero,weapon)
+	if priorities:
+		var valid := loadout_options(roster,hero)
+		var chosen := []
+		for id in priorities:
+			if id in valid and id not in chosen and chosen.size()<setup.limit():
+				chosen.append(id)
+		if chosen:
+			for key in setup.bars[hero].duplicate():
+				setup.unequip(key)
+			for id in chosen:
+				if not setup.rules.has(id):
+					setup.acquire(roster.skills[id])
+				setup.equip(hero,id)
 	return roster
+
+func loadout_options(roster: Party, hero: String) -> Array:
+	var options := []
+	var build := roster.setup.builds[hero]
+	for key in roster.skills:
+		if key not in profile and not roster.setup.rules.has(key):
+			continue
+		var skill: SkillDefinition = roster.skills[key].skill
+		if not skill.requirement(build.primary,build.secondary,build.equipped):
+			options.append(key)
+	return options
 
 func starting_skills(roster: Party, hero: String) -> Array:
 	var result := []
@@ -437,7 +472,7 @@ func restore(data: Dictionary) -> bool:
 	if finished and data.has("final_level"):
 		if summary < 1 or summary > Party.Setup.TABLE.max_level or data.get("party") != null or data.training:
 			return false
-	elif summary != 0 or not data.get("party") is Dictionary or not candidate.restore(data.party, guardian_count > 0 or map.boss in visited):
+	elif summary != 0 or not data.get("party") is Dictionary or not candidate.restore(data.party, guardian_count > 0 or map.boss in visited,_unlocked_schools(data.profile)):
 		return false
 	elif finished:
 		summary = candidate.setup.level

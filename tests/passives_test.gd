@@ -85,4 +85,21 @@ func run(t) -> bool:
 	t.check(restored.restore(saved, true) and restored.setup.passive_slots == party.setup.passive_slots, "passive ownership survives reload")
 	saved.setup.passives["Warrior#2"] = copy
 	t.check(not restored.setup.restore(saved.setup, false) and restored.setup.passive_slots == party.setup.passive_slots, "duplicate ownership rejected atomically")
+	run.start(17,32,0,[],"Warrior","","","",[],"Cleric")
+	t.check(run.party.setup.passive_slots.is_empty(),"locked starting passive rejected")
+	run.unlock("Crown")
+	run.start(17,32,0,[],"Warrior","","Cleric","",[],"Cleric")
+	t.check(run.party.setup.passive_pool.is_empty(),"unlocked secondary passive rejected")
+	var legacy = JSON.parse_string(JSON.stringify(run.snapshot()))
+	legacy.party.starting_passive = "Cleric"
+	legacy.party.setup.passives["Warrior"] = "starter"
+	var migrated := Run.new()
+	t.check(migrated.restore(legacy) and migrated.party.setup.passive_slots.is_empty() and migrated.party.setup.builds.Warrior.secondary.id==&"Cleric","old foreign passive removed while retaining secondary")
+	run.start(17,32,0,[],"Warrior","","","",[],"Warrior")
+	t.check(not run.party.setup.grant_passive("Warrior"),"guardian cannot duplicate the chosen native passive")
+	var loaded := Run.new()
+	var snapshot = JSON.parse_string(JSON.stringify(run.snapshot()))
+	t.check(loaded.restore(snapshot) and loaded.party.setup.equipped_passive("Warrior")!=null,"native starting passive survives reload")
+	snapshot.profile = []
+	t.check(not loaded.restore(snapshot),"reject a saved passive without its milestone")
 	return true

@@ -90,6 +90,15 @@ func _layouts() -> void:
 	_check_parallax(arena)
 	if DisplayServer.get_name() != "headless":
 		await _wet_paving(arena)
+	scene.preview_arena = preload("res://content/arenas/ruins.tres")
+	scene.restart()
+	check(arena.level.id == &"ruins" and scene.get_node("BattleView").cards[0].actor.on_water,"wet Sanctuary terrace")
+	for stage: float in [.5,1.,1.5,2.]:
+		arena.advance_to(stage)
+		var pillars: float = -arena.world.bank.position.x
+		check(pillars > arena.world.horizon_offset and pillars < arena.distance*.1,"Sanctuary columns stay across the water")
+		check(is_equal_approx(pillars,stage*96.),"columns continue smoothly through terrace wraps")
+		check(is_equal_approx(arena.floor_material.get_shader_parameter("travel"),fposmod(arena.distance,arena.LEG)),"terrace scrolls independently")
 	var variant := Forest.duplicate()
 	var layout := Forest.scenery.instantiate()
 	layout.detail_seed += 1

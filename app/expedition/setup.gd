@@ -10,6 +10,10 @@ const EFFECTS := [
 ]
 
 var hero_options := []
+var roster: Run.Party
+var unit: CombatantDefinition
+var bar: Array = []
+var options: Array = []
 
 func build() -> void:
 	backdrop()
@@ -21,9 +25,13 @@ func build() -> void:
 	var middle := plate(self,Rect2(margin+panel_width+GAP,top,middle_width,h))
 	var hero := plate(self,Rect2(margin,top,panel_width,h))
 	var summary := plate(self,Rect2(right-panel_width,top,panel_width,h))
-	_world(middle)
 	_hero(hero)
-	_summary(summary)
+	if flow.skill_slot>=0:
+		_slots(middle)
+		_library(summary)
+	else:
+		_world(middle)
+		_summary(summary)
 
 func _world(panel: Control) -> void:
 	var w := panel.size.x-2*PAD
@@ -77,8 +85,10 @@ func _world(panel: Control) -> void:
 
 func _choose_hero(hero: String) -> void:
 	flow.starter = hero
+	flow.starting_passive = ""
 	flow.starting_secondary = ""
-	flow.extra = ""
+	flow.starting_weapon = ""
+	flow.starting_bar = []
 	flow._render()
 
 func _cycle(step: int) -> void:
@@ -92,17 +102,17 @@ func _hero(panel: Control) -> void:
 	var schools := game.starting_secondaries(starter)
 	if flow.starting_secondary not in schools:
 		flow.starting_secondary = ""
-	var roster := game.starting_party(starter,flow.starting_secondary)
-	var keys := [""]
-	keys.append_array(game.starting_skills(roster,starter))
-	if flow.extra not in keys:
-		flow.extra = ""
-	game.apply_legacy(roster,starter,flow.extra)
-	var unit := roster.setup.snapshot().party[0]
-	var stats := CombatantState.Stats.new(unit)
+	roster = game.starting_party(starter,flow.starting_secondary,flow.starting_weapon,flow.starting_bar,flow.starting_passive)
+	unit = roster.setup.snapshot().party[0]
+	flow.starting_weapon = String(unit.equipment.id)
+	for ability in unit.priorities:
+		bar.append(String(ability.skill.id))
+	flow.starting_bar = bar.duplicate()
+	options = game.loadout_options(roster,starter)
+	flow.skill_slot = mini(flow.skill_slot,mini(bar.size(),roster.setup.limit()-1))
 	var h := panel.size.y
 	var w := panel.size.x
-	var scene_h := h-417
+	var scene_h := h-458
 	var scene := landscape(panel,Rect2(1,1,w-2,scene_h),(scene_h-34)/276,0.765,scene_h-38)
 	fade(scene,Rect2(0,0,w-2,70),[Color(NIGHT,0.95),Color(NIGHT,0)])
 	fade(scene,Rect2(0,scene_h-46,w-2,46),[Color(SURFACE,0),SURFACE])
@@ -115,37 +125,42 @@ func _hero(panel: Control) -> void:
 	selector.add_theme_font_override("font",serif)
 	selector.add_theme_font_size_override("font_size",24)
 	var y := scene_h+76
-	var numbers := HBoxContainer.new()
-	numbers.alignment = BoxContainer.ALIGNMENT_CENTER
-	numbers.add_theme_constant_override("separation",10)
-	place(panel,numbers,Rect2(PAD,y-14,w-PAD*2,28))
-	numbers.add_child(Emblem.new("Heart",ROSE,16))
-	caption(numbers,"%d HP" % stats.max_health,Rect2(),IVORY,15)
-	numbers.add_child(Emblem.new("Energy",BLUE,17))
-	caption(numbers,"%d EN" % stats.max_energy,Rect2(),IVORY,15)
-	caption(numbers,"  ·  "+unit.equipment.title,Rect2(),SUBTLE,15)
+	base_stats(panel,unit,y-17)
+	y += 20
 	rule(panel,y+24)
-	caption(panel,"Secondary profession",Rect2(PAD,y+38,w-2*PAD,22),SUBTLE,14)
-	if schools:
-		picker(panel,"Secondary",["None"]+schools,flow.starting_secondary if flow.starting_secondary else "None",Rect2(PAD,y+65,w-2*PAD,39),func(s):
-			flow.starting_secondary = "" if s=="None" else s
-			flow.extra = ""
-			flow._render())
-	else:
-		_locked(panel,y+65,"Defeat a guardian to unlock")
-	caption(panel,"Discovered skill",Rect2(PAD,y+116,w-2*PAD,22),SUBTLE,14)
-	if keys.size()>1:
-		var picks := ["Standard loadout"]
-		for key in keys.slice(1):
-			var spare := " (spare copy)" if key == Run.STARTER_HEALS.get(starter,"") else ""
-			picks.append(roster.skills[key].skill.title + spare)
-		picker(panel,"LegacySkill",picks,picks[keys.find(flow.extra)],Rect2(PAD,y+143,w-2*PAD,39),func(s):
-			flow.extra = keys[picks.find(s)]
-			flow._render())
-	else:
-		_locked(panel,y+143,"Discover a compatible skill in combat")
-	rule(panel,y+201)
-	caption(panel,"Starting skills",Rect2(PAD,y+213,w-2*PAD,24),GOLD,15)
+	var secondary_w := floorf((w-2*PAD)*0.39)
+	var weapon_x := PAD+secondary_w+10
+	caption(panel,"Secondary",Rect2(PAD,y+38,secondary_w,22),SUBTLE,14)
+	picker(panel,"Secondary",["None"]+schools,flow.starting_secondary if flow.starting_secondary else "None",Rect2(PAD,y+65,secondary_w,39),func(s):
+		flow.starting_secondary = "" if s=="None" else s
+		flow._render())
+	caption(panel,"Weapon",Rect2(weapon_x,y+38,w-weapon_x-PAD,22),SUBTLE,14)
+	weapon_picker(panel,roster.setup.builds[starter],Rect2(weapon_x,y+65,w-weapon_x-PAD,39),func(id):
+		flow.starting_weapon = id
+		flow._render())
+	caption(panel,"PASSIVE SKILL",Rect2(PAD,y+115,w-2*PAD,22),GOLD,13)
+	var titles := {"None":""}
+	var templates := Run.Party.CATALOG.playable()
+	for id in game.starting_passives(starter):
+		var passive: ProfessionDefinition.Passive = templates[id].primary.passive
+		titles[passive.title] = id
+	var current := unit.passive.title if unit.passive else "None"
+	var selector_passive := picker(panel,"StartingPassive",titles.keys(),current,Rect2(PAD,y+141,w-2*PAD,54),func(title):
+		flow.starting_passive = titles[title]
+		flow._render())
+	passive_style(selector_passive,titles.values())
+	y += 12
+	if selector_passive.disabled:
+		selector_passive.text = "Defeat a guardian or the Heart"
+	elif unit.passive:
+		Inspect.hint(selector_passive,current,unit.passive.describe())
+	for i in range(1,titles.size()):
+		var school: String = titles[selector_passive.get_item_text(i)]
+		selector_passive.get_popup().set_item_tooltip(i,school+"   ·   "+templates[school].primary.passive.describe())
+	rule(panel,y+198)
+	caption(panel,"Starting skills   %d / %d" % [bar.size(),roster.setup.limit()],Rect2(PAD,y+206,w-2*PAD,26),GOLD,15)
+	if flow.skill_slot<0:
+		action(panel,"EditSkills","Edit skills",Rect2(w-PAD-104,y+204,104,33),_slot.bind(mini(bar.size(),roster.setup.limit()-1)))
 	var index := 0
 	for rule in unit.priorities:
 		var holder := layer(panel,Rect2(PAD+index*49,y+247,41,41))
@@ -155,11 +170,91 @@ func _hero(panel: Control) -> void:
 		info.side = true
 		Inspect.bind(holder,info)
 		index += 1
-	paragraph(panel,hero_skills(unit),Rect2(PAD,y+296,w-2*PAD,42),SUBTLE,14)
+	paragraph(panel,hero_skills(unit),Rect2(PAD,y+293,w-2*PAD,42),SUBTLE,14)
 
-func _locked(panel: Control, y: float, title: String) -> void:
-	emblem(panel,"Lock",Vector2(PAD+10,y+18),18,MUTED)
-	caption(panel,title,Rect2(PAD+30,y,panel.size.x-2*PAD-30,36),MUTED,14)
+func _slot(index: int) -> void:
+	flow.skill_slot = index
+	flow._render()
+
+func _choose(id: String) -> void:
+	var index: int = flow.skill_slot
+	var previous := bar.find(id)
+	if previous>=0:
+		bar.remove_at(previous)
+	elif index<bar.size():
+		bar.remove_at(index)
+	bar.insert(mini(index,bar.size()),id)
+	flow.starting_bar = bar
+	_slot(mini(bar.size(),roster.setup.limit()-1))
+
+func _remove(index: int) -> void:
+	bar.remove_at(index)
+	flow.starting_bar = bar
+	_slot(index)
+
+func _defaults() -> void:
+	flow.starting_bar = []
+	_slot(0)
+
+func _slots(panel: Control) -> void:
+	var w := panel.size.x-PAD*2
+	var limit := roster.setup.limit()
+	section(panel,"Skill priority",17,"%d / %d" % [bar.size(),limit])
+	paragraph(panel,"Select a slot, then choose a skill. Heroes try skills in order from top to bottom.",Rect2(PAD,64,w,69))
+	var passive := plate(panel,Rect2(PAD,112,w,62),GOLD,Color("2b2630"))
+	build_icon(passive,Icons.profession(flow.starting_passive,true),Rect2(50,13,36,36))
+	Details.SkillStats.icon(passive,"Passive",Vector2(8,18),26)
+	caption(passive,"PASSIVE",Rect2(105,6,w-120,20),GOLD,12)
+	caption(passive,unit.passive.title if unit.passive else "Empty",Rect2(105,26,w-120,28),PAPER,16)
+	if unit.passive:
+		Inspect.hint(passive,unit.passive.title,unit.passive.describe())
+	for i in limit:
+		var y := 187+i*74
+		var filled := i<bar.size()
+		var item := action(panel,"Slot%d" % i,"",Rect2(PAD,y,w-48 if filled else w,67),_slot.bind(i),false,i==flow.skill_slot)
+		item.disabled = i>bar.size()
+		centered(item,str(i+1),Rect2(0,0,40,67),GOLD if i==flow.skill_slot else SUBTLE,16)
+		if filled:
+			var skill := unit.priorities[i].skill
+			skill_icon(item,skill,Vector2(68,33),43)
+			caption(item,skill.title,Rect2(99,7,w-152,26),PAPER,16)
+			var info := Details.describe(skill,unit,unit.priorities[i],false,unit.title)
+			Details.SkillStats.summary(item,info.metrics,Vector2(99,35))
+			Inspect.bind(item,info)
+			item.accessibility_name = "Slot %d, %s" % [i+1,skill.title]
+			var remove := icon_action(panel,"Remove%d" % i,"Close",Rect2(PAD+w-41,y+13,41,41),_remove.bind(i),"Remove skill")
+			remove.disabled = bar.size()==1
+		else:
+			item.text = "Add skill" if i==bar.size() else "Empty"
+	if options.size()<limit:
+		paragraph(panel,"Discover more skills in combat to expand your starting options.",Rect2(PAD,548,w,47),SUBTLE,14)
+	rule(panel,panel.size.y-98)
+	action(panel,"Defaults","Restore defaults",Rect2(PAD,panel.size.y-74,w*0.49,50),_defaults)
+	action(panel,"Done","Done",Rect2(PAD+w*0.52,panel.size.y-74,w*0.48,50),_slot.bind(-1),true)
+
+func _library(panel: Control) -> void:
+	var w := panel.size.x-PAD*2
+	section(panel,"Available skills",17,"Slot %d" % (flow.skill_slot+1))
+	paragraph(panel,"Starter skills and discoveries that match your professions and weapon. Choose an equipped skill to move it.",Rect2(PAD,62,w,79),SUBTLE,14)
+	var list := column(scroll_area(panel,"Available",Rect2(PAD,148,w+10,panel.size.y-170)))
+	for id in options:
+		var ability: SkillRule = roster.skills[id]
+		var skill := ability.skill
+		var current := bar.find(id)
+		var item := action(list,"Pick"+id,"",Rect2(),_choose.bind(id),false,current==flow.skill_slot)
+		item.custom_minimum_size.y = 86
+		item.accessibility_name = skill.title
+		skill_icon(item,skill,Vector2(34,42),43)
+		caption(item,skill.title,Rect2(70,7,w-74,26),PAPER,16)
+		var note := "Discovered" if id in game.profile else "Starter skill"
+		if current>=0:
+			note = "Equipped   ·   Slot %d" % (current+1)
+		caption(item,note,Rect2(70,55,w-74,24),MINT if current>=0 else SUBTLE,14)
+		var info := Details.describe(skill,unit,ability,false)
+		Details.SkillStats.summary(item,info.metrics,Vector2(70,32))
+		info.extra = note
+		info.side = true
+		Inspect.bind(item,info)
 
 func _summary(panel: Control) -> void:
 	var w := panel.size.x

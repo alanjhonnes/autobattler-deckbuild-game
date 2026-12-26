@@ -30,7 +30,10 @@ var difficulty := 0
 var flags := []
 var starter := "Warrior"
 var starting_secondary := ""
-var extra := ""
+var starting_weapon := ""
+var starting_passive := ""
+var starting_bar := []
+var skill_slot := -1
 var scroll := 0
 var loadout_scroll := 0
 var attributes := false
@@ -117,7 +120,7 @@ func _toggle(i: int) -> void:
 	_render()
 
 func _begin() -> void:
-	game.start(config_seed,count,difficulty,flags,starter,extra,starting_secondary)
+	game.start(config_seed,count,difficulty,flags,starter,"",starting_secondary,starting_weapon,starting_bar,starting_passive)
 	selected = -1
 	inspected = starter
 	map_zoom = 1.0
@@ -143,13 +146,15 @@ func _battle() -> void:
 	fight = BATTLE.instantiate()
 	fight.expedition_party = game.party
 	fight.route = game.combat_route(game.node)
-	fight.preview_arena = preload("res://content/arenas/forest.tres") if game.commitment.arena == "forest" else preload("res://content/arenas/waystation.tres")
-	if game.commitment.arena == "ashlands":
-		var ash := preload("res://content/arenas/waystation.tres").duplicate()
-		ash.id = &"ashlands"
-		ash.sky = preload("res://expedition/ash_sky.gdshader")
-		ash.firefly_tint = Color("ff9243")
-		fight.preview_arena = ash
+	match game.commitment.arena:
+		"forest":
+			fight.preview_arena = preload("res://content/arenas/forest.tres")
+		"ashlands":
+			fight.preview_arena = preload("res://content/arenas/ashlands.tres")
+		"ruins":
+			fight.preview_arena = preload("res://content/arenas/ruins.tres")
+		_:
+			fight.preview_arena = preload("res://content/arenas/waystation.tres")
 	fight.knowledge = knowledge
 	fight.open_menu.connect(menu.emit)
 	fight.expedition_discovery.connect(_discover)
@@ -256,7 +261,10 @@ func _back() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not fight and not failure and event.is_action_pressed("ui_cancel"):
-		if show_legacy:
+		if game.phase=="setup" and skill_slot>=0:
+			skill_slot = -1
+			_render()
+		elif show_legacy:
 			_legacy()
 		elif editing or game.phase=="camp":
 			_back()

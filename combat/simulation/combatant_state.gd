@@ -180,11 +180,12 @@ func advance() -> void:
 			delays.remove_at(i)
 
 
-func end_action(completed: bool) -> void:
-	action.slot.start_cooldown()
-	if completed and action.aftercast_ticks > 0:
-		delays.append(AftercastState.new(action.aftercast_ticks))
-	action = null
+func end_action(completed: bool, activation: ActiveAction = action) -> void:
+	activation.slot.start_cooldown()
+	if completed and activation.aftercast_ticks > 0:
+		delays.append(AftercastState.new(activation.aftercast_ticks))
+	if action == activation:
+		action = null
 
 
 

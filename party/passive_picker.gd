@@ -8,9 +8,11 @@ func _init(setup: Setup, hero: String, changed: Callable) -> void:
 	fit_to_longest_item = false
 	add_theme_font_size_override("font_size", 14)
 	var options := setup.passive_options(hero)
-	var passive := setup.builds[hero].primary.passive
+	var passive := setup.equipped_passive(hero)
+	if not passive:
+		passive = setup.builds[hero].primary.passive
 	for title in setup.passive_labels(hero):
-		add_item(title)
+		add_icon_item(Inspect.Content.SkillStats.texture("Passive"),title)
 	select(options.find(setup.passive_slots.get(hero, "")))
 	Inspect.hint(self, passive.title, passive.describe())
 	item_selected.connect(func(index: int):

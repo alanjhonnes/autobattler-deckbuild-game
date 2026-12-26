@@ -216,12 +216,34 @@ func test_camera_travel(scene, view) -> void:
 		check(quarter.is_equal_approx(standard) and arena.camera.transform.is_equal_approx(standard),"fixed framing for every formation")
 
 
+func test_activation_rows(scene, view) -> void:
+	var battle: BattleSimulation = scene.battle
+	var hero := battle.state.units[0]
+	var brace := SkillSlotState.new(preload("res://content/skills/brace.tres"))
+	battle.advance(.25)
+	var attack := hero.action
+	hero.loadout.slots.append(brace)
+	check(battle.start(hero,brace,hero) and hero.action == attack,"instant preserves active attack")
+	battle.advance(.25)
+	view.refresh(battle.events)
+	var card = view.cards[0]
+	check(card.instant_skill == brace.definition and card.instant_icon.visible,"instant survives batched refresh")
+	check(card.cast_icon.visible and card.instant_icon.position.y > card.cast_icon.position.y,"independent activation rows")
+	check(card.instant_icon.visual == brace.definition.visual,"instant uses its own icon")
+	await capture("activation_rows")
+	battle.advance(.75)
+	view.refresh(battle.events)
+	check(not card.instant_icon.visible and card.cast_icon.visible and hero.action == attack,"instant expires independently")
+	scene.get_node("Controls/Restart").pressed.emit()
+
+
 func run() -> void:
 	var scene = load("res://app/battle.tscn").instantiate()
 	root.add_child(scene)
 	scene.set_process(false)
 	var view = scene.get_node("BattleView")
 	test_arena(view)
+	await test_activation_rows(scene,view)
 	for tick in [30, 60, 145, 182, 280, 475, 1500]:
 		scene._process(tick/60.0)
 		await process_frame

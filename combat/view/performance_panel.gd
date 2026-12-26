@@ -53,7 +53,8 @@ func _draw() -> void:
 		return
 	var final := not state.outcome.is_empty()
 	draw_style_box(frame(PANEL,EDGE),Rect2(25,4,137,52))
-	label(25,21,"TEAM DPS",13,MUTED,false,137,HORIZONTAL_ALIGNMENT_CENTER)
+	UnitStats.draw(self,"DPS",50,6,18)
+	label(72,21,"TEAM DPS",13,MUTED)
 	label(25,47,"%.1f" % Metrics.rate(metrics.team.damage,state.tick),24,GOLD,true,137,HORIZONTAL_ALIGNMENT_CENTER)
 	if showing_log:
 		return
@@ -61,6 +62,7 @@ func _draw() -> void:
 		label(panel_width-357,17,"M   ·   Battle log       Space   ·   Pause",14,MUTED,false,330,HORIZONTAL_ALIGNMENT_RIGHT)
 	var header := 16 if final else 35
 	label(189,header,"Hero",14,MUTED)
+	UnitStats.draw(self,"DPS",_right(0)-52,header-15,18)
 	for i in HEADERS.size():
 		label(_right(i)-94,header,HEADERS[i],14,MUTED,false,94,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in metrics.heroes.size():

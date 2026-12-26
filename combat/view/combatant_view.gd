@@ -14,6 +14,12 @@ var anchor: Vector2
 const FLOAT_TICKS := 49
 const FLOAT_SIZE := 19
 const ROW_HEIGHT := 27
+const SkillIcon = preload("res://party/skill_icon.gd")
+const INSTANT_TICKS := BattleState.HZ
+var instant_skill: SkillDefinition
+var instant_started := 0
+var cast_icon := SkillIcon.new()
+var instant_icon := SkillIcon.new()
 
 class FloatingEffect:
 	var born: int
@@ -46,6 +52,10 @@ func bind(data: CombatantState, place: Vector2, tint: Color) -> void:
 	actor.profile = unit.definition.appearance if unit.definition.appearance else ActorProfile.new()
 	actor.weapon = unit.definition.equipment
 	$Overlay.draw.connect(_overlay)
+	for icon in [cast_icon, instant_icon]:
+		icon.mouse_filter = MOUSE_FILTER_IGNORE
+		icon.hide()
+		$Overlay.add_child(icon)
 
 
 func travel(progress: float) -> void:
@@ -63,10 +73,10 @@ func travel(progress: float) -> void:
 
 func _plate() -> Rect2:
 	if grid:
-		return Rect2(-66,-122,132,46)
+		return Rect2(-66,-136,132,34)
 	if unit.hostile and not compact:
-		return Rect2(-88,-253,176,54)
-	return Rect2(-77,-201,154,54)
+		return Rect2(-88,-265,176,34)
+	return Rect2(-77,-213,154,34)
 
 
 func align_overlay() -> void:
@@ -95,6 +105,13 @@ func is_unit_at(point: Vector2) -> bool:
 
 
 func react(event: BattleEvent) -> void:
+	# Instants have already resolved by the time the view reads unit.action.
+	if event.kind == BattleEvent.START and event.actor_id == unit.id:
+		for slot in unit.loadout.slots:
+			if slot.definition.id == event.skill_id and slot.definition.timing == SkillDefinition.Timing.INSTANT:
+				instant_skill = slot.definition
+				instant_started = event.tick
+				break
 	if event.kind == BattleEvent.DEFEAT and event.target_id == unit.id:
 		fallen_at = event.tick
 	if event.kind == BattleEvent.HIT and event.actor_id == unit.id:
@@ -152,6 +169,11 @@ func finish(delta: float) -> void:
 func refresh(state: BattleState) -> void:
 	tick = state.tick
 	finished = not state.outcome.is_empty()
+	if tick - instant_started >= INSTANT_TICKS or finished or unit.health <= 0:
+		instant_skill = null
+	var casting := unit.action != null and not finished and unit.health > 0
+	_sync_icon(cast_icon, unit.action.skill if casting else null, 0)
+	_sync_icon(instant_icon, instant_skill, 1)
 	popup_tick = maxf(popup_tick,tick)
 	_expire_popups()
 	focused = unit.id == state.focus_id
@@ -222,33 +244,65 @@ func _draw_plate() -> void:
 	if selected and not finished:
 		$Overlay.diamond(0,y-4,5,GOLD)
 	var font := 12 if grid else 14
-	$Overlay.label(x,y+15,unit.display_name,font,IVORY,false,width-33)
-	$Overlay.label(x,y+15,str(unit.health),font,tint,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
+	var health := str(unit.health)
+	var heart := width-ThemeDB.fallback_font.get_string_size(health,HORIZONTAL_ALIGNMENT_LEFT,-1,font).x-17
+	$Overlay.label(x,y+15,unit.display_name,font,IVORY,false,heart-2)
+	UnitStats.draw($Overlay,"Health",x+heart,y+2,16)
+	$Overlay.label(x,y+15,health,font,tint,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
 	var bar := y+18
 	$Overlay.box(x,bar,width,5,LINE)
 	$Overlay.box(x,bar,width*unit.health_ratio(),5,tint)
 	$Overlay.box(x,bar,width*unit.health_ratio(),1,tint.lightened(.4))
 	var energy_width := width-unit.max_adrenaline*11-3
-	$Overlay.box(x,bar+8,energy_width,3,LINE)
-	$Overlay.box(x,bar+8,energy_width*clampf(unit.energy/maxi(1,unit.max_energy),0.,1.),3,BLUE)
+	UnitStats.draw($Overlay,"Energy",x-2,bar+3,13)
+	$Overlay.box(x+12,bar+8,energy_width-12,3,LINE)
+	$Overlay.box(x+12,bar+8,(energy_width-12)*clampf(unit.energy/maxi(1,unit.max_energy),0.,1.),3,BLUE)
 	for i in unit.max_adrenaline:
 		$Overlay.diamond(x+energy_width+10+i*11,bar+9,4,GOLD if unit.adrenaline > i else Color("46516a"))
-	if unit.action and not finished:
-		var action := unit.action
-		var remaining := (action.due-tick)/float(BattleState.HZ)
-		var ratio := clampf(float(tick-action.started)/maxi(1,action.due-action.started),0,1)
-		var color := ROSE if unit.hostile else GOLD
-		var baseline := plate.end.y-6
-		$Overlay.label(x,baseline,action.skill.title,font-1,color,false,width-31)
-		$Overlay.label(x,baseline,"%.1fs" % remaining,font-1,IVORY,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
-		$Overlay.box(x,baseline+2,width,3,LINE)
-		$Overlay.box(x,baseline+2,width*ratio,3,color)
-	else:
-		var status := "Survived" if finished else ("Recovering" if unit.delays else "Ready")
-		$Overlay.label(x,plate.end.y-6,status,11 if grid else 12,MUTED)
 	if pending_label and not finished:
 		_ribbon(0,25,95,Color("11283bf5"))
 		_caption(0,29,pending_label,12,MINT)
+
+
+func _sync_icon(icon: SkillIcon, skill: SkillDefinition, row: int) -> void:
+	icon.visible = skill != null
+	if not skill:
+		return
+	var side := 18 if grid else 22
+	var plate := _plate()
+	icon.position = Vector2(plate.position.x+side*.5+row*8,plate.end.y+4+side*.5+row*(side+2))
+	icon.scale = Vector2.ONE*side/40.0
+	var visual := SkillVisual.for_skill(skill,unit.definition)
+	if icon.visual != visual:
+		icon.visual = visual
+		icon.queue_redraw()
+
+
+func _activation(icon: SkillIcon, title: String, progress: float, tint: Color, timer := "") -> void:
+	var side := icon.scale.x*40
+	var x := icon.position.x+side*.5+2
+	var y := icon.position.y
+	var width := _plate().end.x-x
+	var h := side*.5-1
+	var right := x+width
+	var border := PackedVector2Array([
+		Vector2(x+4,y-h),Vector2(right-4,y-h),Vector2(right,y-h+4),Vector2(right,y+h-4),
+		Vector2(right-4,y+h),Vector2(x+4,y+h),Vector2(x,y+h-4),Vector2(x,y-h+4),Vector2(x+4,y-h)])
+	$Overlay.draw_colored_polygon(border,Color("111421"))
+	var fill := (width-6)*progress
+	$Overlay.box(x+3,y-h+2,fill,2*h-4,tint.darkened(.53))
+	$Overlay.box(x+3,y-h+2,fill,2,tint.darkened(.22))
+	if fill >= 2:
+		$Overlay.box(x+1+fill,y-h+2,2,2*h-4,tint.lightened(.4))
+	$Overlay.draw_polyline(border,tint,1.5,true)
+	var space := width-14
+	var px := 11 if grid else 13
+	if timer and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+33 <= space:
+		_caption(x+width-21,y+4,timer,11,IVORY,false,32)
+		space -= 33
+	while px > 9 and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > space:
+		px -= 1
+	_caption(x+7+space*.5,y+4,title,px,IVORY,false,space)
 
 
 func _overlay() -> void:
@@ -257,6 +311,18 @@ func _overlay() -> void:
 	var top := _plate().position.y-3
 	if unit.health > 0:
 		_draw_plate()
+		if cast_icon.visible:
+			var action := unit.action
+			var ratio := clampf(float(tick-action.started)/maxi(1,action.due-action.started),0,1)
+			var timer := "%.1fs" % ((action.due-tick)/float(BattleState.HZ))
+			_activation(cast_icon,action.skill.title,ratio,ROSE if unit.hostile else GOLD,timer)
+		else:
+			var status := "Survived" if finished else ("Recovering" if unit.delays else "Ready")
+			_caption(0,y+17,status,11 if grid else 12,MUTED)
+		y += 26
+		if instant_skill:
+			_activation(instant_icon,instant_skill.title,1.0,MINT)
+			y += 24
 		if grid:
 			if unit.in_category(StatusDefinition.Category.CURSE):
 				$Overlay.diamond(66,top+16,5,Color("ca78ff"))

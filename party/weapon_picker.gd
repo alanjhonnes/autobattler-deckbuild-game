@@ -3,6 +3,7 @@ extends Button
 ## In-screen rows keep the floating cards reachable while comparing weapons.
 signal item_selected(index: int)
 const Inspect = preload("res://app/inspect.gd")
+const UnitStats = preload("res://party/unit_stats.gd")
 var choices: Array[WeaponDefinition] = []
 var item_count: int:
 	get: return choices.size()
@@ -18,7 +19,7 @@ func configure(build, style: Callable) -> void:
 	text = get_item_text(selected)
 	disabled = choices.size() == 1
 	var help := "Choose a secondary to unlock another weapon." if disabled else "Switching returns incompatible skills to the pool."
-	Inspect.bind(self,{"kind":"Equipment","title":"Weapon","body":choices[selected].attack_summary() + "\n" + help,"side":true})
+	Inspect.bind(self,{"kind":"Equipment","title":"Weapon","weapon_stats":UnitStats.weapon(choices[selected]),"body":help,"side":true})
 	pressed.connect(_toggle)
 	if not disabled:
 		var arrow := Label.new()
@@ -49,7 +50,7 @@ func _toggle() -> void:
 		option.add_theme_font_size_override("font_size",14)
 		style_row.call(option,false,i == selected)
 		var data := choices[i]
-		Inspect.bind(option,{"side":true,"kind":data.title,"title":data.title,"body":data.attack_summary()})
+		Inspect.bind(option,{"side":true,"kind":"Weapon","title":data.title,"weapon_stats":UnitStats.weapon(data)})
 		option.pressed.connect(_choose.bind(i))
 		rows.add_child(option)
 	get_parent().add_child(menu)
