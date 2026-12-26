@@ -51,6 +51,14 @@ func carry_party_from(previous: BattleState) -> void:
 			member.loadout.slots[index].work_remaining = prior.loadout.slots[index].work_remaining
 
 
+func fallen_heroes() -> Array[String]:
+	var fallen: Array[String] = []
+	for i in party_size:
+		if units[i].health == 0:
+			fallen.append(String(units[i].definition.instance_id))
+	return fallen
+
+
 func is_rear(unit: CombatantState) -> bool:
 	return unit.rear
 

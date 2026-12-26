@@ -5,6 +5,9 @@ extends Control
 const Visual = preload("res://combat/view/skill_visual.gd")
 const MAX_LIGHTS := 8
 const MAX_TAIL := 42
+const REVIVAL_SECONDS := 1.1
+const SOUL := Color("bc9aff")
+const RETURN_LIGHT := Color("73ffcc")
 const RESOLUTIONS := [BattleEvent.HIT, BattleEvent.INTERRUPT, BattleEvent.PROTECT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE, BattleEvent.DEFEAT]
 const MAJOR := [&"flame", &"mortar", &"eclipse", &"bloom", &"spiral", &"ward", &"sunrise", &"drain", &"barrier"]
 
@@ -36,6 +39,8 @@ var cards: Array[Control]
 var arena: SubViewportContainer
 var styles: Array[Dictionary] = []
 var pulses: Array[Pulse] = []
+var reviving: Array[Control] = []
+var revival_age := 0.0
 var charges: Array[Charge] = []
 var shots: Array[Shot] = []
 var lights: Array[PointLight2D] = []
@@ -60,6 +65,8 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	$Foreground.material = arena.material
 	styles.clear()
 	pulses.clear()
+	reviving.clear()
+	revival_age = 0.0
 	previous_clock = clock
 	time_offset = 0
 	tail = 0
@@ -76,6 +83,13 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 					if status and status.category == StatusDefinition.Category.CURSE:
 						visuals[status.id] = skill.visual
 		styles.append(visuals)
+
+
+func revive(fallen: Array[String]) -> void:
+	for i in state.party_size:
+		var hero := state.units[i]
+		if hero.health > 0 and String(hero.definition.instance_id) in fallen:
+			reviving.append(cards[i])
 
 
 func react(event: BattleEvent) -> void:
@@ -96,7 +110,7 @@ func react(event: BattleEvent) -> void:
 	pulse.foot = cards[event.target_id].anchor
 	pulse.point = cards[event.target_id].actor.chest()
 	pulse.source = cards[event.actor_id].actor.chest()
-	if pulse.style and pulse.style.motif == &"fangs":
+	if event.kind != BattleEvent.DEFEAT and pulse.style and pulse.style.motif == &"fangs":
 		# Separate simultaneous bites at the front unit without moving it.
 		var index := event.actor_id-state.party_size-1
 		pulse.point += Vector2(18*index,-19*index)
@@ -117,6 +131,7 @@ func walk(progress: float, elapsed: float) -> void:
 	walking = progress < 1.0
 	# Continue the weather from the last scene while combat waits at tick zero.
 	time_offset = previous_clock + elapsed
+	revival_age = elapsed / REVIVAL_SECONDS
 	_frame(0)
 
 
@@ -136,12 +151,23 @@ func _frame(tick: float) -> void:
 	shots.clear()
 	charges.clear()
 	lit = 0
+	if not walking:
+		revival_age = maxf(revival_age,tick / BattleState.HZ / REVIVAL_SECONDS)
+	for i in range(reviving.size()-1,-1,-1):
+		var card := reviving[i]
+		if revival_age >= 1.0 or not card.unit.health:
+			reviving.remove_at(i)
+		else:
+			_light(card.actor.chest(),card.actor.position,RETURN_LIGHT,1.6*sin(PI*revival_age),225)
 	for i in range(pulses.size()-1,-1,-1):
 		var pulse := pulses[i]
 		pulse.age = (tick-pulse.event.tick)/pulse.duration
 		if pulse.age >= 1.0:
 			pulses.remove_at(i)
-		elif pulse.style and pulse.event.kind != BattleEvent.DEFEAT:
+		elif pulse.event.kind == BattleEvent.DEFEAT:
+			if pulse.event.target_id < state.party_size:
+				_light(pulse.point,pulse.foot,SOUL,1.3*(1.0-pulse.age),195)
+		elif pulse.style:
 			var power := pulse.style.power * (1.0-smoothstep(.03,.87,pulse.age))
 			if pulse.event.bonus:
 				power *= 1.5
@@ -240,6 +266,8 @@ func _under() -> void:
 		$Ground.charge_ground(c,clock)
 	for p in pulses:
 		$Ground.ripple(p)
+	for card in reviving:
+		$Ground.revival_circle(card.actor.position,revival_age,RETURN_LIGHT)
 
 
 func _over() -> void:
@@ -249,4 +277,9 @@ func _over() -> void:
 	for shot in shots:
 		$Bursts.projectile(shot,clock)
 	for p in pulses:
-		$Bursts.impact(p,clock)
+		if p.event.kind == BattleEvent.DEFEAT and p.event.target_id < state.party_size:
+			$Bursts.soul(p.point,p.age,SOUL)
+		else:
+			$Bursts.impact(p,clock)
+	for card in reviving:
+		$Bursts.soul(card.actor.chest(),revival_age,RETURN_LIGHT,true)

@@ -425,6 +425,31 @@ func _contact(p: Vector2, t: float, tint: Color, motif: StringName, dir: float, 
 	star(p,26 if bonus else 13,Color(PEARL,a),1.45)
 
 
+func revival_circle(foot: Vector2, t: float, tint: Color) -> void:
+	var a := 1.0-smoothstep(.5,1.,t)
+	_sigil(foot,65.-22.*sin(PI*t),tint,a,t*PI)
+	_ring(foot,35.+60.*t,Color(GOLD,a),2.)
+
+
+func soul(chest: Vector2, t: float, tint: Color, returning := false) -> void:
+	# The same trail runs back into the hero, then blooms on contact.
+	var u := 1.0-smoothstep(0.,.55,t) if returning else t
+	var fade := 1.0-smoothstep(.65,1.,t)
+	var core := chest + Vector2(12.*sin(TAU*u),-105.*u)
+	for i in 16:
+		var phase := i*2.4+u*5.
+		var spread := 12.+32.*sin(PI*u)
+		var point := core + Vector2(cos(phase)*spread,sin(phase)*23.+(i%5)*9.)
+		var a := fade*(.6+.4*cos(phase+t*9.))
+		glow(point,12,tint,a*.65)
+		star(point,3.+i%4,Color(PEARL,a),1.4)
+	var burst := 1.-smoothstep(0.,.28,absf(t-.55) if returning else t)
+	glow(core,52.+55.*burst,tint,fade*.85)
+	glow(core,23.,PEARL,fade)
+	star(core,13.+26.*burst,Color(GOLD if returning else tint,fade),1.65)
+	star(core,9.+18.*burst,Color(PEARL,fade),1.65)
+
+
 func impact(pulse, clock: float) -> void:
 	var event: BattleEvent = pulse.event
 	var p: Vector2 = pulse.point

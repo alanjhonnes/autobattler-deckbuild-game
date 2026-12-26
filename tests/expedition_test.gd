@@ -42,6 +42,7 @@ func run(t) -> bool:
 		other.party.recruit(hero)
 	var restored := Run.new()
 	t.check(restored.restore(JSON.parse_string(JSON.stringify(other.snapshot()))),"full roster reload")
+	t.check(restored.party.fallen == ["Warrior"],"revival survives rewards, recruitment and reload")
 	t.check(restored.party.active.size()==3 and restored.party.setup.formation.size()==7,"unlimited reserves")
 	var setup := restored.party.setup
 	var source: String = setup.formation[1]

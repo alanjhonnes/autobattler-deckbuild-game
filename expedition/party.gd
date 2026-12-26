@@ -5,6 +5,7 @@ const CATALOG = Setup.CATALOG
 var setup: Setup
 var active: Array[String] = []
 var vitals := {}
+var fallen: Array[String] = []
 var timers := {}
 var professions: Array[String] = []
 var skills := {}
@@ -54,7 +55,7 @@ func recruit(id: String) -> void:
 	setup.set_level(1 + xp/100)
 
 func serialize() -> Dictionary:
-	return {"classes":professions,"active":active,"hp":vitals,"timers":timers,"xp":xp,"setup":setup.serialize()}
+	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize()}
 
 func restore(data: Dictionary, starter_reward := false) -> bool:
 	if not data.get("classes") is Array or data.classes.is_empty() or not data.get("active") is Array:
@@ -97,6 +98,13 @@ func restore(data: Dictionary, starter_reward := false) -> bool:
 			return false
 	if typeof(data.get("xp")) not in [TYPE_FLOAT,TYPE_INT] or int(data.xp) != data.xp:
 		return false
+	if not data.get("fallen",[]) is Array:
+		return false
+	fallen.clear()
+	for key in data.get("fallen",[]):
+		if not key is String or not setup.roster.has(key) or key in fallen:
+			return false
+		fallen.append(key)
 	vitals = data.hp
 	timers = data.timers
 	xp = int(data.get("xp",-1))
@@ -130,6 +138,7 @@ static func carry_between_fights(state: BattleState, previous: BattleState) -> v
 		unit.health = maxi(unit.health,ceili(unit.max_health*0.2))
 
 func victory(state: BattleState, gain: int) -> void:
+	fallen = state.fallen_heroes()
 	var previous_caps := {}
 	for hero in vitals:
 		if hero not in active:

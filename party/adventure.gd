@@ -10,6 +10,7 @@ var xp := 0
 var at_camp := false
 var finished := false
 var resources := {}
+var fallen: Array[String] = []
 var reward := 0
 
 func _init(setup: Setup) -> void:
@@ -29,6 +30,7 @@ func restart() -> void:
 	at_camp = false
 	finished = false
 	resources.clear()
+	fallen.clear()
 
 
 func current() -> EncounterDefinition:
@@ -63,6 +65,7 @@ func resolve(stage: int, state: BattleState) -> void:
 	completed += 1
 	finished = completed == fights.size()
 	at_camp = TABLE.camp(completed)
+	fallen = state.fallen_heroes()
 	resources.clear()
 	# Fresh combat states already start fully recovered, including at camp.
 	if at_camp or finished:
@@ -83,7 +86,7 @@ func serialize() -> Dictionary:
 	if finished:
 		return {"version":2, "finished":true}
 	return {"version":2, "initial":initial, "party":party.serialize(), "completed":completed,
-		"xp":xp, "camp":at_camp, "resources":resources.duplicate(true)}
+		"xp":xp, "camp":at_camp, "fallen":fallen.duplicate(), "resources":resources.duplicate(true)}
 
 
 static func _integer(value: Variant, maximum: int) -> bool:
@@ -134,6 +137,14 @@ func restore(data: Dictionary) -> bool:
 					return false
 		if not alive:
 			return false
+	if not data.get("fallen",[]) is Array:
+		return false
+	var defeated: Array[String] = []
+	for key in data.get("fallen",[]):
+		if not key is String or key not in saved.formation or key in defeated:
+			return false
+		defeated.append(key)
+	fallen = defeated
 	initial = start.serialize()
 	party = saved
 	party.primary_locked = true

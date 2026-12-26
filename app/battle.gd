@@ -186,6 +186,10 @@ func _load_stage() -> void:
 		battle.state.carry_party_from(previous)
 	$BattleView.set_stage(stage,route,_arena_for(stage+1) if route else preview_arena)
 	$BattleView.bind(battle.state, last_results.get(encounter.id, {}))
+	if expedition_party:
+		$BattleView/Field.revive(previous.fallen_heroes() if previous else expedition_party.fallen)
+	elif adventure and not adventure.at_camp:
+		$BattleView/Field.revive(adventure.fallen)
 	orders.select_hero(selection)
 	if keep_log:
 		$BattleView/Performance.switch_mode()

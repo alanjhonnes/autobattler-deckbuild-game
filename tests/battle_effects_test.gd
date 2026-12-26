@@ -242,6 +242,28 @@ func _primary_party() -> void:
 		check(actor.weapon == setup.builds[setup.formation[i]].secondary.default_weapon and actor.weapon_tip().is_finite(),"secondary weapon anchor")
 
 
+func _revival() -> void:
+	_load(Setup.new(BASE))
+	var state: BattleState = view.state
+	state.units[0].health = 0
+	state.units[1].health = 1
+	scene.battle.events.append(BattleEvent.new(0,state.party_size,0,"",BattleEvent.DEFEAT))
+	view.refresh(scene.battle.events)
+	check(field.lit == 1 and field.lights[0].color == field.SOUL,"fallen hero emits soul light")
+	await process_frame
+	state.outcome = "Victory"
+	scene.expedition_party = preload("res://expedition/party.gd").new()
+	scene.route.assign([scene.encounter,scene.encounter])
+	scene.stage = 1
+	scene._load_stage()
+	view.travel(.2,.6)
+	check(field.reviving == [view.cards[0]],"only the fallen hero revives at the health floor")
+	check(field.lit == 1 and field.lights[0].position == view.cards[0].actor.chest()+field.get_node("Actors").position,"return light follows walking hero")
+	await process_frame
+	view.travel(1.,3.)
+	check(field.reviving.is_empty() and field.lit == 0,"revival fades before combat")
+
+
 func _run() -> void:
 	scene = load("res://app/battle.tscn").instantiate()
 	root.add_child(scene)
@@ -263,6 +285,7 @@ func _run() -> void:
 	_primary_party()
 	scene.preview_arena = null
 	_primary_party()
+	await _revival()
 	scene.queue_free()
 	await process_frame
 	print("Effect checks = ",checks,", failures = ",failed)
