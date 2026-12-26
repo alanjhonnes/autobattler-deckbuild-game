@@ -224,16 +224,38 @@ func test_activation_rows(scene, view) -> void:
 	var attack := hero.action
 	hero.loadout.slots.append(brace)
 	check(battle.start(hero,brace,hero) and hero.action == attack,"instant preserves active attack")
-	battle.advance(.25)
+	battle.advance(.1)
 	view.refresh(battle.events)
 	var card = view.cards[0]
 	check(card.instant_skill == brace.definition and card.instant_icon.visible,"instant survives batched refresh")
 	check(card.cast_icon.visible and card.instant_icon.position.y > card.cast_icon.position.y,"independent activation rows")
 	check(card.instant_icon.visual == brace.definition.visual,"instant uses its own icon")
-	await capture("activation_rows")
-	battle.advance(.75)
+	var entry_x: float = card.instant_icon.position.x
+	await capture("activation_entry")
+	battle.advance(.15)
 	view.refresh(battle.events)
-	check(not card.instant_icon.visible and card.cast_icon.visible and hero.action == attack,"instant expires independently")
+	check(card.instant_icon.position.x > entry_x and card.instant_icon.modulate.a == 1.0,"instant settles into place")
+	await capture("activation_rows")
+	battle.advance(1.75)
+	view.refresh(battle.events)
+	check(card.instant_skill == brace.definition and card.instant_icon.modulate.a == 1.0,"instant stays visible after two seconds")
+	var fury := SkillSlotState.new(preload("res://content/skills/berserkers_fury.tres"))
+	hero.loadout.slots[-1] = fury
+	check(battle.start(hero,fury,hero),"activate a second instant before the first expires")
+	view.refresh(battle.events)
+	check(card.instant_skill == fury.definition and card.instant_icon.visual == fury.definition.visual,"new instant immediately replaces the old row")
+	battle.advance(4.5)
+	view.refresh(battle.events)
+	check(card.instant_skill == fury.definition and card.instant_icon.modulate.a == 1.0,"replacement gets its own full display time")
+	battle.advance(.35)
+	view.refresh(battle.events)
+	var opacity: float = card.instant_icon.modulate.a
+	check(opacity > 0 and opacity < 1 and card.cast_icon.modulate.a == 1.0,"only the instant fades")
+	await capture("activation_exit")
+	attack = hero.action
+	battle.advance(.15)
+	view.refresh(battle.events)
+	check(not card.instant_icon.visible and hero.action == attack,"instant expires independently after five seconds")
 	scene.get_node("Controls/Restart").pressed.emit()
 
 

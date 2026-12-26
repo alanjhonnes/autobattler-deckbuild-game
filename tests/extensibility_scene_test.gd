@@ -27,8 +27,11 @@ func _run() -> void:
 	check(field.styles[1].has(FROST.id), "fixture skill visual is looked up by definition ID")
 	scene.battle.advance(0.6)
 	view.refresh(scene.battle.events)
-	var labels = view.cards[0]._status_labels()
-	check(not labels.is_empty() and labels[0].contains("Frostbite"), "new status appears without status-specific UI code")
+	var card = view.cards[0]
+	var badge = card.status_icons[0]
+	check(badge.visible and badge.accessibility_name == "Frostbite", "new status appears without status-specific UI code")
+	check(badge.visual == field.styles[1][FROST.id], "status uses the casting unit's skill icon")
+	check(badge.fraction > 0 and badge.fraction <= 1, "timed effects have an active outline")
 	var named := false
 	for event in scene.battle.events:
 		if event.kind == BattleEvent.APPLY_STACK:
@@ -37,6 +40,33 @@ func _run() -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/extension-proof.png")
+	var poison := preload("res://content/statuses/poison.tres")
+	var ward := preload("res://content/statuses/sacred_ward.tres")
+	var unit: CombatantState = card.unit
+	unit.apply_status(poison,1,2,5.0)
+	var short_stack := unit.apply_status(poison,1,2,2.0).instance
+	short_stack.skill_id = FROST.id
+	short_stack.remaining = BattleState.HZ
+	var effect := unit.apply_status(ward,0,1,4.0).instance
+	effect.remaining = BattleState.HZ
+	unit.apply_status(preload("res://content/statuses/mark.tres"),1)
+	view.refresh(scene.battle.events)
+	var icons = card.status_icons
+	check(icons[1].visual.icon == &"skull" and icons[1].stacks == 2, "poison shares one symbol across sources")
+	check(icons[1].fraction == 0.5, "stack countdown tracks next expiry")
+	check(icons[2].fraction == 0.25, "duration override sets the full perimeter")
+	check(icons[3].fraction == 0 and icons[3].visible, "untimed mark has no countdown")
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/status-proof.png")
+	unit.remove_instance(short_stack)
+	unit.apply_status(ward,0,1,6.0)
+	view.refresh(scene.battle.events)
+	check(icons[1].stacks == 1 and icons[1].fraction == 1, "remaining stack uses its own timer")
+	check(icons[2].fraction == 1, "refresh restores the full outline")
+	unit.remove_status(poison.id)
+	view.refresh(scene.battle.events)
+	check(icons[1].accessibility_name == ward.title and not icons[3].visible, "removal collapses the icon row")
 	scene.queue_free()
 	await process_frame
 

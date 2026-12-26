@@ -8,7 +8,19 @@ func _draw() -> void:
 	var color := visual.tint
 	draw_rect(Rect2(-20,-20,40,40),Color("0c1526"))
 	draw_rect(Rect2(-20,-20,40,40),Color(color,0.54),false,1)
+	_draw_symbol()
+
+
+func _draw_symbol() -> void:
+	var color := visual.tint
 	match visual.icon:
+		&"skull":
+			draw_circle(Vector2(0,-3),13,color)
+			draw_rect(Rect2(-8,4,16,10),color)
+			for x in [-5,5]:
+				draw_circle(Vector2(x,-2),4,Color("0c1526"))
+			for x in [-3,3]:
+				draw_rect(Rect2(x-1,9,2,5),Color("0c1526"))
 		&"ward":
 			draw_arc(Vector2.ZERO,12,0,TAU,32,color,2,true)
 			draw_rect(Rect2(-2,-8,4,16),color)

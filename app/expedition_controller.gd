@@ -141,20 +141,25 @@ func _commit(id: int, expected := -1) -> void:
 		reward_scroll = 0
 		_save()
 
+# Keep the saved arena key stable for expeditions committed before the elite variant.
+static func _arena(key: String, kind: String) -> Resource:
+	match key:
+		"forest":
+			return preload("res://content/arenas/forest.tres")
+		"ashlands":
+			if kind == "Elite":
+				return preload("res://content/arenas/crimson.tres")
+			return preload("res://content/arenas/ashlands.tres")
+		"ruins":
+			return preload("res://content/arenas/ruins.tres")
+	return preload("res://content/arenas/waystation.tres")
+
 func _battle() -> void:
 	ui.hide()
 	fight = BATTLE.instantiate()
 	fight.expedition_party = game.party
 	fight.route = game.combat_route(game.node)
-	match game.commitment.arena:
-		"forest":
-			fight.preview_arena = preload("res://content/arenas/forest.tres")
-		"ashlands":
-			fight.preview_arena = preload("res://content/arenas/ashlands.tres")
-		"ruins":
-			fight.preview_arena = preload("res://content/arenas/ruins.tres")
-		_:
-			fight.preview_arena = preload("res://content/arenas/waystation.tres")
+	fight.preview_arena = _arena(game.commitment.arena,game.world.sites[game.node].kind)
 	fight.knowledge = knowledge
 	fight.open_menu.connect(menu.emit)
 	fight.expedition_discovery.connect(_discover)

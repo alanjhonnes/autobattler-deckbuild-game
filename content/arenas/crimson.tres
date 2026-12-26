@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/arena_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://content/arenas/crimson.tscn" id="2"]
+[ext_resource type="Shader" path="res://combat/view/crimson_sky.gdshader" id="3"]
+[ext_resource type="Shader" path="res://combat/view/crimson_floor.gdshader" id="4"]
+[ext_resource type="Shader" path="res://combat/view/crimson_light.gdshader" id="5"]
+
+[resource]
+resource_name = "The Crimson Battlefield"
+script = ExtResource("1")
+id = &"crimson"
+scenery = ExtResource("2")
+sky = ExtResource("3")
+ground = ExtResource("4")
+ground_back_z = -540.0
+lens = ExtResource("5")
+sky_speed = 9.0
+fireflies = 0

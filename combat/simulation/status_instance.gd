@@ -7,6 +7,7 @@ var skill_id: StringName
 var potency: int
 var elapsed := 0
 var remaining: int
+var duration_ticks: int
 var timed: bool
 var order: int
 
@@ -14,9 +15,13 @@ func _init(data: StatusDefinition, source: int, amount: int, seconds: float, seq
 	definition = data
 	source_id = source
 	potency = amount
-	timed = seconds > 0
-	remaining = BattleState.ticks(seconds)
 	order = sequence
+	reset_duration(seconds)
+
+func reset_duration(seconds: float) -> void:
+	timed = seconds > 0
+	duration_ticks = BattleState.ticks(seconds)
+	remaining = duration_ticks
 
 static func before(a: StatusInstance, b: StatusInstance) -> bool:
 	if a.definition.priority != b.definition.priority:

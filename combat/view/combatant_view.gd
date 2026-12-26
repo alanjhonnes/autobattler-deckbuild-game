@@ -15,7 +15,11 @@ const FLOAT_TICKS := 49
 const FLOAT_SIZE := 19
 const ROW_HEIGHT := 27
 const SkillIcon = preload("res://party/skill_icon.gd")
-const INSTANT_TICKS := BattleState.HZ
+const StatusIcon = preload("res://combat/view/status_icon.gd")
+var status_icons: Array[StatusIcon] = []
+var skill_styles: Array[Dictionary] = []
+var status_height := 0.0
+const INSTANT_TICKS := 5 * BattleState.HZ
 var instant_skill: SkillDefinition
 var instant_started := 0
 var cast_icon := SkillIcon.new()
@@ -174,9 +178,18 @@ func refresh(state: BattleState) -> void:
 	var casting := unit.action != null and not finished and unit.health > 0
 	_sync_icon(cast_icon, unit.action.skill if casting else null, 0)
 	_sync_icon(instant_icon, instant_skill, 1)
+	if instant_skill:
+		var age := float(tick-instant_started)/BattleState.HZ
+		var flash := 1.0-smoothstep(0.0,.20,age)
+		var remaining := float(INSTANT_TICKS-(tick-instant_started))/BattleState.HZ
+		var fade := 1.0-smoothstep(0.0,.28,remaining)
+		instant_icon.modulate = Color.WHITE*(1.0+flash*.65)
+		instant_icon.modulate.a = 1.0-fade
+		instant_icon.position.x += roundf(-8*flash+9*fade)
 	popup_tick = maxf(popup_tick,tick)
 	_expire_popups()
 	focused = unit.id == state.focus_id
+	_sync_status_icons()
 	pending_label = ""
 	if unit.pending:
 		var pending_skill := unit.pending.slot.definition
@@ -282,19 +295,20 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color, t
 	var side := icon.scale.x*40
 	var x := icon.position.x+side*.5+2
 	var y := icon.position.y
-	var width := _plate().end.x-x
+	var width := _plate().size.x-side-2
 	var h := side*.5-1
-	var right := x+width
-	var border := PackedVector2Array([
-		Vector2(x+4,y-h),Vector2(right-4,y-h),Vector2(right,y-h+4),Vector2(right,y+h-4),
-		Vector2(right-4,y+h),Vector2(x+4,y+h),Vector2(x,y+h-4),Vector2(x,y-h+4),Vector2(x+4,y-h)])
-	$Overlay.draw_colored_polygon(border,Color("111421"))
-	var fill := (width-6)*progress
-	$Overlay.box(x+3,y-h+2,fill,2*h-4,tint.darkened(.53))
-	$Overlay.box(x+3,y-h+2,fill,2,tint.darkened(.22))
+	var rect := Rect2(x,y-h,width,2*h)
+	var opacity := icon.modulate.a
+	tint.a = opacity
+	$Overlay.draw_rect(rect,Color("111421",opacity))
+	var fill := (width-4)*progress
+	$Overlay.box(x+2,y-h+2,fill,2*h-4,tint.darkened(.53))
+	$Overlay.box(x+2,y-h+2,fill,2,tint.darkened(.22))
 	if fill >= 2:
-		$Overlay.box(x+1+fill,y-h+2,2,2*h-4,tint.lightened(.4))
-	$Overlay.draw_polyline(border,tint,1.5,true)
+		$Overlay.box(x+fill,y-h+2,2,2*h-4,tint.lightened(.4))
+	$Overlay.draw_rect(rect,tint,false,1)
+	if icon == instant_icon:
+		_instant_effect(rect)
 	var space := width-14
 	var px := 11 if grid else 13
 	if timer and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+33 <= space:
@@ -302,7 +316,28 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color, t
 		space -= 33
 	while px > 9 and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > space:
 		px -= 1
-	_caption(x+7+space*.5,y+4,title,px,IVORY,false,space)
+	_caption(x+7+space*.5,y+4,title,px,Color(IVORY,opacity),false,space)
+
+
+func _instant_effect(rect: Rect2) -> void:
+	var age := float(tick-instant_started)/BattleState.HZ
+	var sweep := smoothstep(0.0,.25,age)
+	var fade := 1.0-instant_icon.modulate.a
+	var center := rect.get_center()
+	if sweep < 1.0:
+		$Overlay.draw_rect(rect,Color(MINT,.52*(1.0-sweep)))
+		var x := rect.position.x+rect.size.x*sweep
+		$Overlay.box(x-5,rect.position.y,10,rect.size.y,Color(MINT,.35*(1.0-sweep)))
+		$Overlay.box(x-1,rect.position.y,2,rect.size.y,Color(IVORY,1.0-sweep))
+		for edge in [rect.position.y,rect.end.y]:
+			$Overlay.diamond(x,edge,4*(1.0-sweep),IVORY)
+	if fade > 0.0:
+		# A last glint splits outward as the row dissolves.
+		var strength := sin(fade*PI)
+		for direction in [-1,1]:
+			var x: float = center.x+direction*(rect.size.x*.5+6)*fade
+			$Overlay.box(x-12,center.y-1,24,2,Color(MINT,.7*strength))
+			$Overlay.diamond(x,center.y,3*strength,Color(IVORY,strength))
 
 
 func _overlay() -> void:
@@ -323,10 +358,8 @@ func _overlay() -> void:
 		if instant_skill:
 			_activation(instant_icon,instant_skill.title,1.0,MINT)
 			y += 24
-		if grid:
-			if unit.in_category(StatusDefinition.Category.CURSE):
-				$Overlay.diamond(66,top+16,5,Color("ca78ff"))
-		else:
+		top -= status_height
+		if not grid:
 			top = _draw_status(top)
 	if popups:
 		if grid:
@@ -337,26 +370,9 @@ func _overlay() -> void:
 
 func _draw_status(top: float) -> float:
 	var x := 0.
-	var marked := _prominent() != null
-	if marked or focused:
-		var radius := 73 if marked and focused else 42
-		_ribbon(x,top-10,radius,Color("0b1022dc"))
-		if focused:
-			_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
-		if marked:
-			_caption(x+(33 if focused else 0),top-5,"◆ " + _prominent().definition.title.to_upper(),13,GOLD)
-		top -= 23
-	for stance in unit.in_category(StatusDefinition.Category.STANCE):
-		_ribbon(x,top-10,88,Color("0b1022d9"))
-		_caption(x,top-5,"%s %.1fs" % [stance.definition.title, stance.remaining / float(BattleState.HZ)],12,stance.definition.tint)
-		top -= 23
-	var tags := _status_labels()
-	if not tags.is_empty():
-		var line := "  ".join(tags)
-		var px := 12 if tags.size() > 2 else 13
-		var half := ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5
-		_ribbon(x,top-10,minf(88,half+12),Color("0b1022d9"))
-		_caption(x,top-5,line,px,Color("b0dbff"))
+	if focused:
+		_ribbon(x,top-10,42,Color("0b1022dc"))
+		_caption(x,top-5,"◎ FOCUS",13,MINT)
 		top -= 23
 	if warning and not unit.hostile:
 		_ribbon(x,top-13,76,Color("5b142bfa"))
@@ -418,18 +434,36 @@ func _prominent() -> StatusInstance:
 	return null
 
 
-func _status_labels() -> PackedStringArray:
-	var groups := {}
-	for status in unit.statuses:
-		if status.definition.prominent or status.definition.category == StatusDefinition.Category.STANCE: continue
-		var id := status.definition.id
-		if not groups.has(id):
-			groups[id] = {"title": status.definition.title, "count": 0, "time": status.remaining, "timed": status.timed, "stacked": status.definition.stacking == StatusDefinition.Stacking.INDEPENDENT}
-		groups[id].count += 1
-	var labels := PackedStringArray()
-	for group in groups.values():
-		var text: String = group.title
-		if group.stacked: text += " ×%d" % group.count
-		elif group.timed: text += " %.1fs" % (group.time / float(BattleState.HZ))
-		labels.append(text)
-	return labels
+func _sync_status_icons() -> void:
+	var groups: Dictionary[StringName, StatusInstance] = {}
+	var counts: Dictionary[StringName, int] = {}
+	if unit.health > 0:
+		for status in unit.statuses:
+			var id := status.definition.id
+			counts[id] = counts.get(id,0) + 1
+			# Track the next expiry even when a later stack has a shorter duration.
+			var current: StatusInstance = groups.get(id)
+			if not current or (status.timed and (not current.timed or status.remaining < current.remaining)):
+				groups[id] = status
+
+	var pitch := 26 if grid else 32
+	var columns := 5
+	status_height = 0
+	var index := 0
+	for id in groups:
+		if index == status_icons.size():
+			var icon := StatusIcon.new()
+			icon.mouse_filter = MOUSE_FILTER_IGNORE
+			$Overlay.add_child(icon)
+			status_icons.append(icon)
+		var badge := status_icons[index]
+		var column := index % columns
+		if column == 0:
+			status_height += pitch
+		var row_size := mini(columns,groups.size()-index+column)
+		badge.scale = Vector2.ONE * ((pitch-4)/44.0)
+		badge.position = Vector2((column-(row_size-1)*.5)*pitch,_plate().position.y-8-status_height+pitch*.5)
+		badge.sync(groups[id],counts[id],skill_styles)
+		index += 1
+	for unused in range(index,status_icons.size()):
+		status_icons[unused].hide()

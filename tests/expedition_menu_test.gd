@@ -80,6 +80,10 @@ func check_loadout() -> void:
 	await process_frame
 
 func run() -> void:
+	var controller = preload("res://app/expedition_controller.gd")
+	check(controller._arena("ashlands","Elite").id == &"crimson","elite battlefield")
+	check(controller._arena("ashlands","Battle").id == &"ashlands","regular pass")
+	check(controller._arena("forest","Elite").id == &"forest","other biomes keep their arenas")
 	await check_loadout()
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = "res://.godot/expedition_test_%d" % Time.get_ticks_usec()

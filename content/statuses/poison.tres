@@ -11,6 +11,7 @@ script = ExtResource("behavior")
 script = ExtResource("script")
 id = &"Poison"
 title = "Poison"
+icon = &"skull"
 tint = Color(0.68235296, 0.92941177, 0.40784314, 1)
 category = 2
 stacking = 2

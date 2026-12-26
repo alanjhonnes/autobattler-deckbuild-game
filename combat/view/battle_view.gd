@@ -173,6 +173,8 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 		$Field/Actors.move_child(card.actor, 0)
 	_show_selection()
 	$Field.bind(state,cards,$Arena)
+	for card in cards:
+		card.skill_styles = $Field.styles
 	$Performance.bind(state,tints)
 	_layout()
 	queue_redraw()

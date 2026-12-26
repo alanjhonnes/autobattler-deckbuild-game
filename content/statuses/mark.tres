@@ -7,6 +7,8 @@
 script = ExtResource("script")
 id = &"Mark"
 title = "Mark"
+icon = &"sight"
+tint = Color(1, 0.82, 0.4, 1)
 category = 0
 stacking = 0
 duration = 0

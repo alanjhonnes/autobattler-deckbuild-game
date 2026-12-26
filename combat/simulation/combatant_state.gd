@@ -98,8 +98,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 				if data.stacking == StatusDefinition.Stacking.UNIQUE: return result
 				existing.potency = potency
 				existing.source_id = source
-				existing.timed = duration > 0
-				existing.remaining = BattleState.ticks(duration)
+				existing.reset_duration(duration)
 				result.applied = true
 				result.refreshed = true
 				return result

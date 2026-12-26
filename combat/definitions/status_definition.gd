@@ -14,6 +14,8 @@ enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
 @export var priority := 0
 @export var prominent := false
 @export var tint := Color("b0dbff")
+## Shared symbol for effects that should look the same across different skills.
+@export var icon: StringName
 @export var apply_event: StringName = BattleEvent.STATUS
 enum Amount { NONE, POTENCY, STACK_COUNT }
 @export var amount_mode := Amount.NONE

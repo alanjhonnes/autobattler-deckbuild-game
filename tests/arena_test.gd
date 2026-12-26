@@ -90,6 +90,20 @@ func _layouts() -> void:
 	_check_parallax(arena)
 	if DisplayServer.get_name() != "headless":
 		await _wet_paving(arena)
+	scene.preview_arena = preload("res://content/arenas/crimson.tres")
+	scene.restart()
+	var lamp: OmniLight3D = arena.world.lamps[0]
+	arena.present(.2,0)
+	var energy := lamp.light_energy
+	arena.present(.6,0)
+	check(not is_equal_approx(energy,lamp.light_energy),"battlefield fire flickers")
+	arena.advance_to(.5)
+	arena.present(.2,0)
+	check(is_equal_approx(lamp.light_energy,energy),"fire follows battle time independently of travel")
+	check(is_equal_approx(arena.world.bank_offset,165.),"fire tracks the siege equipment")
+	for other in arena.world.lamps:
+		if is_equal_approx(absf(other.position.x-lamp.position.x),arena.LEG):
+			check(is_equal_approx(other.light_energy,energy),"fire flicker continues across the travel seam")
 	scene.preview_arena = preload("res://content/arenas/ruins.tres")
 	scene.restart()
 	check(arena.level.id == &"ruins" and scene.get_node("BattleView").cards[0].actor.on_water,"wet Sanctuary terrace")
