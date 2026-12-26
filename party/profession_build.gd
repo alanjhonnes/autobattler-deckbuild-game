@@ -69,10 +69,11 @@ func configure(base: CombatantDefinition) -> CombatantDefinition:
 	unit.weapon = equipped
 	unit.ranks = ranks.duplicate()
 	unit.max_health += TABLE.health_gain * (level - 1)
-	unit.basic_attack = base.basic_attack.duplicate(true)
-	for effect in unit.basic_attack.all_effects():
-		effect.scale_level(level - 1)
 	return unit
+
+
+func stats_for(base: CombatantDefinition) -> CombatantState.Stats:
+	return CombatantState.Stats.new(configure(base))
 
 
 func attributes() -> PackedStringArray:

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="base"]
+[ext_resource type="Script" path="res://combat/ai/self_health_below.gd" id="condition"]
+[ext_resource type="Resource" path="res://content/skills/arcane_renewal.tres" id="skill"]
+
+[sub_resource type="Resource" id="Health"]
+script = ExtResource("condition")
+percent = 80
+
+[resource]
+script = ExtResource("script")
+skill = ExtResource("skill")
+conditions = Array[ExtResource("base")]([SubResource("Health")])

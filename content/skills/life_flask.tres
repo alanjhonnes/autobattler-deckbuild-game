@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/scaled_buff.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/statuses/life_flask.tres" id="status"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("effect")
+status = ExtResource("status")
+description = "Restore %d HP over %d seconds"
+potency = 40
+scaling = SubResource("Magnitude")
+
+[resource]
+script = ExtResource("script")
+id = &"life_flask"
+title = "Life Flask"
+profession = ExtResource("profession")
+targeting = SubResource("Self")
+targets_ally = true
+timing = 2
+cooldown = 12
+energy_cost = 5
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Effect")])

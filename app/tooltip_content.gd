@@ -1,10 +1,12 @@
 extends RefCounted
 
+const Stats = preload("res://combat/simulation/stat_resolver.gd")
 const Rows = preload("res://party/attribute_rows.gd")
 
 
 ## Capture strings only. Rebuilding a loadout cannot change a pinned comparison.
-static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: SkillRule, manual: bool, owner := "") -> Dictionary:
+static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: SkillRule, manual: bool, owner := "", stats: Stats = null) -> Dictionary:
+	if hero and not stats: stats = Stats.new(hero)
 	var costs := PackedStringArray()
 	if skill.energy_cost:
 		costs.append("%d energy" % skill.energy_cost)
@@ -14,11 +16,13 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 		costs.append("Free")
 	if not hero and skill.timing == SkillDefinition.Timing.WEAPON:
 		if skill.weapon:
-			costs.append("%.2fs activation" % (skill.weapon.attack_time/skill.weapon_speed))
+			var wielder := CombatantDefinition.new()
+			wielder.weapon = skill.weapon
+			costs.append("%.2fs activation" % skill.duration(wielder))
 		else:
 			costs.append("Weapon time × %.2f" % (1./skill.weapon_speed))
 	else:
-		costs.append("%.2fs activation" % (skill.duration(hero) if hero else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.)))
+		costs.append("%.2fs activation" % (stats.activation_time(skill) if stats else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.)))
 	var timing := "%.2fs cooldown  ·  %.2fs aftercast" % [skill.cooldown,skill.aftercast]
 	var requirements: String = skill.profession.title if skill.profession else "Shared"
 	if skill.weapon:
@@ -38,15 +42,16 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 	if hero and (not skill.profession or not hero.primary or hero.primary.id != skill.profession.id):
 		requirements = hero.title + "  /  " + requirements
 	return {"kind":requirements, "title":skill.title, "icon":skill.visual.duplicate(),
-		"cost":"  ·  ".join(costs) + "\n" + timing, "body":summary(skill,rule), "traits":Rows.description(skill),
+		"cost":"  ·  ".join(costs) + "\n" + timing, "body":summary(skill,rule,stats), "traits":Rows.description(skill),
 		"extra":extra,"glossary":"\n".join(glossary)}
 
 
-static func summary(skill: SkillDefinition, rule: SkillRule) -> String:
+static func summary(skill: SkillDefinition, rule: SkillRule, stats: Stats = null) -> String:
 	var parts := PackedStringArray()
 	if rule and rule.describe(): parts.append(rule.describe())
 	for effect in skill.effects:
-		if effect.describe(): parts.append(effect.describe())
+		var detail := effect.describe_for(stats.attack_value()) if stats else effect.describe()
+		if detail: parts.append(detail)
 		for kind in effect.relationships():
 			parts.append("%s %s" % [str(kind).capitalize(), skill.status_title(effect.relationships()[kind])])
 	if not skill.targeting.label(skill.targets_ally).is_empty():

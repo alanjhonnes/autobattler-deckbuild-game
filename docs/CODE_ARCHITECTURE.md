@@ -50,7 +50,7 @@ Validation checks identities, required references, timing/costs, scaling, status
 
 [LoadoutPolicy](../combat/definitions/loadout_policy.gd) owns active-slot capacity. The practice Resource remains five; command controls and routing use the policy. [FormationProfile](../combat/definitions/formation_profile.gd) and actor rank data own presentation placement for currently supported battles. The documented three-unit party cap remains.
 
-[Progression](../party/progression.gd) owns level budgets, rank prices, HP gains, fight schedule, camps and enemy growth. Its data is in content/progression.tres. DamageEffect.level_gain owns the authored basic attack's level increase. Scaling fields belong to effects or timing parameters and use AttributeScaling Resources. There are no effect-index parameter paths or central concrete-effect scaling switches. A visited traversal tunes shared nested effects once.
+[Progression](../party/progression.gd) owns level budgets, rank prices, HP gains, fight schedule, camps and enemy growth. Its data is in content/progression.tres. CombatantDefinition.attack reads the equipped weapon's attack_damage. DamageEffect converts weapon percentages to damage at resolution. Scaling fields belong to effects or timing parameters and use AttributeScaling Resources. There are no effect-index parameter paths or central concrete-effect scaling switches. A visited traversal tunes shared nested effects once.
 
 ## Action execution and targeting
 
@@ -72,9 +72,17 @@ SkillEffect is the execution/description/validation/scaling extension contract. 
 
 StatusDefinition describes category, stacking/refresh, duration, behaviors, priority, presentation and typed stat modifiers. StatusInstance stores source, potency, remaining ticks and application sequence. Mark, Guard, Aegis and Poison use this same lifecycle. The previous flag/Guard/Aegis/poison-only stores are gone.
 
+Each CombatantState owns a resolver in `combat/simulation/stat_resolver.gd`. It reads the configured unit, equipment and live status list. Change that list through CombatantState so its cache, resource limits and command bar previews stay synchronized. Build previews create a separate resolver without combat statuses. Damage previews call the same effect calculations as combat and show values before target mitigation.
+
+Cooldown work is measured in simulation ticks. SkillSlotState keeps fractional progress in `work_remaining` across encounters. The command bar projects that work through scheduled status expirations without changing the live cache.
+
+For a stat audit, call `unit.stats.breakdown(CombatStat.Type.ARMOR)`. The returned snapshot contains the base, individual source IDs and operations, flat total, additive increase, multiplier, winning override index (−1 when absent), value before limits and final value. Only explicit audits collect this detail.
+
+Direct hits use `hit_resolver.gd`. Attempt reactions see the base and conditional bonus before the block roll. A landed hit runs ordered mitigation behaviors followed by armor and a remaining-health cap. Mitigation behaviors receive HitResult and return the amount prevented. EffectContext copies that result into the battle event and applies health loss before resolved-hit reactions. For a landed hit, raw damage equals blocked damage plus armor prevention, health lost and overkill. A prevented hit skips on-hit children.
+
 Aegis mitigation precedes Guard, which is consumed on the next damaging direct hit. Periodic damage bypasses that mitigation as before. Poison stacks tick independently and cleanse removes the newest eligible stacks. Death and battle end clear temporary state. Modifiers are derived from active instances, so expiry/removal cannot leave a stale contribution.
 
-CombatReaction hooks execute synchronously inside simulation: hit attempt, hit resolution, successful buff application, and completed action. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. These are extension seams, not a playable passive/stance/dodge implementation.
+CombatReaction hooks execute synchronously inside simulation: hit attempt, hit resolution, successful buff application, and completed action. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. Stance exclusivity is enforced when CombatantState applies a status.
 
 ## Presentation and historical events
 
@@ -104,7 +112,7 @@ Keep the overlay during ordinary battle transitions and rebuilt controls. Reset 
 
 ## Expedition
 
-[Main](../app/main.gd) owns independent Adventure and Expedition screens. The [Expedition controller](../app/expedition_controller.gd) manages setup, atlas, roster, reward and recap views. Inside a fight it mounts the existing battle scene with an Expedition party and a single encounter. The ordinary battle simulation still owns every action.
+[Main](../app/main.gd) owns independent Adventure and Expedition screens. The [Expedition controller](../app/expedition_controller.gd) manages setup, atlas, roster, reward and recap views. Combat nodes supply an encounter route and a single arena to the battle scene. Between fights, the battle scene uses the shared recap and walk transition and carries the party’s resources forward with Expedition’s health floor.
 
 **World.** [World](../expedition/world.gd) generates four staggered bands around the central stronghold. A reserved inward path provides a recruitment opportunity within three stops. Guardians occupy other routes. The sanctuary has ID 0 and the final boss ID equals the selected map size. A breadth check over completed locations determines previews, silhouettes and hidden sites. Only the boss is reachable at full Threat.
 
@@ -114,7 +122,7 @@ Keep the overlay during ordinary battle transitions and rebuilt controls. Reset 
 
 **Persistence.** [Run](../expedition/run.gd) stores a versioned envelope at the configured party save path plus `.expedition`. It includes profile unlocks, seed, generated layout, progression, roster, committed node and pending options. A relaunch validates the layout and rebuilds the encounter from the same versioned rules and seed. Increment the generator version when changing seed semantics. An incompatible save must be preserved. The backup mirrors the committed state so a terminal outcome cannot be undone by restoring an old encounter.
 
-**Resolution.** Save before combat. A live menu suspension preserves the screen. Relaunching during combat restarts the locked encounter. The run and location identify the battle, and a load checks the enemy formation, scouting values, arena, corruption and reward roll. Each save must survive a JSON round trip before replacing either checkpoint. Failed writes block progress until retry. A victory updates XP and HP once, increments Threat and persists the pending choice. A completed decision cannot pay again. Terminal saves retain the recap and earned profile entries and discard the temporary party. Adventure and Expedition share Codex knowledge but only skills used in Expedition count toward Expedition discoveries.
+**Resolution.** Save before combat. A live menu suspension preserves the current fight. Relaunching starts at the first fight of the committed route. The run, location and fight identify the encounter. Loading checks each enemy formation, scouting values, arena, corruption and reward roll. Saves that committed only a finale derive their approach fights from the same seed. Each save must survive a JSON round trip before replacing either checkpoint. Failed writes block progress until retry. The final victory awards XP, increments Threat and persists the pending choice. A defeat in any fight ends the run. Terminal saves retain the recap and earned profile entries and discard the temporary party. Adventure and Expedition share Codex knowledge. Expedition records its own discoveries.
 
 ## Verification
 

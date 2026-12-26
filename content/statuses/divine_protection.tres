@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+id = &"divine_protection"
+title = "Divine Protection"
+category = 4
+stacking = 1
+duration = 6.0
+report_expiry = true
+tint = Color(1,0.94,0.61,1)
+modifiers = {4: 0.35}

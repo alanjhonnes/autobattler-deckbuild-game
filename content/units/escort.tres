@@ -12,6 +12,5 @@ id = &"Escort"
 weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
 title = "Escort"
-attack = 9
 max_health = 115
 basic_attack = ExtResource("2")

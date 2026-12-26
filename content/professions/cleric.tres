@@ -4,10 +4,13 @@
 [ext_resource type="Resource" path="res://content/weapons/scepter.tres" id="weapon"]
 [ext_resource type="Script" uid="uid://84m6kp03clnq" path="res://combat/definitions/weapon_definition.gd" id="weapon_type"]
 
+[ext_resource type="Resource" path="res://content/passives/clerics_blessing.tres" id="passive"]
+
 [resource]
 script = ExtResource("1")
 id = &"Cleric"
 title = "Cleric"
+passive = ExtResource("passive")
 default_weapon = ExtResource("weapon")
 weapons = Array[ExtResource("weapon_type")]([ExtResource("weapon")])
 attributes = PackedStringArray("Devotion", "Protection")

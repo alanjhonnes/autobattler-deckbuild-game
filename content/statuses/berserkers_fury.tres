@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+id = &"berserkers_fury"
+title = "Berserker's Fury"
+category = 4
+stacking = 1
+duration = 6.0
+report_expiry = true
+tint = Color(1,0.36,0.22,1)
+modifiers = {3: 0.3}

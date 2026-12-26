@@ -4,6 +4,7 @@ extends Resource
 @export var id: StringName
 @export var loadout: LoadoutPolicy
 @export var level_offset := 0
+var block_seed := ""
 var enemy_level := 1
 var opening_focus := -1
 @export var title: String

@@ -9,20 +9,12 @@ func resolve(context: EffectContext) -> void:
 	context.heal(amount)
 
 
-func tune(ranks: Dictionary) -> void:
-	if amount_scaling: amount = amount_scaling.apply(amount, ranks)
-
-
-func scaling_description() -> PackedStringArray:
-	var parts := PackedStringArray()
-	if amount_scaling: parts.append(amount_scaling.describe(amount))
-	return parts
-
+func scalable_values() -> Array[Value]:
+	return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v))]
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := super.validate()
 	if amount < 0: errors.append("invalid heal parameter")
-	if amount_scaling and not amount_scaling.valid(): errors.append("invalid amount scaling")
 	return errors
 
 
@@ -32,9 +24,3 @@ func describe() -> String:
 
 func parameters() -> Dictionary:
 	return {Parameter.AMOUNT: amount}
-
-
-func scaling_rules() -> Array[AttributeScaling]:
-	var result: Array[AttributeScaling] = []
-	if amount_scaling: result.append(amount_scaling)
-	return result

@@ -15,20 +15,12 @@ func relationships() -> Dictionary:
 	return {&"produces": status.id}
 
 
-func tune(ranks: Dictionary) -> void:
-	if reduction_scaling: reduction = reduction_scaling.apply(reduction, ranks)
-
-
-func scaling_description() -> PackedStringArray:
-	var parts := PackedStringArray()
-	if reduction_scaling: parts.append(reduction_scaling.describe(reduction))
-	return parts
-
+func scalable_values() -> Array[Value]:
+	return [Value.new(reduction, reduction_scaling, func(v: float): reduction = roundi(v))]
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := super.validate()
 	if reduction < 0: errors.append("invalid guard parameter")
-	if reduction_scaling and not reduction_scaling.valid(): errors.append("invalid reduction scaling")
 	return errors
 
 
@@ -42,9 +34,3 @@ func parameters() -> Dictionary:
 
 func referenced_statuses() -> Array[StatusDefinition]:
 	return [status]
-
-
-func scaling_rules() -> Array[AttributeScaling]:
-	var result: Array[AttributeScaling] = []
-	if reduction_scaling: result.append(reduction_scaling)
-	return result

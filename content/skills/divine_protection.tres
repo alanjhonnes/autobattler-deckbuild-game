@@ -1,0 +1,39 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/stance_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/divine_protection.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/statuses/divine_protection.tres" id="status"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[sub_resource type="Resource" id="Duration"]
+script = ExtResource("scale")
+weights = {&"Protection": 1.0}
+gain = 0.03333333333333333
+integer = false
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("effect")
+status = ExtResource("status")
+bonus_text = "35% chance to block a direct hit and its on-hit effects"
+duration_scaling = SubResource("Duration")
+
+[resource]
+script = ExtResource("script")
+id = &"divine_protection"
+title = "Divine Protection"
+profession = ExtResource("profession")
+targeting = SubResource("Self")
+targets_ally = true
+timing = 2
+cooldown = 18
+energy_cost = 5
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Effect")])

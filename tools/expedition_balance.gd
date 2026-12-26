@@ -41,12 +41,20 @@ func simulate(seed_id: int, hero: String, policy: String) -> void:
 			return
 		route.append(game.world.title(best))
 		if game.phase=="fight":
-			var simulation := BattleSimulation.new(game.battle(best),PriorityAI.new())
-			game.party.apply(simulation.state)
-			simulation.advance(180)
-			battles += 1
-			seconds += float(simulation.state.tick)/BattleState.HZ
-			if not game.resolve(simulation.state):
+			var previous: BattleState
+			for encounter in game.combat_route(best):
+				var simulation := BattleSimulation.new(encounter,PriorityAI.new())
+				if previous:
+					Run.Party.carry_between_fights(simulation.state,previous)
+				else:
+					game.party.apply(simulation.state)
+				simulation.advance(180)
+				previous = simulation.state
+				battles += 1
+				seconds += float(previous.tick)/BattleState.HZ
+				if previous.outcome != "Victory":
+					break
+			if not game.resolve(previous):
 				printerr("Timeout at ",best)
 				quit(1)
 				return

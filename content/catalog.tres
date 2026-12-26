@@ -88,6 +88,7 @@
 [ext_resource type="Resource" path="res://content/weapons/bombardier.tres" id="weapons_bombardier"]
 [ext_resource type="Resource" path="res://content/weapons/bow.tres" id="weapons_bow"]
 [ext_resource type="Resource" path="res://content/weapons/burrower.tres" id="weapons_burrower"]
+[ext_resource type="Resource" path="res://content/weapons/guard.tres" id="weapons_guard"]
 [ext_resource type="Resource" path="res://content/weapons/escort.tres" id="weapons_escort"]
 [ext_resource type="Resource" path="res://content/weapons/hammer.tres" id="weapons_hammer"]
 [ext_resource type="Resource" path="res://content/weapons/scepter.tres" id="weapons_scepter"]
@@ -98,16 +99,46 @@
 [ext_resource type="Resource" path="res://content/weapons/wand.tres" id="weapons_wand"]
 [ext_resource type="Resource" path="res://content/weapons/warden.tres" id="weapons_warden"]
 
+[ext_resource type="Resource" path="res://content/skills/lions_fortitude.tres" id="skills_lions_fortitude"]
+[ext_resource type="Resource" path="res://content/ai/lions_fortitude.tres" id="ai_lions_fortitude"]
+[ext_resource type="Resource" path="res://content/statuses/life_flask.tres" id="statuses_life_flask"]
+[ext_resource type="Resource" path="res://content/skills/life_flask.tres" id="skills_life_flask"]
+[ext_resource type="Resource" path="res://content/ai/life_flask.tres" id="ai_life_flask"]
+[ext_resource type="Resource" path="res://content/skills/replenishing_strike.tres" id="skills_replenishing_strike"]
+[ext_resource type="Resource" path="res://content/ai/replenishing_strike.tres" id="ai_replenishing_strike"]
+[ext_resource type="Resource" path="res://content/statuses/arcane_renewal.tres" id="statuses_arcane_renewal"]
+[ext_resource type="Resource" path="res://content/skills/arcane_renewal.tres" id="skills_arcane_renewal"]
+[ext_resource type="Resource" path="res://content/ai/arcane_renewal.tres" id="ai_arcane_renewal"]
+
+[ext_resource type="Resource" path="res://content/skills/berserkers_fury.tres" id="skills_berserkers_fury"]
+[ext_resource type="Resource" path="res://content/statuses/berserkers_fury.tres" id="statuses_berserkers_fury"]
+[ext_resource type="Resource" path="res://content/ai/berserkers_fury.tres" id="ai_berserkers_fury"]
+[ext_resource type="Resource" path="res://content/skills/hunters_fury.tres" id="skills_hunters_fury"]
+[ext_resource type="Resource" path="res://content/statuses/hunters_fury.tres" id="statuses_hunters_fury"]
+[ext_resource type="Resource" path="res://content/ai/hunters_fury.tres" id="ai_hunters_fury"]
+[ext_resource type="Resource" path="res://content/skills/divine_protection.tres" id="skills_divine_protection"]
+[ext_resource type="Resource" path="res://content/statuses/divine_protection.tres" id="statuses_divine_protection"]
+[ext_resource type="Resource" path="res://content/ai/divine_protection.tres" id="ai_divine_protection"]
+[ext_resource type="Resource" path="res://content/skills/iron_resolve.tres" id="skills_iron_resolve"]
+[ext_resource type="Resource" path="res://content/statuses/iron_resolve.tres" id="statuses_iron_resolve"]
+[ext_resource type="Resource" path="res://content/ai/iron_resolve.tres" id="ai_iron_resolve"]
+[ext_resource type="Resource" path="res://content/skills/arcane_acceleration.tres" id="skills_arcane_acceleration"]
+[ext_resource type="Resource" path="res://content/statuses/arcane_acceleration.tres" id="statuses_arcane_acceleration"]
+[ext_resource type="Resource" path="res://content/ai/arcane_acceleration.tres" id="ai_arcane_acceleration"]
+[ext_resource type="Resource" path="res://content/skills/dark_focus.tres" id="skills_dark_focus"]
+[ext_resource type="Resource" path="res://content/statuses/dark_focus.tres" id="statuses_dark_focus"]
+[ext_resource type="Resource" path="res://content/ai/dark_focus.tres" id="ai_dark_focus"]
+
 [resource]
 script = ExtResource("script")
 professions = Array[ExtResource("type_professions")]([ExtResource("professions_warrior"), ExtResource("professions_ranger"), ExtResource("professions_cleric"), ExtResource("professions_paladin"), ExtResource("professions_sorcerer"), ExtResource("professions_warlock")])
-weapons = Array[ExtResource("weapons_type")]([ExtResource("weapons_unarmed"), ExtResource("weapons_sword"), ExtResource("weapons_bow"), ExtResource("weapons_scepter"), ExtResource("weapons_hammer"), ExtResource("weapons_staff"), ExtResource("weapons_wand"), ExtResource("weapons_warden"), ExtResource("weapons_escort"), ExtResource("weapons_bombardier"), ExtResource("weapons_burrower")])
-statuses = Array[ExtResource("statuses_type")]([ExtResource("statuses_mark"), ExtResource("statuses_guard"), ExtResource("statuses_aegis"), ExtResource("statuses_poison"), ExtResource("statuses_sacred_ward"), ExtResource("statuses_arcane_barrier"), ExtResource("statuses_withering_hex")])
-skills = Array[ExtResource("type_skills")]([ExtResource("skills_basic_attack"), ExtResource("skills_raid"), ExtResource("skills_venom_strike"), ExtResource("skills_bite"), ExtResource("skills_venom_dart"), ExtResource("skills_execute"), ExtResource("skills_keen_strike"), ExtResource("skills_quick_strike"), ExtResource("skills_heavy_blow"), ExtResource("skills_sweep"), ExtResource("skills_charged_attack"), ExtResource("skills_barrage"), ExtResource("skills_fireball"), ExtResource("skills_mark"), ExtResource("skills_interrupt"), ExtResource("skills_silence"), ExtResource("skills_aegis"), ExtResource("skills_brace"), ExtResource("skills_heal"), ExtResource("skills_purify"), ExtResource("skills_rally"), ExtResource("skills_hammerfall"), ExtResource("skills_sacred_ward"), ExtResource("skills_arcane_barrier"), ExtResource("skills_flame_lance"), ExtResource("skills_withering_hex"), ExtResource("skills_life_drain")])
+weapons = Array[ExtResource("weapons_type")]([ExtResource("weapons_unarmed"), ExtResource("weapons_sword"), ExtResource("weapons_bow"), ExtResource("weapons_scepter"), ExtResource("weapons_hammer"), ExtResource("weapons_staff"), ExtResource("weapons_wand"), ExtResource("weapons_warden"), ExtResource("weapons_escort"), ExtResource("weapons_guard"), ExtResource("weapons_bombardier"), ExtResource("weapons_burrower")])
+statuses = Array[ExtResource("statuses_type")]([ExtResource("statuses_mark"), ExtResource("statuses_guard"), ExtResource("statuses_aegis"), ExtResource("statuses_poison"), ExtResource("statuses_sacred_ward"), ExtResource("statuses_arcane_barrier"), ExtResource("statuses_withering_hex"), ExtResource("statuses_life_flask"), ExtResource("statuses_arcane_renewal"), ExtResource("statuses_berserkers_fury"), ExtResource("statuses_hunters_fury"), ExtResource("statuses_divine_protection"), ExtResource("statuses_iron_resolve"), ExtResource("statuses_arcane_acceleration"), ExtResource("statuses_dark_focus")])
+skills = Array[ExtResource("type_skills")]([ExtResource("skills_basic_attack"), ExtResource("skills_raid"), ExtResource("skills_venom_strike"), ExtResource("skills_bite"), ExtResource("skills_venom_dart"), ExtResource("skills_execute"), ExtResource("skills_keen_strike"), ExtResource("skills_quick_strike"), ExtResource("skills_heavy_blow"), ExtResource("skills_sweep"), ExtResource("skills_charged_attack"), ExtResource("skills_barrage"), ExtResource("skills_fireball"), ExtResource("skills_mark"), ExtResource("skills_interrupt"), ExtResource("skills_silence"), ExtResource("skills_aegis"), ExtResource("skills_brace"), ExtResource("skills_heal"), ExtResource("skills_purify"), ExtResource("skills_rally"), ExtResource("skills_hammerfall"), ExtResource("skills_sacred_ward"), ExtResource("skills_arcane_barrier"), ExtResource("skills_flame_lance"), ExtResource("skills_withering_hex"), ExtResource("skills_life_drain"), ExtResource("skills_lions_fortitude"), ExtResource("skills_life_flask"), ExtResource("skills_replenishing_strike"), ExtResource("skills_arcane_renewal"), ExtResource("skills_berserkers_fury"), ExtResource("skills_hunters_fury"), ExtResource("skills_divine_protection"), ExtResource("skills_iron_resolve"), ExtResource("skills_arcane_acceleration"), ExtResource("skills_dark_focus")])
 units = Array[ExtResource("type_units")]([ExtResource("units_warrior"), ExtResource("units_ranger"), ExtResource("units_cleric"), ExtResource("units_warden"), ExtResource("units_escort"), ExtResource("units_bombardier"), ExtResource("units_burrower"), ExtResource("units_guard"), ExtResource("units_paladin"), ExtResource("units_sorcerer"), ExtResource("units_warlock")])
 encounters = Array[ExtResource("type_encounters")]([ExtResource("encounters_mark_and_execute"), ExtResource("encounters_bombardier"), ExtResource("encounters_burrowers"), ExtResource("encounters_shield_wall")])
-collectibles = Array[ExtResource("rule_type")]([ExtResource("entry_execute"), ExtResource("entry_interrupt"), ExtResource("entry_heal"), ExtResource("entry_mark"), ExtResource("entry_purify"), ExtResource("entry_aegis"), ExtResource("rule_sweep"), ExtResource("rule_brace"), ExtResource("rule_keen_strike"), ExtResource("rule_quick_strike"), ExtResource("rule_heavy_blow"), ExtResource("rule_venom_dart"), ExtResource("rule_rally"), ExtResource("rule_fireball"), ExtResource("rule_silence"), ExtResource("ai_hammerfall"), ExtResource("ai_sacred_ward"), ExtResource("ai_arcane_barrier"), ExtResource("ai_flame_lance"), ExtResource("ai_withering_hex"), ExtResource("ai_life_drain")])
+collectibles = Array[ExtResource("rule_type")]([ExtResource("entry_execute"), ExtResource("entry_interrupt"), ExtResource("entry_heal"), ExtResource("entry_mark"), ExtResource("entry_purify"), ExtResource("entry_aegis"), ExtResource("rule_sweep"), ExtResource("rule_brace"), ExtResource("rule_keen_strike"), ExtResource("rule_quick_strike"), ExtResource("rule_heavy_blow"), ExtResource("rule_venom_dart"), ExtResource("rule_rally"), ExtResource("rule_fireball"), ExtResource("rule_silence"), ExtResource("ai_hammerfall"), ExtResource("ai_sacred_ward"), ExtResource("ai_arcane_barrier"), ExtResource("ai_flame_lance"), ExtResource("ai_withering_hex"), ExtResource("ai_life_drain"), ExtResource("ai_lions_fortitude"), ExtResource("ai_life_flask"), ExtResource("ai_replenishing_strike"), ExtResource("ai_arcane_renewal"), ExtResource("ai_berserkers_fury"), ExtResource("ai_hunters_fury"), ExtResource("ai_divine_protection"), ExtResource("ai_iron_resolve"), ExtResource("ai_arcane_acceleration"), ExtResource("ai_dark_focus")])
 starting_knowledge = PackedStringArray("execute", "interrupt", "heal", "rally", "fireball", "silence", "mark")
-reserve = Array[ExtResource("rule_type")]([ExtResource("rule_sweep"), ExtResource("rule_brace"), ExtResource("rule_keen_strike"), ExtResource("rule_quick_strike"), ExtResource("rule_heavy_blow"), ExtResource("rule_venom_dart"), ExtResource("rule_rally"), ExtResource("rule_fireball"), ExtResource("rule_silence"), ExtResource("ai_hammerfall"), ExtResource("ai_sacred_ward"), ExtResource("ai_arcane_barrier"), ExtResource("ai_flame_lance"), ExtResource("ai_withering_hex"), ExtResource("ai_life_drain")])
+reserve = Array[ExtResource("rule_type")]([ExtResource("rule_sweep"), ExtResource("rule_brace"), ExtResource("rule_keen_strike"), ExtResource("rule_quick_strike"), ExtResource("rule_heavy_blow"), ExtResource("rule_venom_dart"), ExtResource("rule_rally"), ExtResource("rule_fireball"), ExtResource("rule_silence"), ExtResource("ai_hammerfall"), ExtResource("ai_sacred_ward"), ExtResource("ai_arcane_barrier"), ExtResource("ai_flame_lance"), ExtResource("ai_withering_hex"), ExtResource("ai_life_drain"), ExtResource("ai_berserkers_fury"), ExtResource("ai_hunters_fury"), ExtResource("ai_divine_protection"), ExtResource("ai_iron_resolve"), ExtResource("ai_arcane_acceleration"), ExtResource("ai_dark_focus")])
 loadout = ExtResource("loadout")
 progression = ExtResource("progression")

@@ -226,6 +226,8 @@ func _rows() -> int:
 func _description(event: BattleEvent) -> String:
 	var name := state.units[event.target_id].display_name
 	match event.kind:
+		BattleEvent.PASSIVE:
+			return event.skill + "   ·   " + event.detail
 		BattleEvent.QUEUED:
 			return "Queued " + event.skill + " → " + (event.detail if event.detail else name)
 		BattleEvent.DROPPED:
@@ -241,9 +243,13 @@ func _description(event: BattleEvent) -> String:
 			var prefix := "Manual   ·   " if event.manual else ""
 			return prefix + event.skill + " begins" + ("   ·   Spent " + " + ".join(costs) if costs else "")
 		BattleEvent.HIT:
+			if not event.landed and event.blocked:
+				return "%s blocks %s (%d damage)" % [name, event.skill, event.blocked]
 			var description := "%s hits %s for %d" % [event.skill,name,event.amount]
 			if event.blocked:
 				description += "   ·   %d blocked" % event.blocked + (" by " + ", ".join(event.mitigations.map(func(m: Dictionary): return m.status_title)))
+			if event.armor_prevented:
+				description += "   ·   %d absorbed by armor" % event.armor_prevented
 			if event.bonus:
 				description += "   ·   +%d bonus" % event.bonus
 			if event.detail:
@@ -264,7 +270,7 @@ func _description(event: BattleEvent) -> String:
 		BattleEvent.INTERRUPT:
 			return "%s interrupts %s’s %s" % [event.skill,name,event.detail]
 		BattleEvent.STATUS:
-			return "%s applied to %s" % [event.detail,name]
+			return "%s applied to %s" % [event.detail,name] + ("   ·   " + event.skill if event.passive else "")
 		BattleEvent.DEFEAT:
 			return name + " defeated"
 		BattleEvent.CANCEL:
@@ -282,8 +288,6 @@ func _result() -> void:
 		$Result.draw_rect(Rect2(422,85,436,height),GOLD,false,1)
 		var title := state.outcome
 		var note := "Battle complete   ·   R to restart"
-		if expedition:
-			note = "Expedition   ·   Battle resolved"
 		if stage_count > 1:
 			if state.outcome == "Defeat":
 				note = "Route ended   ·   R to restart"
@@ -293,6 +297,14 @@ func _result() -> void:
 			else:
 				title = "Route complete"
 				note = "%d victories   ·   R to restart" % stage_count
+		if expedition:
+			if state.outcome == "Defeat":
+				note = "Expedition ended"
+			elif next_title:
+				title = "Fight cleared"
+			else:
+				title = "Location cleared"
+				note = "%d fights won" % stage_count
 		$Result.label(422,126,title,32,GOLD,true,436,HORIZONTAL_ALIGNMENT_CENTER)
 		$Result.label(422,155,note,15,IVORY,false,436,HORIZONTAL_ALIGNMENT_CENTER)
 		if previous:
@@ -315,7 +327,10 @@ func _draw() -> void:
 		draw_line(Vector2(47-9*d,39),Vector2(47-2*d,46),GOLD,2,true)
 	label(86,35,state.title,24,IVORY,true)
 	var phase := "APPROACHING" if walking else "ENCOUNTER"
-	label(87,57,"E X P E D I T I O N" if expedition else ("%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E"),12,GOLD)
+	var caption := "%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E"
+	if expedition:
+		caption = "EXPEDITION   ·   %s   %d / %d" % ["APPROACHING" if walking else "FIGHT",stage_index+1,stage_count]
+	label(87,57,caption,12,GOLD)
 	var hint := "Click an enemy to focus"
 	if state.focus_id >= 0:
 		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"

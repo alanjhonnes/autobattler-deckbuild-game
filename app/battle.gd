@@ -172,14 +172,17 @@ func _load_stage() -> void:
 	var previous := battle.state if stage > 0 and not adventure else null
 	battle = BattleSimulation.new(encounter,PriorityAI.new())
 	if expedition_party:
-		expedition_party.apply(battle.state)
+		if previous:
+			expedition_party.carry_between_fights(battle.state,previous)
+		else:
+			expedition_party.apply(battle.state)
 	if knowledge:
 		battle.skill_resolved.connect(_resolved)
 	if adventure:
 		adventure.apply_resources(battle.state)
 		$BattleView.adventure = adventure
 		$BattleView.reward_text = ""
-	elif previous:
+	elif previous and not expedition_party:
 		battle.state.carry_party_from(previous)
 	$BattleView.set_stage(stage,route,_arena_for(stage+1) if route else preview_arena)
 	$BattleView.bind(battle.state, last_results.get(encounter.id, {}))
@@ -281,7 +284,7 @@ func _process(delta: float) -> void:
 				return
 			$BattleView.finish(remaining)
 			last_results[encounter.id] = $BattleView/Performance.summary()
-			if expedition_party:
+			if expedition_party and (battle.state.outcome != "Victory" or stage + 1 >= route.size()):
 				pause_button.disabled = true
 				expedition_result.emit(battle.state)
 				return

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const CATALOG = preload("res://content/catalog.tres")
-const VERSION := 3
+const VERSION := 4
 var primary_locked := false
 var original: Dictionary[String, CombatantDefinition] = {}
 var templates: Dictionary[StringName, CombatantDefinition] = {}
@@ -24,6 +24,47 @@ var rules: Dictionary[StringName, SkillRule] = {}
 var formation: Array[String] = []
 var reserved: Array[StringName] = []
 var bars: Dictionary = {}
+# Passive copies have a stable origin, independent of their current owner.
+var passive_pool: Dictionary[String, StringName] = {}
+var passive_slots: Dictionary[String, String] = {}
+
+func grant_passive(hero: String) -> bool:
+	var copy := "hero/" + hero
+	if not builds.has(hero) or passive_pool.has(copy): return false
+	passive_pool[copy] = builds[hero].primary.id
+	if not passive_slots.has(hero): equip_passive(hero, copy)
+	return true
+
+func passive_owner(copy: String) -> String:
+	for hero in passive_slots:
+		if passive_slots[hero] == copy: return hero
+	return ""
+
+func passive_options(hero: String) -> Array[String]:
+	var options: Array[String] = [""]
+	for copy in passive_pool:
+		if passive_pool[copy] == builds[hero].primary.id:
+			options.append(copy)
+	return options
+
+func passive_labels(hero: String) -> Array[String]:
+	var labels: Array[String] = ["Empty"]
+	for copy in passive_options(hero):
+		if copy.is_empty(): continue
+		var holder := passive_owner(copy)
+		var title := builds[hero].primary.passive.title
+		if holder and holder != hero: title += "  ·  Take from " + hero_name(holder)
+		elif not holder: title += "  ·  Available"
+		labels.append(title)
+	return labels
+
+func equip_passive(hero: String, copy: String) -> bool:
+	if not builds.has(hero) or copy not in passive_options(hero): return false
+	passive_slots.erase(hero)
+	if copy:
+		passive_slots.erase(passive_owner(copy))
+		passive_slots[hero] = copy
+	return true
 
 
 func _init(encounter: EncounterDefinition, content: ContentCatalog = CATALOG) -> void:
@@ -88,10 +129,16 @@ func reset() -> void:
 	formation.clear()
 	bars.clear()
 	builds.clear()
+	passive_pool.clear()
+	passive_slots.clear()
 	for key in roster:
 		builds[key] = Build.new(roster[key].primary, catalog.professions)
 		formation.append(key)
 		bars[key] = defaults[key].duplicate()
+		grant_passive(key)
+	for profession in catalog.professions:
+		if profession.id not in passive_pool.values():
+			passive_pool["reserve/" + String(profession.id)] = profession.id
 
 
 func owner(id: StringName) -> String:
@@ -116,6 +163,11 @@ func set_primary(hero: String, id: StringName) -> bool:
 		return false
 	roster[hero] = base
 	builds[hero].change_primary(base.primary)
+	passive_slots.erase(hero)
+	for copy in passive_options(hero):
+		if copy and not passive_owner(copy):
+			equip_passive(hero, copy)
+			break
 	_release_incompatible(hero)
 	# Only take unclaimed copies. Retain player priorities and manual flags.
 	for starter in base.priorities:
@@ -210,6 +262,7 @@ func snapshot() -> EncounterDefinition:
 		unit.instance_id = StringName(hero)
 		unit.title = hero_name(hero)
 		unit.copy_ids.assign(bars[hero])
+		unit.passive = build.primary.passive if passive_slots.has(hero) else null
 		var order: Array[SkillRule] = []
 		for id in bars[hero]:
 			var rule := rules[id].duplicate() as SkillRule
@@ -252,13 +305,13 @@ func serialize() -> Dictionary:
 	var identities := {}
 	for key in copies:
 		identities[String(key)] = String(copies[key].rule.skill.id)
-	return {"version":VERSION, "copies":identities, "level":level, "professions": choices, "reserved": reserved.duplicate(), "opening_focus": opening_focus, "encounter": String(encounters[encounter_index].id), "formation": formation.duplicate(), "bars": bars.duplicate(true)}
+	return {"version":VERSION, "passives":passive_slots.duplicate(), "copies":identities, "level":level, "professions": choices, "reserved": reserved.duplicate(), "opening_focus": opening_focus, "encounter": String(encounters[encounter_index].id), "formation": formation.duplicate(), "bars": bars.duplicate(true)}
 
 
-func restore(data: Variant) -> bool:
+func restore(data: Variant, include_reserves := true) -> bool:
 	if not data is Dictionary or not data.get("formation") is Array or not data.get("bars") is Dictionary:
 		return false
-	if (data.get("version") != 2 and data.get("version") != VERSION) or not data.get("copies") is Dictionary:
+	if (data.get("version") != 2 and data.get("version") != 3 and data.get("version") != VERSION) or not data.get("copies") is Dictionary:
 		return false
 	var next_rules: Dictionary[StringName, SkillRule] = {}
 	var next_copies: Dictionary[StringName, SkillCopy] = {}
@@ -274,7 +327,7 @@ func restore(data: Variant) -> bool:
 			return false
 		next_rules[StringName(key)] = preset
 		next_copies[StringName(key)] = SkillCopy.new(StringName(key), preset)
-	if data.version == 2:
+	if include_reserves and data.version < VERSION:
 		# Existing parties gain the new reserve skills without changing bars.
 		for key in starting_rules:
 			if not next_rules.has(key):
@@ -325,6 +378,15 @@ func restore(data: Variant) -> bool:
 				return false
 			next[hero].append(id)
 			seen[id] = true
+	var selected: Dictionary[String, String] = {}
+	var equipped = data.get("passives", {})
+	if not equipped is Dictionary: return false
+	for hero in equipped:
+		if not hero is String or not candidates.has(hero): return false
+		var copy = equipped[hero]
+		if not copy is String or not passive_pool.has(copy) or copy in selected.values(): return false
+		if passive_pool[copy] != candidates[hero].primary.id: return false
+		selected[hero] = copy
 	var manual: Array[StringName] = []
 	var saved = data.get("reserved", [])
 	if not saved is Array:
@@ -345,6 +407,7 @@ func restore(data: Variant) -> bool:
 	rules = next_rules
 	copies = next_copies
 	builds = candidates
+	passive_slots = selected
 	reserved = manual
 	encounter_index = next_encounter
 	opening_focus = -1

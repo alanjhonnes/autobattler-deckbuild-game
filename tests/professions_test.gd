@@ -4,7 +4,39 @@ const Setup = preload("res://party/party_setup.gd")
 const RAID = preload("res://content/encounters/bombardier.tres")
 
 
+func test_weapon_damage(t) -> void:
+	var sword := preload("res://content/weapons/sword.tres")
+	var hammer := preload("res://content/weapons/hammer.tres")
+	for weapon in Setup.CATALOG.weapons:
+		if weapon != hammer:
+			t.check(weapon.attack_damage < hammer.attack_damage, "hammer hits hardest vs " + weapon.title)
+		if weapon != sword:
+			t.check(weapon.attack_damage / weapon.attack_time < sword.attack_damage / sword.attack_time, "sword leads DPS vs " + weapon.title)
+	var setup := Setup.new(t.ENCOUNTER)
+	setup.set_secondary("Warrior", "Ranger")
+	setup.equip("Warrior", &"keen_strike", 0)
+	setup.builds.Warrior.adjust("Tactics", 1)
+	for level in [1, 20]:
+		setup.set_level(level)
+		for choice in ["Bow", "Two-handed sword"]:
+			setup.set_weapon("Warrior", choice)
+			var state := BattleState.new(setup.snapshot())
+			var actor := state.units[0]
+			var target := state.units[3]
+			var expected := 15 if choice == "Bow" else 20
+			var context := EffectContext.new(0, actor, target, actor.definition.basic_attack, [])
+			actor.definition.basic_attack.effects[0].resolve(context)
+			t.check(context.damage == expected, "basic hit follows equipment across levels")
+			target.apply_status(preload("res://content/statuses/mark.tres"), 0)
+			var keen := actor.loadout.slots[0].definition
+			context = EffectContext.new(1, actor, target, keen, [])
+			keen.effects[0].resolve(context)
+			t.check(context.damage == expected + (19 if choice == "Bow" else 25), "marked bonus uses weapon and Tactics")
+			t.check(target.has_status(&"Mark"), "Keen Strike preserves Mark")
+
+
 func run(t) -> bool:
+	test_weapon_damage(t)
 	test_primaries(t)
 	test_new_skills(t)
 	var setup := Setup.new(t.ENCOUNTER)

@@ -5,7 +5,7 @@
 
 [ext_resource type="Resource" path="res://content/actors/escort.tres" id="appearance"]
 
-[ext_resource type="Resource" path="res://content/weapons/escort.tres" id="weapon"]
+[ext_resource type="Resource" path="res://content/weapons/guard.tres" id="weapon"]
 
 [resource]
 script = ExtResource("1")
@@ -14,5 +14,4 @@ id = &"Guard"
 title = "Guard"
 appearance = ExtResource("appearance")
 max_health = 36
-attack = 3
 basic_attack = ExtResource("2")

@@ -82,7 +82,11 @@ func _interruption() -> void:
 	check(_count(field.pulses,&"claw") == 1 and field.pulses.back().event.blocked > 0,"poison application and shielded hit share a burst")
 	_advance_to(316)
 	check(_count(field.pulses,&"spiral") == 1,"successful cleanse")
-	_advance_to(454)
+	# Trigger healing independently of the front hero's armor and incoming damage.
+	view.state.units[0].health -= 30
+	for tick in range(317, 500):
+		_advance_to(tick)
+		if _count(field.pulses,&"bloom"): break
 	check(_count(field.pulses,&"bloom") == 1,"heal resolves")
 	scene._process(90)
 	check(field.lit == 0 and field.pulses.is_empty() and field.shots.is_empty(),"completed battle has no frozen flashes")

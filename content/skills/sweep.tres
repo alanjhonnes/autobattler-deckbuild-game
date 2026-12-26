@@ -17,7 +17,7 @@ weights = Dictionary[StringName, float]({
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-amount = 24
+weapon_percent = 120
 amount_scaling = SubResource("Scale_0_amount")
 
 [sub_resource type="Resource" id="Targeting"]

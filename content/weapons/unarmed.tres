@@ -7,6 +7,7 @@
 script = ExtResource("script")
 id = &"unarmed"
 title = "Unarmed"
+attack_damage = 8
 attack_time = 1.6
 shape = 6
 visual = ExtResource("visual")

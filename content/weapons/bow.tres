@@ -7,6 +7,7 @@
 script = ExtResource("script")
 id = &"Bow"
 title = "Bow"
+attack_damage = 15
 attack_time = 1.3
 shape = 1
 ranged = true

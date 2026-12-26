@@ -17,4 +17,18 @@ func run(t) -> bool:
 	for i in 90:
 		other.advance()
 	t.check(other.energy == other.definition.max_energy, "capped regen")
+	var expected := {
+		"Warrior": [90, 2, 53], "Paladin": [100, 2, 50], "Ranger": [70, 3, 59],
+		"Cleric": [50, 4, 67], "Sorcerer": [50, 4, 67], "Warlock": [50, 4, 67],
+	}
+	var templates := preload("res://content/catalog.tres").playable()
+	for hero in expected:
+		var unit := CombatantState.new(templates[hero], 0, false)
+		unit.energy = 0
+		for tick in BattleState.HZ:
+			unit.advance()
+		t.check(is_equal_approx(unit.energy, expected[hero][1]), hero + " energy per second")
+		var incoming := EffectContext.new(0, first, unit, first.definition.basic_attack, [])
+		var hit := incoming.hit(75, 25, &"")
+		t.check(unit.definition.armor == expected[hero][0] and hit.amount == expected[hero][2], hero + " armor on combined hit")
 	return true

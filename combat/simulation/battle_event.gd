@@ -5,6 +5,7 @@ const START := &"start"
 const QUEUED := &"queued"
 const DROPPED := &"dropped"
 const HIT := &"hit"
+const PASSIVE := &"passive"
 const HEAL := &"heal"
 const STATUS := &"status"
 const PROTECT := &"protect"
@@ -25,6 +26,7 @@ var skill_id: StringName
 var status_id: StringName
 var status_title := ""
 var landed := true
+var passive := false
 var applied := true
 var refreshed := false
 var mitigations: Array[Dictionary] = []
@@ -34,6 +36,9 @@ var amount := 0
 var bonus := 0
 var manual := false
 var guard_used := false
+var raw_damage := 0
+var overkill := 0
+var armor_prevented := 0
 var blocked := 0
 var protection_source := -1
 var guard_blocked := 0
@@ -52,5 +57,19 @@ func _init(time: int, actor: int, target: int, title: String, type: StringName, 
 	kind = type
 
 
+func capture_hit(result: HitResult) -> void:
+	landed = result.landed
+	raw_damage = result.raw_damage()
+	amount = result.amount
+	bonus = result.bonus if landed else 0
+	blocked = result.blocked
+	armor_prevented = result.armor_prevented
+	overkill = result.overkill
+	guard_used = result.guard_used
+	guard_blocked = result.guard_blocked
+	protection_source = result.protection_source
+	mitigations = result.mitigations.duplicate(true)
+
+
 func values() -> Array:
-	return [tick, actor_id, target_id, skill, kind, amount, bonus, blocked, protection_source, guard_blocked, manual, guard_used, detail, energy, adrenaline]
+	return [tick, actor_id, target_id, skill, kind, amount, bonus, blocked, armor_prevented, protection_source, guard_blocked, manual, guard_used, detail, energy, adrenaline, landed]

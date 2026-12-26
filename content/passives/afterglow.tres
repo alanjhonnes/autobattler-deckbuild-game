@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+id = &"afterglow"
+title = "Afterglow"
+mechanic = 4
+amount = 2

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Strength": 1.0
+})
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("effect")
+amount = 30
+amount_scaling = SubResource("Magnitude")
+
+[resource]
+script = ExtResource("script")
+id = &"lions_fortitude"
+title = "Lion's Fortitude"
+profession = ExtResource("profession")
+targeting = SubResource("Self")
+targets_ally = true
+timing = 2
+cooldown = 10
+adrenaline_cost = 3
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Effect")])

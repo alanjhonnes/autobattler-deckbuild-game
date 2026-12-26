@@ -10,9 +10,11 @@ const Inspect = preload("res://app/inspect.gd")
 const Icon = preload("res://party/skill_icon.gd")
 var state: BattleState
 var hero: CombatantState
+var _preview_revision := -1
 var aiming := -1
 var controls: Array[Button] = []
 var cancel: Button
+var passive_label: Label
 var message := ""
 var until := 0
 var failed := false
@@ -33,6 +35,9 @@ func _ready() -> void:
 	skills.hide()
 	cancel = button(skills,"Cancel","Clear queue",Rect2(8,0,228,34),cancel_selection)
 	cancel.focus_mode = FOCUS_NONE
+	passive_label = caption(skills, "", Rect2(10, 0, 224, 28), GOLD, 13)
+	passive_label.mouse_filter = MOUSE_FILTER_STOP
+	passive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _create_controls(count: int) -> void:
@@ -68,10 +73,18 @@ func select_hero(id: int) -> void:
 		return
 	hero = state.units[id]
 	cancel.position.y = 8+hero.definition.priorities.size()*58
+	var passive := hero.loadout.passive
+	passive_label.visible = passive != null
+	if passive:
+		passive_label.position.y = cancel.position.y
+		passive_label.text = "Passive   ·   " + passive.title
+		Inspect.hint(passive_label, passive.title, passive.describe())
+		cancel.position.y += 32
 	skills.size.y = cancel.position.y+42
 	message = ""
 	aiming = -1
 	selection_changed.emit()
+	_preview_revision = -1
 	for i in controls.size():
 		var item := controls[i]
 		item.visible = i < hero.definition.priorities.size()
@@ -82,7 +95,6 @@ func select_hero(id: int) -> void:
 		item.get_child(0).visual = skill.visual
 		item.get_child(0).queue_redraw()
 		item.get_child(1).text = skill.title
-		Inspect.bind(item,Inspect.Content.describe(skill,hero.definition,rule,rule.manual_only,"Equipped by " + hero.definition.title))
 	refresh()
 
 
@@ -99,6 +111,9 @@ func refresh() -> void:
 		var item := controls[i]
 		var slot := hero.loadout.get_slot(i)
 		var skill := slot.definition
+		if _preview_revision != hero.stats.revision:
+			var rule := hero.definition.priorities[i]
+			Inspect.bind(item, Inspect.Content.describe(skill, hero.definition, rule, rule.manual_only, "Equipped by " + hero.definition.title, hero.stats))
 		var cost := PackedStringArray()
 		if skill.energy_cost:
 			cost.append("%d EN" % skill.energy_cost)
@@ -106,7 +121,8 @@ func refresh() -> void:
 			cost.append("%d ADR" % skill.adrenaline_cost)
 		var note := " + ".join(cost) if cost else "Free"
 		if slot.remaining:
-			note = "%.1fs" % (slot.remaining/float(BattleState.HZ))
+			var eta := hero.stats.cooldown_seconds(slot.work_remaining)
+			note = "%.1fs" % eta if is_finite(eta) else "Paused"
 		elif hero.action and hero.action.slot == slot:
 			note = "Active"
 		if hero.definition.priorities[i].manual_only:
@@ -121,6 +137,7 @@ func refresh() -> void:
 		if item.get_meta("selected",false) != selected:
 			item.set_meta("selected",selected)
 			style(item,false,selected)
+	_preview_revision = hero.stats.revision
 	cancel.disabled = aiming < 0 and not hero.pending
 	cancel.text = "Cancel aim" if aiming >= 0 else "Clear queue"
 	queue_redraw()
@@ -176,7 +193,7 @@ func cancel_selection() -> void:
 func _draw() -> void:
 	if not hero:
 		return
-	var hint := "%s   ·   %d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [hero.display_name,floori(hero.energy),hero.definition.max_energy]
+	var hint := "%s   ·   %d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [hero.display_name,floori(hero.energy),hero.max_energy]
 	var tint := MUTED
 	if aiming >= 0:
 		var skill := hero.loadout.get_slot(aiming).definition

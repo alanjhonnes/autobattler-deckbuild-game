@@ -29,6 +29,7 @@ var count := 32
 var difficulty := 0
 var flags := []
 var starter := "Warrior"
+var starting_secondary := ""
 var extra := ""
 var scroll := 0
 var loadout_scroll := 0
@@ -184,18 +185,30 @@ func _setup() -> void:
 	for id in Run.CLASSES:
 		if id in Run.STARTERS or id in game.profile:
 			options.append(id)
-	_options(left,options,starter,func(s): starter = s; extra = ""; _render())
-	var temp := Run.Party.new()
-	temp.recruit(starter)
-	_text(left,"Starting skills   ·   " + _bar(temp.setup,starter),DIM)
+	_options(left,options,starter,func(s): starter = s; starting_secondary = ""; extra = ""; _render())
+	var schools := game.starting_secondaries(starter)
+	if starting_secondary not in schools:
+		starting_secondary = ""
+	if schools:
+		_text(left,"SECONDARY PROFESSION",MINT,13)
+		_options(left,["None"] + schools,starting_secondary if starting_secondary else "None",func(s):
+			starting_secondary = "" if s == "None" else s
+			extra = ""
+			_render())
+	var temp := game.starting_party(starter, starting_secondary)
 	var keys := [""]
 	keys.append_array(game.starting_skills(temp,starter))
+	if extra not in keys:
+		extra = ""
 	var picks := ["Standard loadout"]
 	for key in keys.slice(1):
-		picks.append(temp.skills[key].skill.title)
+		var spare := " (spare copy)" if key == Run.STARTER_HEALS.get(starter, "") else ""
+		picks.append(temp.skills[key].skill.title + spare)
 	if picks.size()>1:
 		_text(left,"DISCOVERED SKILL",MINT,13)
-		_options(left,picks,picks[maxi(0,keys.find(extra))],func(s): extra = keys[picks.find(s)])
+		_options(left,picks,picks[keys.find(extra)],func(s): extra = keys[picks.find(s)]; _render())
+	game.apply_legacy(temp, starter, extra)
+	_text(left,"Starting skills   ·   " + _bar(temp.setup,starter),DIM)
 	_text(mid,"Choose challenges",GOLD,27)
 	_text(mid,"Each challenge expands reward choices. Ancient Power counts after a guardian victory.",DIM)
 	for i in 5:
@@ -234,7 +247,7 @@ func _toggle(i: int) -> void:
 	_render()
 
 func _begin() -> void:
-	game.start(config_seed,count,difficulty,flags,starter,extra)
+	game.start(config_seed,count,difficulty,flags,starter,extra,starting_secondary)
 	selected = -1
 	inspected = starter
 	_save()
@@ -295,7 +308,12 @@ func _select(id: int) -> void:
 			_text(side,"%s   ·   +%d%% power" % [World.DIFFICULTY[world.difficulty],9*world.difficulty],DIM,14)
 		if site.kind == "Boss" and id != world.boss and 3 in world.mods:
 			_text(side,"Ancient Power   ·   +30% guardian power",RED,15)
-		_text(side,Run.Encounters.scout(game.battle(id)),PALE,15)
+		var stages := game.combat_route(id)
+		_text(side,"%d fights in this arena" % stages.size(),MINT,17)
+		for index in stages.size():
+			var encounter: EncounterDefinition = stages[index]
+			_text(side,"%d / %d   ·   %s" % [index+1,stages.size(),encounter.title],GOLD,15)
+			_text(side,Run.Encounters.scout(encounter),PALE,15)
 	elif site.kind == "Camp":
 		_text(side,"Restore the whole roster, reset cooldowns and swap reserves. One visit only.")
 	elif site.kind == "Event":
@@ -328,7 +346,7 @@ func _battle() -> void:
 	ui.hide()
 	fight = BATTLE.instantiate()
 	fight.expedition_party = game.party
-	fight.encounter = game.battle(game.node)
+	fight.route = game.combat_route(game.node)
 	fight.preview_arena = preload("res://content/arenas/forest.tres") if game.commitment.arena == "forest" else preload("res://content/arenas/waystation.tres")
 	if game.commitment.arena == "ashlands":
 		var ash := preload("res://content/arenas/waystation.tres").duplicate()
@@ -406,7 +424,7 @@ func _summary() -> void:
 			var names := PackedStringArray()
 			for rule in candidate.priorities:
 				names.append(rule.skill.title)
-			_text(box,", ".join(names),DIM,14)
+			_text(box,", ".join(names) + "   ·   Passive " + candidate.primary.passive.title,DIM,14)
 		elif option.begins_with("Take "):
 			var skill: SkillDefinition = game.party.skills[option.get_slice(" ",1)].skill
 			_text(box,skill.profession.title if skill.profession else "All professions",DIM,14)
@@ -450,7 +468,7 @@ func _party() -> void:
 		for hero in setup.formation:
 			if (hero in roster.active) != (group == "ACTIVE"):
 				continue
-			var hp: int = setup.roster[hero].max_health + (setup.level-1)*setup.TABLE.health_gain
+			var hp: int = setup.builds[hero].stats_for(setup.roster[hero]).max_health
 			var health: int = int(roster.vitals.get(hero,[hp])[0])
 			_action(left,"%s    %d / %d" % [setup.hero_name(hero),health,hp],_inspect.bind(hero),hero == inspected)
 	left.get_parent().set_deferred("scroll_vertical",scroll)
@@ -471,6 +489,9 @@ func _party() -> void:
 	for weapon in build.weapon_options():
 		weapons.append(String(weapon.id))
 	_options(mid,weapons,String(build.equipped.id),_weapon)
+	var stats := build.stats_for(setup.roster[inspected])
+	_text(mid,stats.attack_summary(),DIM,13)
+	_text(mid,"%d armor   ·   +%d energy/s" % [stats.get_value(CombatStat.Type.ARMOR), stats.get_value(CombatStat.Type.ENERGY_REGEN)],DIM,13)
 	_text(mid,"Attributes   ·   %d points free" % build.remaining(),MINT)
 	for key in build.attributes():
 		var row := _row(mid)
@@ -479,6 +500,15 @@ func _party() -> void:
 			var btn := _action(row,"−" if delta<0 else "+",_rank.bind(key,delta))
 			btn.size_flags_horizontal = SIZE_SHRINK_END
 			btn.custom_minimum_size.x = 42
+	_text(mid,"PASSIVE",GOLD,13)
+	var options := setup.passive_options(inspected)
+	if options.size() == 1:
+		_text(mid,"Empty   ·   Defeat a guardian to earn " + build.primary.passive.title + ".",DIM,14)
+	else:
+		var picker := preload("res://party/passive_picker.gd").new(setup, inspected, _save)
+		picker.custom_minimum_size.y = 38
+		mid.add_child(picker)
+	_text(mid,build.primary.passive.describe(),DIM,14)
 	_text(mid,"SKILL PRIORITY",DIM,13)
 	for key in setup.bars[inspected]:
 		var row := _row(mid)

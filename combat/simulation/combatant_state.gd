@@ -10,6 +10,17 @@ class Pending:
 		target_id = recipient
 
 
+const Stats = preload("res://combat/simulation/stat_resolver.gd")
+const Stat = CombatStat.Type
+var stats: Stats
+var max_health: int:
+	get: return stats.max_health
+var max_energy: int:
+	get: return stats.max_energy
+var max_adrenaline: int:
+	get: return stats.max_adrenaline
+
+var block_rng := RandomNumberGenerator.new()
 var pending: Pending
 var definition: CombatantDefinition
 var display_name: String
@@ -33,13 +44,17 @@ func _init(data: CombatantDefinition, index: int, enemy: bool) -> void:
 	display_name = data.title
 	id = index
 	hostile = enemy
-	health = data.max_health
-	energy = data.max_energy
+	stats = Stats.new(data, statuses)
+	health = max_health
+	energy = max_energy
 	var skills: Array[SkillDefinition] = []
 	for rule in data.priorities:
 		skills.append(rule.skill)
 	skills.append(data.basic_attack)
 	loadout = UnitSkillLoadout.new(skills)
+	loadout.passive = data.passive
+	if loadout.passive:
+		reactions.append(preload("res://combat/simulation/passive_reaction.gd").new(loadout.passive, id))
 	for i in loadout.slots.size():
 		if i < data.copy_ids.size():
 			loadout.slots[i].binding_id = StringName("copy/" + String(data.copy_ids[i]))
@@ -50,7 +65,7 @@ func _init(data: CombatantDefinition, index: int, enemy: bool) -> void:
 
 
 func health_ratio() -> float:
-	return float(health) / definition.max_health
+	return float(health) / max_health
 
 
 func has_status(id: StringName) -> bool:
@@ -69,6 +84,13 @@ func in_category(category: StatusDefinition.Category) -> Array[StatusInstance]:
 func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
 	var duration := data.duration if seconds < 0 else seconds
+	if data.category == StatusDefinition.Category.STANCE:
+		if source != id or duration <= 0: return result
+		for stance in in_category(StatusDefinition.Category.STANCE):
+			if stance.definition.id != data.id:
+				statuses.erase(stance)
+			else:
+				stance.elapsed = 0
 	if data.stacking != StatusDefinition.Stacking.INDEPENDENT:
 		for existing in statuses:
 			if existing.definition.id == data.id:
@@ -84,28 +106,47 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 	status_sequence += 1
 	result.instance = StatusInstance.new(data, source, potency, duration, status_sequence)
 	statuses.append(result.instance)
+	_stats_changed()
 	result.applied = true
 	return result
 
 
-func remove_status(id: StringName) -> void:
-	for i in range(statuses.size()-1, -1, -1):
-		if statuses[i].definition.id == id: statuses.remove_at(i)
+func remove_status(identity: StringName) -> void:
+	for status in statuses.duplicate():
+		if status.definition.id == identity: remove_instance(status)
 
 
-func stat(key: CombatStat.Type, base: float) -> float:
-	var result := base
-	for status in statuses:
-		result += float(status.definition.modifiers.get(key, 0.0))
-	return result
+func remove_instance(status: StatusInstance) -> void:
+	statuses.erase(status)
+	_stats_changed()
+
+
+func _stats_changed() -> void:
+	stats.invalidate()
+	# Increasing capacity never grants resources. A lower cap discards only excess.
+	health = mini(health, max_health)
+	energy = minf(energy, max_energy)
+	adrenaline = mini(adrenaline, max_adrenaline)
+
+
+func ordered_statuses() -> Array[StatusInstance]:
+	var ordered := statuses.duplicate()
+	if ordered.size() > 1: ordered.sort_custom(StatusInstance.before)
+	return ordered
 
 
 func notify(hook: CombatReaction.Hook, context: EffectContext, result: Variant = null) -> void:
+	if reactions.is_empty() and statuses.is_empty(): return
 	if reaction_depth >= 16:
 		push_error("Combat reaction depth exceeded")
 		return
 	reaction_depth += 1
-	for reaction in reactions.duplicate():
+	var listeners := reactions.duplicate()
+	for status in ordered_statuses():
+		for behavior in status.definition.behaviors:
+			if status not in statuses: break
+			behavior.react(hook, context, status, id, result)
+	for reaction in listeners:
 		reaction.react(hook, context, result)
 	reaction_depth -= 1
 
@@ -114,6 +155,7 @@ func clear_temporary() -> void:
 	pending = null
 	action = null
 	statuses.clear()
+	_stats_changed()
 	delays.clear()
 
 
@@ -130,8 +172,8 @@ func pay(skill: SkillDefinition) -> bool:
 
 
 func advance() -> void:
-	energy = minf(definition.max_energy, energy + definition.regeneration / BattleState.HZ)
-	loadout.advance_cooldowns(1)
+	energy = minf(max_energy, energy + stats.get_value(Stat.ENERGY_REGEN) / BattleState.HZ)
+	loadout.advance_cooldowns(stats.get_value(Stat.RECHARGE_RATE))
 	for i in range(delays.size() - 1, -1, -1):
 		delays[i].remaining -= 1
 		if delays[i].remaining <= 0:
@@ -157,12 +199,4 @@ func status_time(identity: StringName) -> int:
 	return 0
 
 func activation_time(skill: SkillDefinition) -> float:
-	match skill.timing:
-		SkillDefinition.Timing.INSTANT: return 0.0
-		SkillDefinition.Timing.CAST:
-			var speed := stat(CombatStat.Type.CAST_SPEED, definition.cast_speed)
-			return skill.cast_time / speed if speed > 0 else INF
-		_:
-			var speed := stat(CombatStat.Type.ATTACK_SPEED, definition.attack_speed) * skill.weapon_speed
-			var time := definition.equipment.attack_time
-			return time / speed if speed > 0 else INF
+	return stats.activation_time(skill)

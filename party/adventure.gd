@@ -47,7 +47,7 @@ func apply_resources(state: BattleState) -> void:
 		unit.energy = saved.energy
 		unit.adrenaline = int(saved.adrenaline)
 		for slot in unit.loadout.slots:
-			slot.remaining = int(saved.cooldowns[slot.binding_id])
+			slot.work_remaining = saved.cooldowns[slot.binding_id]
 
 
 func resolve(stage: int, state: BattleState) -> void:
@@ -71,8 +71,10 @@ func resolve(stage: int, state: BattleState) -> void:
 		var unit := state.units[i]
 		var timers := {}
 		for slot in unit.loadout.slots:
-			timers[String(slot.binding_id)] = slot.remaining
-		var gain: int = TABLE.health_gain * (party.level - old) if unit.health else 0
+			timers[String(slot.binding_id)] = slot.work_remaining
+		var key := String(unit.definition.instance_id)
+		var maximum := party.builds[key].stats_for(party.roster[key]).max_health
+		var gain := maximum - unit.max_health if unit.health and party.level != old else 0
 		resources[String(unit.definition.instance_id)] = {"hp": unit.health + gain, "energy": unit.energy,
 			"adrenaline": unit.adrenaline, "cooldowns": timers}
 
@@ -118,15 +120,17 @@ func restore(data: Dictionary) -> bool:
 		var alive := false
 		for unit in saved.snapshot().party:
 			var hero = carry.get(String(unit.instance_id))
-			if not hero is Dictionary or not _integer(hero.get("hp"),unit.max_health) or not _integer(hero.get("adrenaline"),unit.max_adrenaline):
+			var stats := CombatantState.Stats.new(unit)
+			if not hero is Dictionary or not _integer(hero.get("hp"),stats.max_health) or not _integer(hero.get("adrenaline"),stats.max_adrenaline):
 				return false
 			alive = alive or hero.hp > 0
-			if typeof(hero.get("energy")) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(hero.energy) or hero.energy < 0 or hero.energy > unit.max_energy:
+			if typeof(hero.get("energy")) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(hero.energy) or hero.energy < 0 or hero.energy > stats.max_energy:
 				return false
 			if not hero.get("cooldowns") is Dictionary:
 				return false
 			for slot in CombatantState.new(unit,0,false).loadout.slots:
-				if not _integer(hero.cooldowns.get(slot.binding_id), BattleState.ticks(slot.definition.cooldown)):
+				var ticks = hero.cooldowns.get(slot.binding_id)
+				if typeof(ticks) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(ticks) or ticks < 0 or ticks > BattleState.ticks(slot.definition.cooldown):
 					return false
 		if not alive:
 			return false

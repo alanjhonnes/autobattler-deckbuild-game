@@ -46,11 +46,11 @@ func run(t) -> bool:
 	var setup := restored.party.setup
 	var source: String = setup.formation[1]
 	var copy: StringName = setup.bars[source][0]
-	restored.party.timers["copy/"+String(copy)] = 8
+	restored.party.timers["copy/"+String(copy)] = 7.5
 	t.check(setup.equip("Warrior",copy) and copy not in setup.bars[source],"move copy from roster")
 	var fresh := BattleState.new(restored.battle(1))
 	restored.party.apply(fresh)
-	t.check(fresh.units[0].loadout.slots[1].remaining == 8,"transfer keeps cooldown")
+	t.check(fresh.units[0].loadout.slots[setup.bars.Warrior.find(copy)].work_remaining == 7.5,"transfer keeps cooldown")
 	_test_nodes(t)
 	_test_ending(t)
 	_test_save(t)
@@ -58,12 +58,78 @@ func run(t) -> bool:
 	_test_reload_route(t)
 	_test_unlocks(t)
 	_test_guards(t)
+	_test_combat_routes(t)
 	game.start(769,32,0,[],"Warrior")
 	game.world.sites[1].kind = "Event"
 	game.commit(1)
 	t.check(game.claim("Risk") and game.threat==1 and game.party.setup.level==2,"event trades health for XP")
 	t.check(game.party.vitals.Warrior[0]==138,"event cost after leveling")
 	return true
+
+func _test_combat_routes(t) -> void:
+	var game := Run.new()
+	game.start(561,32,1,[3],"Warrior")
+	var checked := {}
+	for id in range(1,game.world.sites.size()):
+		var kind: String = game.world.sites[id].kind
+		if kind not in ["Battle","Elite","Boss"]:
+			continue
+		var role := "Heart" if id == game.world.boss else kind
+		if checked.has(role):
+			continue
+		checked[role] = true
+		var route := game.combat_route(id)
+		t.check(route.size()==(3 if kind=="Battle" else 4 if kind=="Elite" else 5),"fight count "+role)
+		var previous_health := 0
+		for index in route.size():
+			var encounter := route[index]
+			var health := 0
+			for enemy in encounter.enemies:
+				health += CombatantState.Stats.new(enemy).max_health
+				if index < route.size()-1:
+					t.check(enemy.id!=Run.Encounters.WARDEN.id and not enemy.title.ends_with(" Elite"),"leader only in finale "+role)
+			t.check(health>previous_health,"enemy health increases at fight %d of %s" % [index+1,role])
+			previous_health = health
+		if role == "Elite":
+			t.check(route.back().enemies[0].title.ends_with(" Elite"),"named elite finale")
+			var elite: CombatantDefinition = route.back().enemies[0]
+			var escort: CombatantDefinition = route.back().enemies[1]
+			t.check(elite.max_health>escort.max_health and elite.priorities.size()>escort.priorities.size(),"elite is stronger than its escort")
+		elif kind == "Boss":
+			t.check(route.back().enemies[0].id==Run.Encounters.WARDEN.id,"boss finale "+role)
+	t.check(checked.size()==4,"all combat node types tested")
+	game.commit(1)
+	var route := game.combat_route(1)
+	var first := BattleState.new(route[0])
+	first.outcome = "Victory"
+	t.check(not game.resolve(first) and game.threat==0 and game.party.xp==0,"approach victory does not resolve node")
+	var loaded := _reload(t,game)
+	t.check(loaded.combat_route(1)[0].id==route[0].id and loaded.commitment==game.commitment,"all fights locked on reload")
+	var prior_save := game.snapshot()
+	prior_save.commitment = game.commitment.duplicate(true)
+	prior_save.commitment.approach.erase("%s/2" % game.commitment.id)
+	t.check(loaded.restore(JSON.parse_string(JSON.stringify(prior_save))) and loaded.commitment==game.commitment,"add a fight to the previous committed route")
+	prior_save.commitment = Run._lock(game.run_id,game.world,game.party,1,0,game.offers,true)
+	t.check(loaded.restore(JSON.parse_string(JSON.stringify(prior_save))) and loaded.commitment==game.commitment,"migrate a committed single encounter")
+	first.outcome = "Defeat"
+	t.check(game.resolve(first) and game.phase=="defeat" and game.threat==0 and game.offers.is_empty(),"defeat during approach ends Expedition")
+
+	for seed_id in range(1,20):
+		game.start(seed_id,32,0,[1],"Warrior")
+		# Node 1 is a guaranteed opening battle connected to the sanctuary.
+		game.cleared = [0,1]
+		for id in game.world.sites[1].links:
+			if game.world.sites[id].kind == "Elite" and game.commit(id):
+				var old_elite := Run._lock(game.run_id,game.world,game.party,id,game.threat,game.offers,true)
+				var saved := game.snapshot()
+				saved.commitment = old_elite
+				var migrated := loaded.restore(JSON.parse_string(JSON.stringify(saved)))
+				t.check(migrated,"migrate a committed elite")
+				if migrated:
+					t.check(loaded.commitment.enemies==old_elite.enemies and loaded.combat_route(id).size()==4,"preserve the committed elite formation")
+					_reload(t,loaded)
+				return
+	t.check(false,"expected a reachable elite in the seed sample")
 
 func _test_previews(t) -> void:
 	var game := Run.new()
@@ -96,6 +162,8 @@ func _test_nodes(t) -> void:
 			var state := BattleState.new(fight)
 			state.outcome = "Victory"
 			game.resolve(state)
+		if kind == "Boss":
+			t.check(game.party.setup.passive_slots.has("Cleric") and game.message.contains("Cleric's Blessing"), "first guardian awards starter passive")
 		t.check(game.threat==1 and game.offers==options,"one point and same offers "+kind)
 		if kind == "Camp":
 			t.check(game.phase=="camp","camp visit")

@@ -82,9 +82,16 @@ Attach AttributeScaling to the field it modifies: for example, amount_scaling on
 
 Weights use the stable attribute keys declared by professions. The default multiplier is 1 + 0.1 × weighted rank, rounded to an integer. Timing resources explicitly configure the existing reduction curve and floor. Catalog validation rejects unknown attribute keys and nonfinite weights.
 
-There are no effect-index property paths. Reordering a skill's effects does not change their scaling targets. Tuning walks each distinct nested effect once, even when several groups reference it. A new effect implements tune, scaling_rules, and scaling_description for its own typed fields.
+There are no effect-index property paths. Reordering a skill's effects does not change their scaling targets. Tuning walks each distinct nested effect once, even when several groups reference it. A new effect declares its fields once in `scalable_values()`. The shared implementation tunes the private copy, lists its attribute rules, validates them and generates scaling text. Call `super.validate()` when adding effect-specific checks.
 
-DamageEffect.level_gain controls the basic attack's per-level increase. Enemy scaling calls each distinct effect's scale_enemy hook. Keep formulas and bounds with the owning Resource/module.
+```gdscript
+func scalable_values() -> Array[Value]:
+    return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v))]
+```
+
+Use `Value.Unit.WEAPON_PERCENT` for coefficients that keep their fractional precision until the hit. Use `Value.Unit.SECONDS` for timing and disable integer rounding on the AttributeScaling resource for fractional durations. The short-lived bindings are created during preparation and inspection. Combat reads the prepared values.
+
+Set attack_damage on each weapon. Set DamageEffect.weapon_percent to 100 for a basic hit or another positive percentage for an attack skill. Use bonus_percent for conditional weapon bonuses. Fixed spell hits use amount and bonus with weapon_percent at zero. Enemy scaling calls each distinct effect's scale_enemy hook. Keep formulas and bounds with the owning Resource/module.
 
 ScoutingParameter references a skill, a stable effect key, and a typed parameter enum. It evaluates a private scaled copy. Set a key on the intended effect and bind its token in the encounter's scouting text; do not rely on the first damage effect in the encounter.
 
@@ -94,7 +101,14 @@ StatusDefinition owns identity, category, stacking policy, default duration, beh
 
 Unique tags stay singular. Refresh policies update the existing instance. Independent stacks retain separate timers and ordering. Cleanse removes eligible instances newest first. Mitigation behaviors sort by declared priority and application order; Aegis resolves before Guard. Periodic damage retains its existing bypass behavior.
 
-Modifiers are queried from currently active instances using CombatStat.Type. Removal, expiry, consumption, death, and battle end therefore remove their contribution without an inverse mutation or leaked buff. Current action timing captures derived speed at activation.
+Weapons and statuses accept `stat_modifiers` entries from `combat/definitions/stat_modifier.gd`. Choose a `CombatStat.Type` and an operation. The original status `modifiers` dictionary still supplies flat values.
+
+- `FLAT` adds units to the base. For block chance, 0.10 adds ten percentage points.
+- `INCREASED` adds fractions together before scaling the flat total. The combined factor cannot fall below zero.
+- `MULTIPLY` applies each factor independently. An attack of 20 with +5 flat, two increases of 0.30 and 0.20, and a 1.5 multiplier yields 56.25 before skill scaling and rounding.
+- `OVERRIDE` replaces the result. Highest priority wins. Ties use the last entry in source order, with equipment first and active statuses in insertion order.
+
+The resolver clamps block chance to 0–1 and rounds capacity to whole units with a minimum of one health and zero for other pools. In combat, increasing capacity leaves current resources unchanged and reducing it discards excess. Treat authored resources as immutable during battle. Applying or removing a status invalidates cached stats. Current actions capture speed at activation. Live previews use current stats and cooldown estimates account for known expirations, assuming no new effects.
 
 The periodic application module defaults to Poison but accepts another StatusDefinition, as Frostbite demonstrates. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
 
@@ -120,11 +134,17 @@ New content can select existing motifs and shapes through data. Entirely new art
 
 For an example of a new effect module, see [recover_on_hit.gd](../tests/fixtures/recover_on_hit.gd). It implements a caster heal using EffectContext, describes itself, and validates its amount. No simulator or tooltip dispatcher change is required.
 
-CombatReaction is a synchronous extension point on CombatantState. Hooks distinguish hit attempt, resolved hit, successful buff application, and completed action. Hit hooks are per hit/recipient; action completion runs once after all effects and before cooldown/aftercast completion. An interrupted/cancelled action does not emit action completion.
+CombatReaction is a synchronous extension point on CombatantState. Active status behaviors can implement `react(hook, context, status, owner_id, result)`. Use `context.actor_id()` and `context.target_id()` to distinguish the attacker from the defender. Hit attempts can adjust `HitResult.base` or `bonus` or prevent the hit by clearing `landed`. Treat resolved results as read-only. See [the one-use evasion test](../tests/effect_resolution_test.gd). Hooks distinguish hit attempt, resolved hit, successful buff application, and completed action. Hit hooks are per hit/recipient; action completion runs once after all effects and before cooldown/aftercast completion. An interrupted/cancelled action does not emit action completion.
 
-Reactions use the originating EffectContext for controlled operations and retain source attribution. Their registration order is deterministic, and nested notifications are bounded. They must never subscribe to the view's presentation-event cursor.
+Reactions use the originating EffectContext for controlled operations and retain source attribution. Active statuses run first in ascending priority and application order. Removed statuses skip pending callbacks, and new statuses participate starting with the next notification. Registered reactions follow in registration order. Nested notifications are bounded. They must never subscribe to the view's presentation-event cursor.
 
-Playable passive slots, stance capacity, and dodge probability are separate future features. Tests use probes and forced outcomes to verify these interfaces.
+Only one stance can be active at once. A successful entry and a natural expiry are distinct hooks. Refreshing a stance does not count as entering it again.
+
+### Passive skills
+
+Each profession references an immutable resource under `content/passives/`. Set a unique ID, a title, a mechanic and its magnitude. Put the tooltip in `passive_definition.gd` and implement its trigger in `passive_reaction.gd`. Filter by owner because a hit notifies both participants. Use `context.for_passive()` for attributed events. Each equipped unit registers its own reaction at battle creation. Passive slots are independent of active slots, manual flags, cooldowns and AI priorities.
+
+PartySetup reconstructs passive copies from their origin and saves the equipped hero-to-copy mapping. Expedition recruitment grants one copy per recruit and the first boss grants the starter's copy. During restore, the roster and completed bosses establish which copies are available. Older saves without a mapping keep their passive slots empty. Tests use probes and forced outcomes to verify these interfaces.
 
 ## Validation and verification
 

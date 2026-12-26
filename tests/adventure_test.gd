@@ -21,12 +21,12 @@ func run(t) -> bool:
 			front.health = 100
 			front.energy = 9.125
 			front.adrenaline = 2
-			front.loadout.slots[0].remaining = 5
+			front.loadout.slots[0].work_remaining = 4.5
 			state.units[1].health = 0
 		if i == 4:
 			t.check(front.health == 140 and front.definition.max_health == 230 and state.units[1].health == 0,"preserve injury and death")
-			t.check(front.energy == 9.125 and front.adrenaline == 2 and front.loadout.slots[0].remaining == 5,"carry across level")
-			t.check(front.definition.basic_attack.effects[0].amount == 13,"attack gain")
+			t.check(front.energy == 9.125 and front.adrenaline == 2 and front.loadout.slots[0].work_remaining == 4.5,"carry across level")
+			t.check(front.definition.attack == 20,"level gain leaves sword damage unchanged")
 		if i == 10:
 			t.check(front.health == front.definition.max_health and state.units[1].health > 0 and front.energy == front.definition.max_energy and front.adrenaline == 0 and not front.loadout.slots[0].remaining, "rest")
 		state.outcome = "Victory"
@@ -72,7 +72,7 @@ func run(t) -> bool:
 	setup.set_level(20)
 	var start_at_cap := Run.new(setup)
 	t.check(start_at_cap.fights[0].enemy_level == 20 and TABLE.reward(20,0) == 0, "level 20 opening")
-	t.check(start_at_cap.fights[0].enemies[0].basic_attack.effects[0].hit.amount == roundi(16 * TABLE.damage_factor(20)),"enemy attack scaled once")
+	t.check(start_at_cap.fights[0].enemies[0].attack == roundi(16 * TABLE.damage_factor(20)),"enemy attack scaled once")
 	var ranger := setup.builds.Ranger
 	for key in ranger.attributes():
 		for i in 20:
@@ -80,7 +80,7 @@ func run(t) -> bool:
 		var dart := ranger.tuned(setup.rules[&"venom_dart"].skill)
 		t.check(dart.effects[0].hit.amount == 36 and dart.effects[0].on_hit[0].damage_per_second == (3 if key == "Marksmanship" else 9),"independent dart scaling")
 	t.check(ranger.remaining() == 0 and setup.snapshot().party[0].max_health == 950,"max ranks")
-	t.check(t.ENCOUNTER.enemies[0].max_health == 460 and t.ENCOUNTER.enemies[0].basic_attack.effects[0].hit.amount == 16,"enemy resources immutable")
+	t.check(t.ENCOUNTER.enemies[0].max_health == 460 and t.ENCOUNTER.enemies[0].attack == 16,"enemy resources immutable")
 	for level in [1,10,20]:
 		_simulate(t,level)
 	return true

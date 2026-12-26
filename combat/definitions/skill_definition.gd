@@ -33,20 +33,21 @@ func requirement(primary: ProfessionDefinition, secondary: ProfessionDefinition,
 	return ""
 
 
+const Value = preload("res://combat/definitions/scalable_value.gd")
+
+func scalable_values() -> Array[Value]:
+	return [Value.new(cast_time, cast_scaling, func(v: float): cast_time = v, Value.Unit.SECONDS),
+		Value.new(cooldown, cooldown_scaling, func(v: float): cooldown = v, Value.Unit.SECONDS)]
+
 func tune(ranks: Dictionary) -> void:
-	if cast_scaling: cast_time = cast_scaling.apply(cast_time, ranks)
-	if cooldown_scaling: cooldown = cooldown_scaling.apply(cooldown, ranks)
-	var seen := {}
+	for value in scalable_values():
+		value.tune(ranks)
 	for effect in all_effects():
-		if not seen.has(effect):
-			seen[effect] = true
-			effect.tune(ranks)
+		effect.tune(ranks)
 
 
 func scaling_description() -> String:
-	var parts := PackedStringArray()
-	if cast_scaling: parts.append(cast_scaling.describe(cast_time) + "s")
-	if cooldown_scaling: parts.append(cooldown_scaling.describe(cooldown) + "s")
+	var parts := Value.descriptions(scalable_values())
 	for effect in effects:
 		parts.append_array(effect.scaling_description())
 	return "   ·   ".join(parts)
@@ -63,8 +64,7 @@ func validate() -> PackedStringArray:
 		errors.append("weapon_speed must be positive")
 	if timing == Timing.CAST and cast_time <= 0:
 		errors.append("cast_time must be positive")
-	for scaling in [cast_scaling, cooldown_scaling]:
-		if scaling and not scaling.valid(): errors.append("invalid timing scaling")
+	errors.append_array(Value.errors(scalable_values()))
 	if targeting == null: errors.append("missing targeting policy")
 	else: errors.append_array(targeting.validate())
 	if visual == null: errors.append("missing visual profile")
@@ -78,18 +78,15 @@ func validate() -> PackedStringArray:
 			errors.append("null effect")
 		else:
 			errors.append_array(effect.validate())
+			for status in effect.referenced_statuses():
+				if status and status.category == StatusDefinition.Category.STANCE:
+					if timing != Timing.INSTANT or not targets_ally or not targeting or targeting.pattern != TargetSelector.Pattern.SELF:
+						errors.append("Stances must be instant and self-targeted")
 	return errors
 
 
 func duration(unit: CombatantDefinition) -> float:
-	match timing:
-		Timing.INSTANT:
-			return 0.0
-		Timing.CAST:
-			return cast_time / unit.cast_speed if unit.cast_speed > 0 else INF
-		_:
-			var speed := weapon_speed * unit.attack_speed
-			return unit.equipment.attack_time / speed if speed > 0 else INF
+	return CombatantState.Stats.new(unit).activation_time(self)
 
 
 func relationships() -> Dictionary:
@@ -121,9 +118,7 @@ func find_effect(identity: StringName) -> SkillEffect:
 
 
 func all_scalings() -> Array[AttributeScaling]:
-	var result: Array[AttributeScaling] = []
-	if cast_scaling: result.append(cast_scaling)
-	if cooldown_scaling: result.append(cooldown_scaling)
+	var result := Value.rules(scalable_values())
 	for effect in all_effects():
 		result.append_array(effect.scaling_rules())
 	return result

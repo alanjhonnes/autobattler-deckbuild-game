@@ -285,6 +285,7 @@ func _scout(fight: EncounterDefinition) -> void:
 func _member(index: int) -> void:
 	var hero := setup.formation[index]
 	var data := setup.builds[hero].configure(setup.roster[hero])
+	var stats := CombatantState.Stats.new(data)
 	var tint := data.appearance.tint
 	var item := button($Items,hero,"",Rect2(46,166+index*110,242,101),_pick.bind(hero))
 	style(item,false,active == hero)
@@ -296,7 +297,7 @@ func _member(index: int) -> void:
 	item.add_child(actor)
 	caption(item,"FRONT" if index==0 else "REAR  %d" % index,Rect2(80,4,155,20),tint,13)
 	caption(item,setup.hero_name(hero),Rect2(79,22,150,30),IVORY,23,true)
-	caption(item,"%d HP   /   %d energy" % [data.max_health,data.max_energy],Rect2(80,51,160,24),MUTED,14)
+	caption(item,"%d HP  ·  %d armor\n%d energy  ·  +%d/s" % [stats.max_health, stats.get_value(CombatStat.Type.ARMOR), stats.max_energy, stats.get_value(CombatStat.Type.ENERGY_REGEN)],Rect2(80,45,160,32),MUTED,12)
 	var secondary := setup.builds[hero].secondary
 	var role := secondary.title if secondary else "No secondary"
 	caption(item,"%s   ·   %d/%d" % [role,setup.bars[hero].size(),setup.limit()],Rect2(80,75,156,20),tint,13)
@@ -362,7 +363,14 @@ func _profession_controls() -> void:
 	weapons.item_selected.connect(_weapon.bind(weapons))
 	$Items.add_child(weapons)
 	var rows := Rows.draw_rows(self,$Items,build,Vector2(386,455),_adjust,build_extra)
-	var y := 478+32*rows
+	var y := 466 + 32 * rows
+	var selection := preload("res://party/passive_picker.gd").new(setup, active, _passive_changed)
+	selection.position = Vector2(470, y)
+	selection.size = Vector2(306 + build_extra, 34)
+	style(selection)
+	$Items.add_child(selection)
+	caption($Items, "Passive", Rect2(386, y, 82, 34), GOLD, 16)
+	y += 46
 	if y+50 < size.y-71:
 		caption($Items,"Equipped skill effects",Rect2(386,y,330,26),GOLD,16)
 		y += 32
@@ -380,6 +388,11 @@ func _profession_controls() -> void:
 			var line := caption($Items,detail,Rect2(531,y,245+build_extra,24),MINT,14)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			y += 26
+
+
+func _passive_changed() -> void:
+	var passive := setup.builds[active].primary.passive
+	_save(passive.title + "   ·   " + passive.describe() if setup.passive_slots.has(active) else "Passive returned to the pool.")
 
 
 func _adjust(key: String, step: int) -> void:
@@ -415,7 +428,7 @@ func _build_changed(before: Array, prefix := "") -> void:
 	filter = 0
 	$Filter.select(0)
 	scroll.scroll_vertical = 0
-	_save(prefix + ("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].equipped.title,setup.builds[active].equipped.attack_time]))
+	_save(prefix + ("Returned to pool   ·   " + ", ".join(returned) if returned else "%s equipped   ·   %.2fs attack time" % [setup.builds[active].equipped.title,setup.builds[active].stats_for(setup.roster[active]).weapon_time()]))
 
 
 func _manual(id: StringName) -> void:
@@ -511,7 +524,7 @@ func _draw() -> void:
 	label(386,139,"Primary",15,GOLD,true)
 	label(392+span,139,"Secondary",15,IVORY,true)
 	label(398+2*span,139,"Weapon",15,IVORY,true)
-	label(512+2*span,139,"%.2fs" % setup.builds[active].equipped.attack_time,13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(512+2*span,139,"%.2fs" % setup.builds[active].stats_for(setup.roster[active]).weapon_time(),13,MINT,false,58,HORIZONTAL_ALIGNMENT_RIGHT)
 
 	label(386,447,"Attributes   ·   %d points left" % setup.builds[active].remaining(),16,GOLD)
 	label(618+build_extra,446,"Secondary in blue",14,BLUE)

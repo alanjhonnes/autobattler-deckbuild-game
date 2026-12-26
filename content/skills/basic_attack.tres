@@ -7,8 +7,7 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-amount = 11
-level_gain = 2
+weapon_percent = 100
 
 [resource]
 script = ExtResource("1")

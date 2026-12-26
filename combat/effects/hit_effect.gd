@@ -27,6 +27,11 @@ func describe() -> String:
 	for effect in on_hit: parts.append(effect.describe())
 	return " · ".join(parts)
 
+func describe_for(attack: float) -> String:
+	var parts := PackedStringArray([hit.describe_for(attack)])
+	for effect in on_hit: parts.append(effect.describe_for(attack))
+	return " · ".join(parts)
+
 func glossary() -> String:
 	var parts := PackedStringArray()
 	for effect in on_hit: parts.append(effect.glossary())

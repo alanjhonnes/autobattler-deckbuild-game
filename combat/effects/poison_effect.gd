@@ -16,20 +16,12 @@ func relationships() -> Dictionary:
 	return {&"produces": status.id}
 
 
-func tune(ranks: Dictionary) -> void:
-	if damage_per_second_scaling: damage_per_second = damage_per_second_scaling.apply(damage_per_second, ranks)
-
-
-func scaling_description() -> PackedStringArray:
-	var parts := PackedStringArray()
-	if damage_per_second_scaling: parts.append(damage_per_second_scaling.describe(damage_per_second))
-	return parts
-
+func scalable_values() -> Array[Value]:
+	return [Value.new(damage_per_second, damage_per_second_scaling, func(v: float): damage_per_second = roundi(v))]
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := super.validate()
 	if damage_per_second < 0 or seconds <= 0: errors.append("invalid poison parameter")
-	if damage_per_second_scaling and not damage_per_second_scaling.valid(): errors.append("invalid damage_per_second scaling")
 	return errors
 
 
@@ -53,9 +45,3 @@ func parameters() -> Dictionary:
 
 func referenced_statuses() -> Array[StatusDefinition]:
 	return [status]
-
-
-func scaling_rules() -> Array[AttributeScaling]:
-	var result: Array[AttributeScaling] = []
-	if damage_per_second_scaling: result.append(damage_per_second_scaling)
-	return result

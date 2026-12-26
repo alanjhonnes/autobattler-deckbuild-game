@@ -1,6 +1,9 @@
 class_name StatusDefinition
 extends Resource
 
+const Modifier = preload("res://combat/definitions/stat_modifier.gd")
+@export var stat_modifiers: Array[Modifier] = []
+
 enum Category { TAG, BUFF, AILMENT, CURSE, STANCE }
 enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
 @export var id: StringName
@@ -25,7 +28,9 @@ static func flag(identity: StringName) -> StatusDefinition:
 	return data
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := Modifier.validate_all(stat_modifiers)
+	if category == Category.STANCE and (duration <= 0 or stacking != Stacking.REFRESH):
+		errors.append("Stances require a positive duration and refresh stacking")
 	if category < 0 or category >= Category.size(): errors.append("unknown status category")
 	if stacking < 0 or stacking >= Stacking.size(): errors.append("unknown stacking policy")
 	if not is_finite(duration) or duration < 0: errors.append("invalid status duration")

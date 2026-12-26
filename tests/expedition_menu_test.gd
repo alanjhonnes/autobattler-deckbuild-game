@@ -28,10 +28,24 @@ func run() -> void:
 	main.screen.get_node("Buttons/Expedition").pressed.emit()
 	var page = main.screen
 	page.config_seed = 561
+	page.game.unlock("Cross-training")
+	page.game.unlock("life_flask")
 	page._render()
+	var schools = page.ui.find_children("*","OptionButton",true,false)[3]
+	schools.item_selected.emit(2)
+	check(page.starting_secondary == "Ranger","select unlocked secondary before legacy")
+	var legacy = page.ui.find_children("*","OptionButton",true,false)[4]
+	legacy.item_selected.emit(1)
+	check(page.extra == "life_flask","secondary skill available")
+	var preview := false
+	for label in page.ui.find_children("*","Label",true,false):
+		if label.text.contains("Lion's Fortitude, Execute, Life Flask"):
+			preview = true
+	check(preview,"preview includes both heals")
 	await capture("setup")
 	var started := Time.get_ticks_msec()
 	page._begin()
+	check(page.game.party.setup.owner("life_flask") == "Warrior","preview matches starting bar")
 	print("Creation including atlas mesh (ms) ",Time.get_ticks_msec()-started)
 	await capture("world")
 	if "--capture" in OS.get_cmdline_user_args():
@@ -73,6 +87,30 @@ func run() -> void:
 	resumed.load_slot(main.save_path+".expedition")
 	check(resumed.phase=="fight" and resumed.node==1,"resume committed battle")
 	check("sweep" in resumed.profile,"Codex-known discovery persists mid-fight")
+	var arena = page.fight.get_node("BattleView/Arena")
+	var scenery = arena.world
+	for i in 1000:
+		if page.fight.recap_left > 0.0 or page.game.phase!="fight":
+			break
+		page.fight._process(0.1)
+	check(page.fight.recap_left > 0.0 and page.game.threat==0 and page.game.party.xp==0,"first victory starts recap without clearing location")
+	var winner: CombatantState = page.fight.battle.state.units[0]
+	var health := winner.health
+	var energy := winner.energy
+	var cooldown := winner.loadout.slots[0].work_remaining
+	winner.health = 1
+	winner.energy = 15
+	winner.loadout.slots[0].work_remaining = 13
+	page.fight._process(page.fight.recap_left/page.fight.speed)
+	check(page.fight.stage==1 and page.fight.walk_left>0.0 and arena.world==scenery,"walk to the second fight in the same arena")
+	var next: CombatantState = page.fight.battle.state.units[0]
+	check(next.health==ceili(next.max_health*0.2) and next.energy==15 and next.loadout.slots[0].work_remaining==13,"carry resources and apply revival floor")
+	# Restore the actual result to finish the opening node with the live party.
+	next.health = maxi(health,ceili(next.max_health*0.2))
+	next.energy = energy
+	next.loadout.slots[0].work_remaining = cooldown
+	resumed.load_slot(slot)
+	check(resumed.party.vitals.is_empty() and resumed.combat_route(1)[0].id==original_battle.state.encounter_id,"relaunch starts the whole location from the original state")
 	for i in 1000:
 		if page.game.phase!="fight":
 			break

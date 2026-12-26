@@ -28,13 +28,13 @@ func run(t) -> bool:
 	t.check(sim.start(u[4],barrage,u[1]),"barrage accepted")
 	sim.advance(4)
 	for i in 3:
-		t.check(u[i].definition.max_health - u[i].health == (0 if i == 0 else 48),"rear damage only")
+		t.check(u[i].definition.max_health - u[i].health == [0, 28, 32][i],"rear damage only")
 	sim = BattleSimulation.new(RAID,t.Passive.new())
 	u = sim.state.units
 	sim.start(u[4],u[4].loadout.get_slot(0),u[1])
 	u[1].health = 0
 	sim.advance(4)
-	t.check(u[2].health == 92,"second target survives first target loss")
+	t.check(u[2].health == 108,"second target survives first target loss")
 
 	var setup := Setup.new(SWARM)
 	setup.equip("Warrior",&"brace",0)
@@ -48,7 +48,7 @@ func run(t) -> bool:
 	var hit := EffectContext.new(0,u[3],warrior,u[3].definition.basic_attack,sim.events)
 	hit.hit(9,0,&"")
 	hit.hit(9,0,&"")
-	t.check(warrior.status_value(&"Guard") == 0 and warrior.health == 181,"one guard per hit")
+	t.check(warrior.status_value(&"Guard") == 0 and warrior.health == 185,"one guard per hit")
 	sim.set_focus(3)
 	u[3].health = 1
 	sim.start(warrior,warrior.loadout.get_slot(1),u[3])

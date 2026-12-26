@@ -4,10 +4,13 @@
 [ext_resource type="Resource" path="res://content/weapons/bow.tres" id="weapon"]
 [ext_resource type="Script" uid="uid://84m6kp03clnq" path="res://combat/definitions/weapon_definition.gd" id="weapon_type"]
 
+[ext_resource type="Resource" path="res://content/passives/opening_shot.tres" id="passive"]
+
 [resource]
 script = ExtResource("1")
 id = &"Ranger"
 title = "Ranger"
+passive = ExtResource("passive")
 default_weapon = ExtResource("weapon")
 weapons = Array[ExtResource("weapon_type")]([ExtResource("weapon")])
 attributes = PackedStringArray("Marksmanship", "Wilderness Survival")

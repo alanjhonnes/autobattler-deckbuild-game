@@ -15,7 +15,6 @@ weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
 basic_visual = ExtResource("basic_visual")
 title = "Bombardier"
-attack = 19
 max_health = 245
 priorities = Array[ExtResource("3")]([ExtResource("preset_barrage")])
 basic_attack = ExtResource("2")

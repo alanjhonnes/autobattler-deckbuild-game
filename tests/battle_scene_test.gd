@@ -103,7 +103,10 @@ func test_route(scene,view) -> void:
 	scene.route = setup.route(3,true)
 	scene.restart()
 	scene.orders.select_hero(2)
-	scene._process(19.0)
+	var opener := BattleSimulation.new(scene.route[0], PriorityAI.new())
+	opener.advance(90)
+	var victory_time := opener.state.tick / float(BattleState.HZ)
+	scene._process(victory_time + 0.5)
 	check(scene.stage == 0 and scene.recap_left > 0 and scene.can_resume(),"win enters recap")
 	var cleared: BattleState = view.state
 	await capture("route_clear")
@@ -115,7 +118,7 @@ func test_route(scene,view) -> void:
 	check(scene.stage == 1 and view.walking and view.state.tick == 0,"advancing to raid")
 	check(scene.orders.hero.id == 2 and view.cards.size() == 6,"party selection and enemy spawn")
 	check(view.get_node("Performance").metrics.team.damage == 0,"fresh encounter metrics")
-	check(cleared.units[0].health < 190 and cleared.units[2].energy < 65,"fight spent resources")
+	check(cleared.units.any(func(unit): return not unit.hostile and unit.health < unit.definition.max_health) and cleared.units.any(func(unit): return not unit.hostile and unit.energy < unit.definition.max_energy),"fight spent resources")
 	for i in cleared.party_size:
 		var before := cleared.units[i]
 		var after: CombatantState = view.state.units[i]
@@ -131,8 +134,8 @@ func test_route(scene,view) -> void:
 	await capture("route_walk")
 	scene._focus(4)
 	scene._request(2,0,0)
-	scene._process(2.0)
-	check(view.state.focus_id == 4 and view.state.tick == roundi((2.0-remaining)*BattleState.HZ) and not view.walking,"travel time excluded")
+	scene._process(remaining + 0.25)
+	check(view.state.focus_id == 4 and view.state.tick == BattleState.ticks(0.25) and not view.walking,"travel time excluded")
 	check(view.state.units[2].action.skill.id == &"heal","travel order enters combat")
 	await capture("route_raid")
 	scene._process(90.0)
@@ -141,7 +144,7 @@ func test_route(scene,view) -> void:
 	await capture("route_finish")
 	scene.restart()
 	scene.set_speed(2)
-	scene._process(10.75)
+	scene._process((victory_time + 3.5) / 2.0)
 	check(view.walking and scene.stage == 1,"accelerated transition")
 	scene.restart()
 	check(not view.walking and scene.stage == 0 and view.cards.size() == 4,"restart from walk")

@@ -7,11 +7,14 @@ extends Resource
 @export var integer := true
 
 func apply(base: float, ranks: Dictionary) -> float:
+	var result := base * multiplier(ranks)
+	return roundf(result) if integer else result
+
+func multiplier(ranks: Dictionary) -> float:
 	var rank := 0.0
 	for key in weights:
 		rank += weights[key] * float(ranks.get(key, 0))
-	var result := base * maxf(minimum, 1.0 + gain * rank)
-	return roundf(result) if integer else result
+	return maxf(minimum, 1.0 + gain * rank)
 
 func describe(value: float) -> String:
 	return "%s  %s" % [" + ".join(weights.keys()), str(value)]

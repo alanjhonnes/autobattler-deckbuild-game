@@ -1,6 +1,7 @@
 class_name CombatantDefinition
 extends Resource
 
+@export var passive: ProfessionDefinition.Passive
 @export var primary: ProfessionDefinition
 @export var secondary: ProfessionDefinition
 @export var id: StringName
@@ -14,7 +15,10 @@ var equipment: WeaponDefinition:
 var copy_ids: Array[StringName] = []
 var ranks: Dictionary = {}
 @export var title: String
-@export var attack := 0
+var attack: int:
+	get: return equipment.attack_damage
+const ARMOR_K := 100.0
+@export_range(0, 1000, 1, "or_greater") var armor := 0
 @export var max_health := 150
 @export var max_energy := 50
 @export var regeneration := 2.0
@@ -24,3 +28,7 @@ var ranks: Dictionary = {}
 ## Highest priority first. The basic attack is always evaluated last.
 @export var priorities: Array[SkillRule] = []
 @export var basic_attack: SkillDefinition
+
+
+static func damage_after_armor(incoming: int, effective_armor: float) -> int:
+	return roundi(incoming * ARMOR_K / (ARMOR_K + maxf(0.0, effective_armor)))

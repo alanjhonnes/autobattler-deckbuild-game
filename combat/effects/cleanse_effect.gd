@@ -14,20 +14,12 @@ func resolve(context: EffectContext) -> void:
 	context.cleanse(stacks, category)
 
 
-func tune(ranks: Dictionary) -> void:
-	if stacks_scaling: stacks = stacks_scaling.apply(stacks, ranks)
-
-
-func scaling_description() -> PackedStringArray:
-	var parts := PackedStringArray()
-	if stacks_scaling: parts.append(stacks_scaling.describe(stacks))
-	return parts
-
+func scalable_values() -> Array[Value]:
+	return [Value.new(stacks, stacks_scaling, func(v: float): stacks = roundi(v))]
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := super.validate()
 	if stacks <= 0: errors.append("invalid cleanse parameter")
-	if stacks_scaling and not stacks_scaling.valid(): errors.append("invalid stacks scaling")
 	return errors
 
 
@@ -45,9 +37,3 @@ func parameters() -> Dictionary:
 
 func target_rejection(target: CombatantState) -> String:
 	return "" if can_target(target) else "No ailments to cleanse"
-
-
-func scaling_rules() -> Array[AttributeScaling]:
-	var result: Array[AttributeScaling] = []
-	if stacks_scaling: result.append(stacks_scaling)
-	return result

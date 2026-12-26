@@ -2,6 +2,19 @@ extends RefCounted
 
 
 func run(t) -> bool:
+	var basic := preload("res://content/skills/basic_attack.tres")
+	var basic_sim: BattleSimulation = t.duel(basic)
+	var attacker := basic_sim.state.units[0]
+	var victim := basic_sim.state.units[1]
+	for expected in [1, 2, 3, 3]:
+		t.check(basic_sim.start(attacker, attacker.loadout.slots[0], victim), "start authored basic attack")
+		basic_sim.advance(2)
+		t.check(attacker.adrenaline == expected, "basic attack awards adrenaline up to cap")
+	var game := preload("res://expedition/run.gd").new()
+	game.start(17,32,0,[],"Warrior")
+	var auto := BattleSimulation.new(game.battle(1), PriorityAI.new())
+	auto.advance(8)
+	t.check(auto.state.units[0].adrenaline > 0, "automatic Expedition attacks build adrenaline")
 	var skill := SkillDefinition.new()
 	skill.timing = SkillDefinition.Timing.CAST
 	skill.energy_cost = 8

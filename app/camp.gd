@@ -60,6 +60,14 @@ func _refresh() -> void:
 		style(tab,false,hero == active)
 	var build := party.builds[active]
 	Rows.draw_rows(self,content,build,Vector2(123,364),_adjust,(size.x-1280)*.33)
+	var picker := preload("res://party/passive_picker.gd").new(party, active, _refresh)
+	caption(content, "Passive", Rect2(123, 503, 82, 34), GOLD, 16)
+	picker.position = Vector2(205, 503)
+	picker.size = Vector2(307 + (size.x-1280)*.33, 34)
+	style(picker)
+	content.add_child(picker)
+	var explanation := caption(content, build.primary.passive.describe(), Rect2(123, 538, 405 + (size.x-1280)*.33, 42), MINT, 13)
+	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var y := 360
 	var left := 592+(size.x-1280)*.33
 	for id in party.rules:

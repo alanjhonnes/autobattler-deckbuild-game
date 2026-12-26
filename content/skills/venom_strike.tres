@@ -10,7 +10,7 @@
 
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
-amount = 16
+weapon_percent = 100
 
 [sub_resource type="Resource" id="Poison"]
 script = ExtResource("4")

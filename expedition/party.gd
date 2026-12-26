@@ -22,6 +22,8 @@ func _make_setup() -> Setup:
 		source.party.append(templates[id])
 	var result := Setup.new(source)
 	result.primary_locked = true
+	result.passive_pool.clear()
+	result.passive_slots.clear()
 	# Practice reserves must not become free Expedition inventory.
 	for key in result.rules.keys():
 		if not result.owner(key):
@@ -42,6 +44,7 @@ func recruit(id: String) -> void:
 		setup.builds[key] = next.builds[key]
 		setup.formation.append(key)
 		setup.bars[key] = []
+		setup.grant_passive(key)
 		for rule in setup.roster[key].priorities:
 			setup.bars[key].append(setup.acquire(rule))
 	else:
@@ -53,7 +56,7 @@ func recruit(id: String) -> void:
 func serialize() -> Dictionary:
 	return {"classes":professions,"active":active,"hp":vitals,"timers":timers,"xp":xp,"setup":setup.serialize()}
 
-func restore(data: Dictionary) -> bool:
+func restore(data: Dictionary, starter_reward := false) -> bool:
 	if not data.get("classes") is Array or data.classes.is_empty() or not data.get("active") is Array:
 		return false
 	for id in data.classes:
@@ -61,7 +64,9 @@ func restore(data: Dictionary) -> bool:
 			return false
 	professions.assign(data.classes)
 	setup = _make_setup()
-	if not setup.restore(data.get("setup")) or data.active.size() != mini(3,professions.size()):
+	for i in setup.formation.size():
+		if i > 0 or starter_reward: setup.grant_passive(setup.formation[i])
+	if not setup.restore(data.get("setup"), false) or data.active.size() != mini(3,professions.size()):
 		return false
 	active.clear()
 	for key in data.active:
@@ -88,7 +93,7 @@ func restore(data: Dictionary) -> bool:
 		elif not key.begins_with("copy/") or not setup.copies.has(key.trim_prefix("copy/")):
 			return false
 		var ticks = data.timers[key]
-		if typeof(ticks) not in [TYPE_FLOAT,TYPE_INT] or ticks < 0 or int(ticks) != ticks:
+		if typeof(ticks) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(ticks) or ticks < 0:
 			return false
 	if typeof(data.get("xp")) not in [TYPE_FLOAT,TYPE_INT] or int(data.xp) != data.xp:
 		return false
@@ -112,29 +117,38 @@ func apply(state: BattleState) -> void:
 		var unit := state.units[i]
 		if vitals.has(hero):
 			var saved: Array = vitals[hero]
-			unit.health = mini(int(saved[0]),unit.definition.max_health)
-			unit.energy = saved[1]
-			unit.adrenaline = int(saved[2])
+			unit.health = mini(int(saved[0]),unit.max_health)
+			unit.energy = minf(saved[1], unit.max_energy)
+			unit.adrenaline = mini(int(saved[2]), unit.max_adrenaline)
 		for slot in unit.loadout.slots:
-			slot.remaining = int(timers.get(_timer(hero,slot.binding_id),0))
+			slot.work_remaining = timers.get(_timer(hero,slot.binding_id),0)
+
+static func carry_between_fights(state: BattleState, previous: BattleState) -> void:
+	state.carry_party_from(previous)
+	for i in state.party_size:
+		var unit := state.units[i]
+		unit.health = maxi(unit.health,ceili(unit.max_health*0.2))
 
 func victory(state: BattleState, gain: int) -> void:
-	var previous := setup.level
-	xp += gain
-	setup.set_level(1 + xp/100)
-	var growth: int = (setup.level-previous)*Setup.TABLE.health_gain
+	var previous_caps := {}
 	for hero in vitals:
 		if hero not in active:
-			var maximum := setup.builds[hero].configure(setup.roster[hero]).max_health
-			vitals[hero][0] = maxi(ceili(maximum*0.2),int(vitals[hero][0])+growth)
+			previous_caps[hero] = setup.builds[hero].stats_for(setup.roster[hero]).max_health
+	xp += gain
+	setup.set_level(1 + xp/100)
+	for hero in previous_caps:
+		var maximum := setup.builds[hero].stats_for(setup.roster[hero]).max_health
+		var growth := maximum - int(previous_caps[hero])
+		vitals[hero][0] = clampi(int(vitals[hero][0]) + growth, ceili(maximum * 0.2), maximum)
 	for i in active.size():
 		var hero := active[i]
 		var unit := state.units[i]
-		var floor_hp := ceili((unit.definition.max_health + growth)*0.2)
-		var hp := maxi(floor_hp,unit.health+growth if unit.health else 0)
+		var maximum := setup.builds[hero].stats_for(setup.roster[hero]).max_health
+		var floor_hp := ceili(maximum * 0.2)
+		var hp := maxi(floor_hp, unit.health + maximum - unit.max_health if unit.health else 0)
 		vitals[hero] = [hp,unit.energy,unit.adrenaline]
 		for slot in unit.loadout.slots:
-			timers[_timer(hero,slot.binding_id)] = slot.remaining
+			timers[_timer(hero,slot.binding_id)] = slot.work_remaining
 
 func rest() -> void:
 	vitals.clear()
@@ -144,7 +158,7 @@ func risk_lesson() -> void:
 	xp += 100
 	setup.set_level(1 + xp/100)
 	for hero in active:
-		var unit := setup.builds[hero].configure(setup.roster[hero])
+		var unit := setup.builds[hero].stats_for(setup.roster[hero])
 		var saved: Array = vitals.get(hero,[unit.max_health,unit.max_energy,0])
 		saved[0] = maxi(1,ceili(saved[0]*0.6))
 		vitals[hero] = saved

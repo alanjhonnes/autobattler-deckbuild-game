@@ -20,6 +20,8 @@ Choose any unexplored node adjacent to cleared territory. Backtracking is free. 
 
 The seven node types are Battle, Elite, Boss, Camp, Recruitment, Event and Treasure. A recruitment opportunity must be reachable within three stops, including the recruitment node itself. Companions can also join through events, prisoner rescues and guardian rewards.
 
+Combat nodes play a sequence in one arena using Adventure’s walking transition. Battles have three fights, Elites have four, and Bosses have five, including regional guardians. Elite and Boss nodes build toward their named encounter in the final fight. A loss at any point ends the Expedition. The location pays out XP and rewards and advances Threat only when the sequence is cleared.
+
 ### Threat and the final battle
 
 Map size, difficulty and the player's selection from five modifiers determine the exploration budget. Each completed node adds one Threat. Inspecting, moving through completed territory and preparing the party are free. The player can challenge the final boss as soon as a path opens. At full Threat, resolve the last stop and face the boss even if the route is incomplete.
@@ -30,11 +32,13 @@ Corruption spreads unevenly from the center. Each global threshold strengthens e
 
 Start with one hero. Field up to three and keep unlimited reserves. Swap reserves at camps. All heroes share one level, including new recruits. Every recruit's skills immediately join the shared pool. Each copy can be equipped by one eligible hero at a time, even when its prior owner is in reserve.
 
-After victory, every hero has at least 20% of maximum health. A lost battle ends the run, even with healthy reserves. Closing the game mid-fight restarts that committed encounter on relaunch, including the original party state, enemies and reward roll.
+After victory, every hero has at least 20% of maximum health. Health above that floor, energy, adrenaline and remaining cooldowns carry between fights. A lost battle ends the run, even with healthy reserves. Relaunching during a combat node restarts its first fight with the original party state, enemy sequence and reward roll.
 
 Discovered skills and completed milestones survive defeat. Temporary heroes, equipment, resources and exploration reset. Challenge modifiers improve run rewards and victory unlock opportunities. Permanent progression expands skill, profession, equipment and world options without permanent stat increases.
 
 ### Playtest assumptions
+
+Tune the early fights around the party’s resource carryover and the final fight’s difficulty.
 
 The current implementation counts the final boss in map size and excludes it from the budget calculation. Try 60%, 50% and 40% of the remaining nodes on Normal, Hard and Nightmare. Accelerated Corruption multiplies this by 0.8. Round up once. Thresholds fall at each quarter. Test full camp recovery, the current XP curve and reward breadth against direct and exploratory routes. Neither a specific run duration nor a win rate is fixed.
 
@@ -79,6 +83,32 @@ The Cleric's support and minor offense take inspiration from the *Guild Wars* Sm
 
 Players earn active and passive skills as rewards or buy them from skill trainers. Hybrid and single-attribute skills use the same acquisition paths. Skills acquired for a run are held as individual copies in a shared party pool. Each copy can be equipped in one slot at a time. Between fights, the player can freely move a copy to another eligible unit. Equipping the same active skill or passive on two units at once requires two copies. The profession and attribute requirements for equipping individual skills are open.
 
+### Expedition starter healing
+
+Only the hero chosen at the start of an Expedition receives the extra skill by default. Later recruits and Practice keep their existing builds. Clerics already have Heal and Warlocks keep Life Drain. The first balance pass leaves health totals, damage and combat speed unchanged.
+
+| Starting priority, highest first | Automatic use | Cost and cooldown | Self-healing |
+| --- | --- | --- | --- |
+| **Lion's Fortitude** → Execute | Below 70% HP | 3 adrenaline, 10 s | 30 HP plus 3 per Strength rank |
+| Disrupting Shot → **Life Flask** → Mark | Below 70% HP | 5 energy, 12 s | 40 HP plus 4 per Wilderness Survival rank over eight one-second ticks |
+| Hammerfall → Rally → Sacred Ward → **Replenishing Strike** | Below 90% HP | 5 energy, 5 s | Normal basic attack damage. A damaging hit heals 10 HP plus 1 per Valor rank, including on a killing blow. |
+| Arcane Barrier → **Arcane Renewal** → Fireball → Flame Lance | Below 80% HP | 5 energy, 12 s | For 8 seconds, heal for 50% of energy spent on subsequent successful skills, plus 5 percentage points per Channeling rank. |
+
+The AI checks the caster's health. Arcane Renewal pays out once per completed cast, even if it affects several targets. Free actions, interrupted or canceled skills and the buff itself give no healing. Temporary effects end with the fight. Remaining cooldowns carry over.
+
+All four skills can appear as regular rewards and legacy unlocks. Choose an available secondary profession before the legacy skill. Cross-training makes Warrior, Cleric and Ranger available as secondary choices at setup. A compatible secondary heal starts equipped. Selecting the starting hero's own heal as the legacy pick adds a spare copy to the party pool.
+
+### Armor and energy regeneration
+
+| Primary profession | Armor | Hit reduction | Energy per second |
+| --- | ---: | ---: | ---: |
+| Paladin | 100 | 50.0% | 2 |
+| Warrior | 90 | 47.4% | 2 |
+| Ranger | 70 | 41.2% | 3 |
+| Cleric, Sorcerer, Warlock | 50 | 33.3% | 4 |
+
+Armor reduces direct hits by `armor / (armor + 100)`. Combine base and bonus damage, subtract active flat protection and Guard, then round the damage remaining after armor to the nearest HP. Poison and Withering Hex bypass armor. Armor and energy regeneration stay fixed as heroes level up or change secondary professions.
+
 ### Attribute points and ranks
 
 Each unit receives a fixed allotment of attribute points per level. The player freely distributes that unit's points across attributes from its primary and, once selected, secondary profession. Both professions draw from the same unit-level point budget. At setup and scheduled camps, players can refund and reallocate any of that unit's spent attribute points for free, using the rank costs of the new allocation.
@@ -89,7 +119,7 @@ Raising an attribute by one rank costs more at higher ranks. As the price of the
 
 Choose a starting party level from 1 to 20. The party shares XP, including fallen members. Each four wins grant one level to the cap. The first threshold is 2,000 XP, each gap grows by 600, and level 20 requires 140,600 cumulative XP. Award one quarter of the scheduled gap per fight. Defeat grants no XP.
 
-Each level grants 40 maximum HP, 2 basic attack damage and the new total attribute budget. Living heroes gain 40 current HP, preserving their missing health. Fallen heroes stay down. Skills improve through attributes. For example, Marksmanship improves Venom Dart’s direct hit and Wilderness Survival improves its poison.
+Each level grants 40 maximum HP and the new total attribute budget. Living heroes gain 40 current HP, preserving their missing health. Fallen heroes stay down. Skills improve through attributes. For example, Marksmanship improves Venom Dart’s direct hit and Wilderness Survival improves its poison.
 
 An adventure defaults to 80 fights. Fix enemy levels at departure using the starting party level plus one per four preceding encounters and an authored encounter offset, bounded to levels 1–20. Offsets leave the XP schedule unchanged.
 
@@ -112,16 +142,7 @@ Sword Mastery would increase the direct hit. Fire Mastery would improve both the
 
 The tutorial begins with a few battles fought using active skills. Defeating its first boss awards one predetermined introductory passive for the starting unit's chosen primary profession. When handing it out, explain what the passive changes and which equipped skills can benefit from it. The timing of passive acquisition in subsequent runs can vary with their rewards and trainers.
 
-The Ranger's introductory passive grants `+1 maxStanceCount`. Hunter's Fury and Natural Stride are available in the Ranger's starting active skill pool. Before the boss, players who choose both can switch between them. After equipping the passive, they can keep both active at once.
-
-| Ranger starting stance | Effect while active |
-| --- | --- |
-| Hunter's Fury | Increases attack speed by 33% |
-| Natural Stride | Grants a 50% chance to dodge any incoming hit |
-
-Natural Stride applies to every effect resolved as a hit against the unit, including weapon, spell, and area hits. A dodged hit deals zero damage and prevents all on-hit effects. For example, a dodged weapon hit that would apply Poison leaves the target's Poison stacks unchanged.
-
-Tune the duration, cooldown, and resource cost of both starting stances in the playable prototype, including how much of a fight the Ranger can spend with both stances active after earning the introductory passive.
+The Ranger's introductory passive remains open. The one-stance limit applies to every profession.
 
 The Warrior's introductory passive, **Warrior's Endurance**, restores energy to the Warrior when an adrenaline-cost skill resolves. An interruption cancels resolution, so the Warrior forfeits the energy return. Include at least one adrenaline-cost skill in the Warrior's starting active skill pool so players can use the passive immediately after earning it. Tune the amount restored in the playable prototype.
 
@@ -163,7 +184,24 @@ The reference RPG uses [synergy tags](../../skill-node-roguelike-rpg/scripts/sys
 
 - **Ailments** are common harmful effects that can stack. Each stack has its own duration and expires independently. For example, applying Poison again adds a new stack with its own timer while existing stacks keep their timers. Each ailment cleanse specifies how many stacks it removes. It removes eligible stacks in reverse order of application, starting with the newest.
 - **Curses** are distinct, individually defined harmful effects that are generally stronger than ailments. Reapplying the same curse refreshes its duration without adding a stack unless the curse explicitly defines a different rule. Ailment removal and curse removal target their respective categories. A skill can explicitly remove effects from both categories.
-- **Stances** are limited by a unit's `maxStanceCount`, which defaults to `1`. Activating a stance at capacity replaces the oldest active stance, based on activation order. If capacity drops, remove active stances from oldest to newest until the unit is within its new limit. The Ranger's introductory passive adds `+1` to `maxStanceCount`, allowing two concurrent stances at the base value. Other skills can modify the same stat.
+- **Stances** are limited to one per unit. A new stance replaces the current stance.
+
+### Profession stances
+
+Each stance occupies one regular active slot. It requires its profession in either slot and accepts any weapon. Stances are instant, self-targeted and cost 5 energy with an 18-second cooldown and no aftercast. Duration is 6 seconds plus 0.2 seconds per rank, reaching 10 seconds at rank 20.
+
+| Profession | Stance | Effect | Duration attribute |
+| --- | --- | --- | --- |
+| Warrior | Berserker's Fury | +30% weapon damage | Strength |
+| Ranger | Hunter's Fury | +33% attack speed | Marksmanship |
+| Cleric | Divine Protection | 35% chance to block a direct hit and its on-hit effects | Protection |
+| Paladin | Iron Resolve | +100 armor | Valor |
+| Sorcerer | Arcane Acceleration | +50% cooldown recharge rate | Channeling |
+| Warlock | Dark Focus | +40% cast speed | Disruption |
+
+The AI waits until no stance is active. A manual order can replace the current stance as soon as the hero is free to activate a skill. The old cooldown continues. Stances end on expiry, defeat or battle end. Ordinary buffs coexist with them. Practice includes one copy of each stance in reserve. Expedition offers them through rewards and legacy choices. Starter bars stay unchanged.
+
+Speed bonuses apply when an action starts. Weapon damage and armor are evaluated at impact. Arcane Acceleration advances every running cooldown, including its own, by 1.5 ticks per simulation tick. Divine Protection rolls independently for each direct weapon or spell hit, including area hits. A successful block prevents damage and on-hit effects, preserves Guard and Mark, and grants no damage-based healing or adrenaline. Separate interrupts still resolve. Periodic damage bypasses block.
 
 ## Run progression and meta-progression
 
@@ -262,7 +300,7 @@ Formation, skills, manual reservations, selected hero and playback speed persist
 
 In group fights, set Opening focus before starting to direct the first Mark. Click a living enemy or its HUD row to change focus. Click the same target again or use the × in the header to clear it. Restart restores the opening order. The focus outline and Mark diamond are independent. A red countdown appears above the caster and each threatened hero.
 
-These values describe the source encounters before adventure scaling. Initial balance tuning scales enemy HP by the basic attack ratio (11 + 2 × excess levels) / 11. Enemy damage grows 10% of base per level above 1, multiplied by 0.48 through level 3, rising linearly to 0.65 at level 7 and staying at 0.65 thereafter. The lower opening damage lets a starting party reach camp without spending points. Revisit these coefficients after playtesting.
+These values describe the source encounters before adventure scaling. Adventure enemy HP increases by 5% of base per level above 1. Enemy damage grows 10% of base per level above 1, multiplied by 0.48 through level 3, rising linearly to 0.65 at level 7 and staying at 0.65 thereafter. The lower opening damage lets a starting party reach camp without spending points. Revisit these coefficients after playtesting.
 
 | Encounter | Threat | Preparation |
 | --- | --- | --- |
@@ -318,6 +356,19 @@ Practice starts with secondary professions unlocked. Select a hero in Party setu
 | Warlock | Hexes, Disruption | Silence interrupts and deals 14 damage. Withering Hex deals 5 per second for 5s and refreshes on reapplication. Life Drain deals 24 and heals the caster for half the actual damage, rounded to the nearest HP. | None |
 
 Choose a weapon beside the secondary profession in Party setup. Switching returns incompatible skills to the pool and clears their manual reservations. Compatible skills retain their order and reservations. Removing or replacing the profession that supplied the equipped weapon restores the primary weapon. Weapon selection stays fixed through the route. For example, a Warrior/Ranger can use Disrupting Shot with a bow or Execute and Sweep with a sword.
+
+Basic attacks deal 100% of equipped weapon damage at every level. The two-handed hammer has the strongest hit and the two-handed sword has the highest sustained basic DPS.
+
+| Weapon | Damage | Basic DPS |
+| --- | ---: | ---: |
+| Two-handed sword | 20 | 12.50 |
+| Two-handed hammer | 22 | 12.22 |
+| Bow | 15 | 11.54 |
+| Staff | 16 | 10.67 |
+| Wand | 13 | 10.40 |
+| Scepter | 12 | 8.89 |
+
+Execute deals 130% plus 150% against Mark, Sweep 120%, Hammerfall 110%, Keen Strike 100% plus 115% against Mark, Quick Strike 85%, Heavy Blow 260% and Replenishing Strike 100%. Apply the attribute multiplier for each component before rounding its damage. Disrupting Shot remains an interrupt with no hit.
 
 Practice attack times are 1.60 s for a two-handed sword, 1.30 s for a bow, 1.35 s for a scepter, 1.80 s for a two-handed hammer, 1.50 s for a staff and 1.25 s for a wand. Weapon speed affects basic attacks and weapon skills. Cast times and attribute ranks stay unchanged.
 

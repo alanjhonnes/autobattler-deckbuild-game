@@ -52,6 +52,12 @@ func run() -> void:
 	main.screen.get_node("Buttons/Party").pressed.emit()
 	await capture("party")
 	var editor = main.screen
+	var passive = editor.get_node("Items/Passive")
+	check(passive.text == "Warrior's Endurance", "primary passive displayed")
+	passive.item_selected.emit(0)
+	check(main.setup.snapshot().party[0].passive == null, "passive can be removed independently")
+	editor.get_node("Items/Passive").item_selected.emit(1)
+	check(main.setup.snapshot().party[0].passive.id == &"warriors_endurance", "passive can be re-equipped")
 	var primary = editor.get_node("Items/Primary")
 	check(primary.item_count == 6,"all primaries offered")
 	primary.item_selected.emit(3)

@@ -158,7 +158,7 @@ func _statuses_and_hits(t) -> void:
 	t.check(sim.start(actor, actor.loadout.slots[0], target), "fixture skill executes in the shipping simulator")
 	sim.advance(0.5)
 	t.check(target.health == 143 and target.has_status(FROST_STATUS.id), "composite fixture applies its hit and new status")
-	t.check(is_equal_approx(target.stat(CombatStat.Type.ATTACK_SPEED, 1), 0.9), "status owns its stat modifier")
+	t.check(is_equal_approx(target.stats.get_value(CombatStat.Type.ATTACK_SPEED), 0.9), "status owns its stat modifier")
 	var context := EffectContext.new(sim.state.tick, actor, target, FROST, sim.events)
 	context.poison(3, 2)
 	context.cleanse(1)
@@ -166,7 +166,7 @@ func _statuses_and_hits(t) -> void:
 	sim.advance(1)
 	t.check(target.health == 141, "fixture status ticks through the generic lifecycle")
 	context.cleanse(1)
-	t.check(not target.has_status(FROST_STATUS.id) and target.stat(CombatStat.Type.ATTACK_SPEED, 1) == 1, "cleanse removes the status modifier")
+	t.check(not target.has_status(FROST_STATUS.id) and target.stats.get_value(CombatStat.Type.ATTACK_SPEED) == 1, "cleanse removes the status modifier")
 	var fractional := FROST_STATUS.duplicate() as StatusDefinition
 	fractional.duration = 2.5
 	sim = t.duel(FROST)

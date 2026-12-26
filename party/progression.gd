@@ -11,7 +11,7 @@ extends Resource
 
 var max_level: int:
 	get: return thresholds.size()
-@export var enemy_health_growth := 2.0 / 11.0
+@export var enemy_health_growth := 0.05
 @export var enemy_damage_growth := 0.10
 @export var adventure_damage := 0.65
 @export var starting_damage := 0.48
@@ -56,7 +56,8 @@ func enemy(base: CombatantDefinition, at_level: int) -> CombatantDefinition:
 	var unit := base.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CombatantDefinition
 	var multiplier := damage_factor(at_level)
 	unit.max_health = roundi(base.max_health * (1.0 + enemy_health_growth * (at_level - 1)))
-	unit.attack = roundi(base.attack * multiplier)
+	unit.weapon = base.equipment.duplicate()
+	unit.weapon.attack_damage = maxi(1, roundi(base.attack * multiplier))
 	var skills := [unit.basic_attack]
 	for rule in unit.priorities:
 		if not skills.has(rule.skill):

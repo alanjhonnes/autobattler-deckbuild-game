@@ -30,6 +30,8 @@ func _init(encounter: EncounterDefinition) -> void:
 		enemy.display_name = encounter.enemy_name(i)
 		enemy.rear = i > 0
 		units.append(enemy)
+	for unit in units:
+		unit.block_rng.seed = ("%s/block/%d" % [encounter.block_seed if encounter.block_seed else String(encounter.id), unit.id]).hash()
 	if encounter.opening_focus >= 0 and encounter.opening_focus < encounter.enemies.size():
 		focus_id = party_size + encounter.opening_focus
 
@@ -46,7 +48,7 @@ func carry_party_from(previous: BattleState) -> void:
 		member.energy = prior.energy
 		member.adrenaline = prior.adrenaline
 		for index in member.loadout.slots.size():
-			member.loadout.slots[index].remaining = prior.loadout.slots[index].remaining
+			member.loadout.slots[index].work_remaining = prior.loadout.slots[index].work_remaining
 
 
 func is_rear(unit: CombatantState) -> bool:

@@ -12,6 +12,5 @@ id = &"Burrower"
 weapon = ExtResource("weapon")
 appearance = ExtResource("appearance")
 title = "Burrower"
-attack = 9
 max_health = 105
 basic_attack = ExtResource("2")

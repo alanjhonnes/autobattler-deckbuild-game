@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/regeneration_behavior.gd" id="behavior"]
+
+[sub_resource type="Resource" id="Healing"]
+script = ExtResource("behavior")
+
+[resource]
+script = ExtResource("script")
+id = &"life_flask"
+title = "Life Flask"
+category = 1
+stacking = 1
+duration = 8.0
+prominent = true
+report_expiry = true
+behaviors = Array[ExtResource("base")]([SubResource("Healing")])

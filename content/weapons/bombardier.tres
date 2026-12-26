@@ -7,6 +7,7 @@
 script = ExtResource("script")
 id = &"natural_bombardier"
 title = "Natural attack"
+attack_damage = 19
 attack_time = 2.1
 shape = 6
 ranged = true

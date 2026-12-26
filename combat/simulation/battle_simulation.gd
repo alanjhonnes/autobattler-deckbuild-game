@@ -161,9 +161,10 @@ func _resolve(actor: CombatantState) -> void:
 	if not resolved:
 		events.append(BattleEvent.new(state.tick, actor.id, action.target_id, action.skill.title, BattleEvent.CANCEL, action.skill.id))
 	if damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
-		actor.adrenaline = mini(actor.adrenaline + 1, actor.definition.max_adrenaline)
+		actor.adrenaline = mini(actor.adrenaline + 1, actor.max_adrenaline)
 	if resolved and last_target:
-		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, EffectContext.new(state.tick, actor, last_target, action.skill, events), action)
+		var resolved_context := EffectContext.new(state.tick, actor, last_target, action.skill, events)
+		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, resolved_context, action)
 	actor.end_action(resolved)
 	if resolved:
 		skill_resolved.emit(actor.id,action.skill.id)
@@ -172,9 +173,7 @@ func _resolve(actor: CombatantState) -> void:
 
 
 func _tick_statuses(unit: CombatantState) -> void:
-	var ordered := unit.statuses.duplicate()
-	ordered.sort_custom(func(a: StatusInstance, b: StatusInstance): return a.definition.priority < b.definition.priority if a.definition.priority != b.definition.priority else a.order < b.order)
-	for status in ordered:
+	for status in unit.ordered_statuses():
 		if status not in unit.statuses: continue
 		status.elapsed += 1
 		if status.timed: status.remaining -= 1
@@ -185,8 +184,10 @@ func _tick_statuses(unit: CombatantState) -> void:
 			if unit.health <= 0:
 				_check_end(unit, source.id)
 				return
-		if status.timed and status.remaining == 0:
-			unit.statuses.erase(status)
+		if status.timed and status.remaining == 0 and status in unit.statuses:
+			unit.remove_instance(status)
+			if status.definition.category == StatusDefinition.Category.STANCE:
+				unit.notify(CombatReaction.Hook.STANCE_EXPIRED, context, status)
 			if status.definition.report_expiry:
 				events.append(BattleEvent.new(state.tick, unit.id, unit.id, status.definition.title, BattleEvent.EXPIRE, status.definition.id))
 

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/replenishing_strike.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/basic_attack.tres" id="visual"]
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("scale")
+weights = Dictionary[StringName, float]({
+&"Valor": 1.0
+})
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("effect")
+amount = 10
+amount_scaling = SubResource("Magnitude")
+
+[resource]
+script = ExtResource("script")
+id = &"replenishing_strike"
+title = "Replenishing Strike"
+profession = ExtResource("profession")
+follows_weapon = true
+cooldown = 5
+energy_cost = 5
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Effect")])

@@ -120,7 +120,7 @@ func react(event: BattleEvent) -> void:
 		message = "−%d %s" % [event.amount, event.status_title]
 		message_color = PURPLE
 	elif event.kind == BattleEvent.HIT:
-		message = "−%d" % event.amount
+		message = "Blocked" if not event.landed and event.blocked else "−%d" % event.amount
 		message_color = IVORY if event.bonus == 0 else GOLD
 	elif event.kind == BattleEvent.INTERRUPT:
 		message = "Interrupted"
@@ -215,7 +215,6 @@ func _draw_plate() -> void:
 	var x := plate.position.x+7
 	var y := plate.position.y
 	var width := plate.size.x-14
-	var data := unit.definition
 	var edge := MINT if focused else (GOLD if selected and not finished else LINE)
 	var tint := GOLD if _prominent() else accent
 	$Overlay.draw_rect(plate,Color("08111feb"))
@@ -229,10 +228,10 @@ func _draw_plate() -> void:
 	$Overlay.box(x,bar,width,5,LINE)
 	$Overlay.box(x,bar,width*unit.health_ratio(),5,tint)
 	$Overlay.box(x,bar,width*unit.health_ratio(),1,tint.lightened(.4))
-	var energy_width := width-data.max_adrenaline*11-3
+	var energy_width := width-unit.max_adrenaline*11-3
 	$Overlay.box(x,bar+8,energy_width,3,LINE)
-	$Overlay.box(x,bar+8,energy_width*clampf(unit.energy/maxi(1,data.max_energy),0.,1.),3,BLUE)
-	for i in data.max_adrenaline:
+	$Overlay.box(x,bar+8,energy_width*clampf(unit.energy/maxi(1,unit.max_energy),0.,1.),3,BLUE)
+	for i in unit.max_adrenaline:
 		$Overlay.diamond(x+energy_width+10+i*11,bar+9,4,GOLD if unit.adrenaline > i else Color("46516a"))
 	if unit.action and not finished:
 		var action := unit.action
@@ -280,6 +279,10 @@ func _draw_status(top: float) -> float:
 			_caption(x-(31 if marked else 0),top-5,"◎ FOCUS",13,MINT)
 		if marked:
 			_caption(x+(33 if focused else 0),top-5,"◆ " + _prominent().definition.title.to_upper(),13,GOLD)
+		top -= 23
+	for stance in unit.in_category(StatusDefinition.Category.STANCE):
+		_ribbon(x,top-10,88,Color("0b1022d9"))
+		_caption(x,top-5,"%s %.1fs" % [stance.definition.title, stance.remaining / float(BattleState.HZ)],12,stance.definition.tint)
 		top -= 23
 	var tags := _status_labels()
 	if not tags.is_empty():
@@ -352,7 +355,7 @@ func _prominent() -> StatusInstance:
 func _status_labels() -> PackedStringArray:
 	var groups := {}
 	for status in unit.statuses:
-		if status.definition.prominent: continue
+		if status.definition.prominent or status.definition.category == StatusDefinition.Category.STANCE: continue
 		var id := status.definition.id
 		if not groups.has(id):
 			groups[id] = {"title": status.definition.title, "count": 0, "time": status.remaining, "timed": status.timed, "stacked": status.definition.stacking == StatusDefinition.Stacking.INDEPENDENT}

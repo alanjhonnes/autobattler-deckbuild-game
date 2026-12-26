@@ -18,7 +18,7 @@ func configure(build, style: Callable) -> void:
 	text = get_item_text(selected)
 	disabled = choices.size() == 1
 	var help := "Choose a secondary to unlock another weapon." if disabled else "Switching returns incompatible skills to the pool."
-	Inspect.bind(self,{"kind":"Equipment","title":"Weapon","body":help,"side":true})
+	Inspect.bind(self,{"kind":"Equipment","title":"Weapon","body":choices[selected].attack_summary() + "\n" + help,"side":true})
 	pressed.connect(_toggle)
 	if not disabled:
 		var arrow := Label.new()
@@ -49,10 +49,15 @@ func _toggle() -> void:
 		option.add_theme_font_size_override("font_size",14)
 		style_row.call(option,false,i == selected)
 		var data := choices[i]
-		Inspect.bind(option,{"side":true,"kind":data.title,"title":data.title,"body":"%.2fs attack time" % data.attack_time})
+		Inspect.bind(option,{"side":true,"kind":data.title,"title":data.title,"body":data.attack_summary()})
 		option.pressed.connect(_choose.bind(i))
 		rows.add_child(option)
 	get_parent().add_child(menu)
+	for i in range(1, rows.get_child_count()):
+		var previous := rows.get_child(i - 1) as Button
+		var current := rows.get_child(i) as Button
+		previous.focus_neighbor_bottom = previous.get_path_to(current)
+		current.focus_neighbor_top = current.get_path_to(previous)
 	rows.get_child(selected).grab_focus()
 
 

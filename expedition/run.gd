@@ -5,6 +5,10 @@ const Party = preload("res://expedition/party.gd")
 const Encounters = preload("res://expedition/encounters.gd")
 const Store = preload("res://app/save_store.gd")
 const STARTERS := ["Warrior","Cleric","Ranger"]
+const STARTER_HEALS := {
+	"Warrior": "lions_fortitude", "Ranger": "life_flask",
+	"Paladin": "replenishing_strike", "Sorcerer": "arcane_renewal",
+}
 const CLASSES := ["Warrior","Cleric","Ranger","Paladin","Sorcerer","Warlock"]
 const PHASES := ["atlas","fight","reward","camp","victory","defeat","legacy"]
 var world := World.new()
@@ -27,12 +31,11 @@ var blocked := false
 var threat: int:
 	get: return mini(world.limit,cleared.size()-1)
 
-func start(value: int, count: int, difficulty: int, mods: Array, hero: String, skill := "") -> void:
+func start(value: int, count: int, difficulty: int, mods: Array, hero: String, skill := "", secondary := "") -> void:
 	run_id = "%d-%d" % [Time.get_ticks_usec(),randi()]
 	commitment = {}
 	world.generate(value,count,difficulty,mods)
-	party = Party.new()
-	party.recruit(hero)
+	party = starting_party(hero, secondary)
 	cleared = [0]
 	offers = []
 	training = []
@@ -41,17 +44,47 @@ func start(value: int, count: int, difficulty: int, mods: Array, hero: String, s
 	node = -1
 	message = ""
 	phase = "atlas"
-	if skill in starting_skills(party,hero):
-		var copy := party.setup.acquire(party.skills[skill])
-		party.setup.equip(hero,copy)
+	apply_legacy(party, hero, skill)
+
+func apply_legacy(roster: Party, hero: String, skill: String) -> void:
+	if skill in starting_skills(roster,hero):
+		var copy := roster.setup.acquire(roster.skills[skill])
+		if skill != STARTER_HEALS.get(hero, ""):
+			roster.setup.equip(hero,copy)
+
+func starting_secondaries(hero: String) -> Array:
+	var options := []
+	if "Cross-training" in profile:
+		for school in STARTERS:
+			if school != hero:
+				options.append(school)
+	return options
+
+func starting_party(hero: String, secondary := "") -> Party:
+	var roster := Party.new()
+	roster.recruit(hero)
+	var setup := roster.setup
+	if secondary in starting_secondaries(hero):
+		setup.set_secondary(hero, secondary)
+	if STARTER_HEALS.has(hero):
+		var copy := setup.acquire(roster.skills[STARTER_HEALS[hero]])
+		# Keep interrupts and protection ahead of the new heal.
+		match hero:
+			"Warrior": setup.equip(hero, copy, 0)
+			"Ranger":
+				setup.equip(hero, &"interrupt", 0)
+				setup.equip(hero, copy, 1)
+			"Sorcerer": setup.equip(hero, copy, 1)
+			"Paladin": setup.equip(hero, copy)
+	return roster
 
 func starting_skills(roster: Party, hero: String) -> Array:
 	var result := []
 	var build := roster.setup.builds[hero]
 	for key in profile:
-		if roster.skills.has(key) and not roster.setup.rules.has(key):
+		if roster.skills.has(key) and (not roster.setup.rules.has(key) or key == STARTER_HEALS.get(hero, "")):
 			var spell: SkillDefinition = roster.skills[key].skill
-			if not spell.requirement(build.primary,null,build.equipped):
+			if not spell.requirement(build.primary,build.secondary,build.equipped):
 				result.append(key)
 	return result
 
@@ -86,8 +119,11 @@ func battle(id: int) -> EncounterDefinition:
 	encounter.id = StringName("%s/%d" % [run_id,id])
 	return encounter
 
-static func _lock(identity: String, map: World, roster: Party, target: int, spent: int, rewards: Array) -> Dictionary:
-	var fight := Encounters.make(map,roster,target,spent)
+func combat_route(id: int) -> Array[EncounterDefinition]:
+	var legacy_finale: bool = phase == "fight" and id == node and commitment.get("legacy_finale",false)
+	return Encounters.route(world,party,id,threat,"%s/%d" % [run_id,id],legacy_finale)
+
+static func _formation(fight: EncounterDefinition) -> Dictionary:
 	var enemies := []
 	for unit in fight.enemies:
 		var actions := []
@@ -95,10 +131,26 @@ static func _lock(identity: String, map: World, roster: Party, target: int, spen
 			actions.append(String(rule.skill.id))
 		enemies.append([String(unit.id),unit.title,unit.max_health,unit.attack,unit.attack_speed,
 			String(unit.basic_attack.id),actions])
+	return {"enemies":enemies, "scout":Encounters.scout(fight)}
+
+static func _lock(identity: String, map: World, roster: Party, target: int, spent: int, rewards: Array, legacy := false, legacy_finale := false) -> Dictionary:
+	var encounter_id := "%s/%d" % [identity,target]
+	var locked := {"id":encounter_id, "tier":map.tier(spent), "local":map.corrupted(target,spent),
+		"arena":Encounters.arena(map,target), "rewards":rewards}
+	if legacy:
+		locked.merge(_formation(Encounters.make(map,roster,target,spent,-1,true)))
+	else:
+		var fights := Encounters.route(map,roster,target,spent,encounter_id,legacy_finale)
+		locked.merge(_formation(fights.back()))
+		var approach := {}
+		for index in range(fights.size()-1):
+			var fight := fights[index]
+			approach[String(fight.id)] = _formation(fight)
+		locked["approach"] = approach
+		if legacy_finale:
+			locked["legacy_finale"] = true
 	# Normalize nested integer fields to the numeric type used by JSON saves.
-	return JSON.parse_string(JSON.stringify({"id":"%s/%d" % [identity,target], "tier":map.tier(spent),
-		"local":map.corrupted(target,spent), "arena":Encounters.arena(map,target),
-		"enemies":enemies, "scout":Encounters.scout(fight), "rewards":rewards}))
+	return JSON.parse_string(JSON.stringify(locked,"",true,not legacy))
 
 func discover(id: String) -> bool:
 	if id in profile or not party.skills.has(id):
@@ -205,7 +257,11 @@ func commit(id: int, expected := -1) -> bool:
 	return true
 
 func resolve(state: BattleState) -> bool:
-	if phase != "fight" or not state.outcome or state.encounter_id != StringName(commitment.id):
+	if phase != "fight" or not state.outcome:
+		return false
+	var finale: bool = String(state.encounter_id) == commitment.id
+	var lost_approach: bool = state.outcome == "Defeat" and commitment.approach.has(String(state.encounter_id))
+	if not finale and not lost_approach:
 		return false
 	commitment = {}
 	if state.outcome != "Victory":
@@ -218,6 +274,11 @@ func resolve(state: BattleState) -> bool:
 	var xp := 100 if kind == "Battle" else 150 if kind == "Elite" else 200
 	party.victory(state,xp)
 	message = "Victory   +%d XP" % xp
+	if (kind == "Boss" or node == world.boss) and guardians == 0:
+		var starter := party.professions[0]
+		if party.setup.grant_passive(starter):
+			var passive := party.setup.builds[starter].primary.passive
+			message += "\n%s earned %s. %s" % [starter, passive.title, passive.describe()]
 	if node == world.boss:
 		phase = "legacy"
 		unlock("Crown")
@@ -376,7 +437,7 @@ func restore(data: Dictionary) -> bool:
 	if finished and data.has("final_level"):
 		if summary < 1 or summary > Party.Setup.TABLE.max_level or data.get("party") != null or data.training:
 			return false
-	elif summary != 0 or not data.get("party") is Dictionary or not candidate.restore(data.party):
+	elif summary != 0 or not data.get("party") is Dictionary or not candidate.restore(data.party, guardian_count > 0 or map.boss in visited):
 		return false
 	elif finished:
 		summary = candidate.setup.level
@@ -426,9 +487,26 @@ func restore(data: Dictionary) -> bool:
 	if not identity is String or identity.is_empty():
 		return false
 	var locked := {}
+	var saved_lock = data.get("commitment")
 	if data.phase == "fight":
-		locked = _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers)
-	if data.has("run_id") and data.get("commitment") != locked:
+		var legacy_finale: bool = saved_lock is Dictionary and saved_lock.get("legacy_finale") == true and kind == "Elite"
+		# The previous save format locked only the finale. Keep that result
+		# and derive the approach from the same seed when resuming.
+		var migrating := false
+		if saved_lock is Dictionary and not saved_lock.has("approach"):
+			migrating = saved_lock == _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers,true)
+			legacy_finale = migrating and kind == "Elite"
+		locked = _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers,false,legacy_finale)
+		if migrating:
+			saved_lock = locked
+		elif saved_lock is Dictionary and saved_lock.get("approach") is Dictionary:
+			# Previous routes had one fewer approach fight. Check the entire
+			# old lock before adding the new fight immediately before the finale.
+			var shorter := locked.duplicate(true)
+			shorter.approach.erase("%s/%d" % [locked.id,locked.approach.size()])
+			if saved_lock == shorter:
+				saved_lock = locked
+	if data.has("run_id") and saved_lock != locked:
 		return false
 	run_id = identity
 	final_level = int(summary)

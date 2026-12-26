@@ -45,8 +45,13 @@ func validate() -> PackedStringArray:
 			if entry.has_method("validate"):
 				for issue in entry.validate():
 					errors.append(label + ": " + issue)
+	var passive_ids := {}
 	for profession in professions:
 		if not profession: continue
+		if not profession.passive or not profession.passive.valid() or passive_ids.has(profession.passive.id):
+			errors.append(profession.resource_path + ": invalid or duplicate passive")
+		else:
+			passive_ids[profession.passive.id] = true
 		if profession.default_weapon not in weapons or profession.default_weapon not in profession.weapons:
 			errors.append(profession.resource_path + ": invalid default_weapon")
 		for weapon in profession.weapons:

@@ -10,7 +10,7 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-use_attack = true
+weapon_percent = 100
 
 [sub_resource type="Resource" id="Poison"]
 script = ExtResource("4")
