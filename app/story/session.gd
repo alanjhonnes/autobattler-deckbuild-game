@@ -10,7 +10,7 @@ func _init(value: Campaign) -> void:
 	allow_restart = false
 	allow_party = false
 	display_index = value.data.wave
-	display_count = Campaign.Region.SITES[value.data.site].waves.size()
+	display_count = value.current_mission().waves.size()
 	attempt = value.data.attempt
 	route.append(value.encounter())
 

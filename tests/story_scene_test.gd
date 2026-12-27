@@ -50,6 +50,7 @@ func run() -> void:
 	if not win():
 		quit(1)
 		return
+	press("Skip")
 	await capture("reward")
 	if flow.page.find_child("Continue",true,false) is ContinueButton:
 		printerr("FAIL village return must wait for a click")
@@ -61,6 +62,16 @@ func run() -> void:
 	press("sweep")
 	press("Party")
 	press("sweep")
+	press("Attributes")
+	press("Raise0")
+	press("Raise1")
+	press("Refund1")
+	press("Raise0")
+	if flow.game.build_for("Hero").remaining() != 7 or flow.game.build_for("Mira").remaining() != 13:
+		printerr("FAIL attribute editor did not preserve per-hero budgets")
+		failed = true
+	await capture("attributes")
+	press("Skills")
 	await capture("party")
 	press("Menu")
 	press("Story")
@@ -78,6 +89,12 @@ func run() -> void:
 				return
 			if key == "mine" and i == 0:
 				var next = flow.page.find_child("Continue",true,false)
+				if next.is_processing():
+					printerr("FAIL countdown started before reward reveal")
+					failed = true
+				flow.page.get_node("Victory")._process(1.42)
+				await capture("gains")
+				press("Skip")
 				next._process(2.0)
 				next.mouse_entered.emit()
 				next._process(10.0)
@@ -94,11 +111,24 @@ func run() -> void:
 					quit(1)
 					return
 				continue
+			if key == "keep":
+				flow.page.get_node("Victory")._process(3.5)
+				await capture("levels")
 			press("Continue")
 		if key == "wood":
 			press("Quest")
 	await capture("end")
 	if "keep" not in flow.game.data.cleared:
+		failed = true
+	press("Worldmap")
+	press("Visitroad")
+	press("Missionpatrol")
+	press("Enter")
+	if flow.page.encounter.title != "The lost patrol" or not win():
+		quit(1)
+		return
+	press("Continue")
+	if not flow.game.completed("road","patrol"):
 		failed = true
 	print("Story region failed = ",failed)
 	quit(int(failed))

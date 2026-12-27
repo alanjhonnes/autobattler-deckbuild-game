@@ -19,6 +19,7 @@ var tab := "Village"
 var selected := "Hero"
 var attributes := false
 var site := ""
+var mission := "main"
 var team := []
 var actors := []
 var elapsed := 0.0
@@ -242,21 +243,46 @@ func _map() -> void:
 			if not open:
 				detail = ["","Accept the quest","Return to Mira","Clear Alderwood","Clear the mines"][i]
 		_text(detail,x-110,y+113,220,15,IVORY if open else MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if key in game.data.cleared:
-			_text("CLEARED",x-110,y+145,220,12,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if key and open:
+			var wins := 0
+			for encounter in Region.ENCOUNTERS[key]:
+				wins += int(game.completed(key,encounter))
+			_text("%d / %d cleared" % [wins,Region.ENCOUNTERS[key].size()],x-110,y+145,220,14,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _select_site(key: String) -> void:
 	site = key
+	mission = "main"
 	team = game.data.roster.slice(0,Region.capacity(key))
 	_go("Deploy")
 
+func _select_mission(key: String) -> void:
+	mission = key
+	_render()
+
 func _deploy() -> void:
-	var info: Dictionary = Region.SITES[site]
+	var info := Region.mission(site,mission)
 	_panel(Rect2(36,120,1208,565))
-	_text(info.title,70,143,860,36,PAPER,true)
+	_text(info.title,70,135,650,32,PAPER,true)
+	_text("Deploy in order, front first   ·   %d / %d" % [team.size(),Region.capacity(site)],770,146,430,17,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var index := 0
+	for key in Region.ENCOUNTERS[site]:
+		var option := Region.mission(site,key)
+		var title := "Quest   ·   " if key == "main" else ""
+		title += option.name
+		if game.completed(site,key):
+			title += "   ✓"
+		button(canvas,"Mission"+key,title,Rect2(70+index*384,195,367,43),_select_mission.bind(key),mission==key)
+		index += 1
 	var battles := "1 battle" if info.waves.size()==1 else "%d battles" % info.waves.size()
-	_text("%s   ·   Level %d   ·   %s   ·   %d gold and %d base XP per victory" % [info.kind,info.level,battles,info.gold,info.xp],72,203,1110,17,GOLD)
-	_text("Choose in formation order, front first.   %d / %d" % [team.size(),Region.capacity(site)],72,250,900,18)
+	var enemies := []
+	for wave in info.waves:
+		for foe in wave:
+			if foe not in enemies:
+				enemies.append(foe)
+	if site=="wood" and mission=="main":
+		enemies.append("escort")
+	_text("Level %d   ·   %s   ·   %d gold and %d base XP per win" % [info.level,battles,info.gold,info.xp],72,251,545,16,GOLD)
+	_text("Foes   ·   "+", ".join(enemies),610,251,590,16,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for i in game.data.heroes.size():
 		var id: String = game.data.roster[i]
 		var job: String = game.data.heroes[id].job
@@ -267,7 +293,7 @@ func _deploy() -> void:
 		var item := button(canvas,id,label_text,Rect2(x,504,240,43),_pick.bind(id),id in team)
 		item.disabled = id not in team and team.size() >= Region.capacity(site)
 	button(canvas,"Back","World map",Rect2(76,595,240,52),_go.bind("World map"))
-	button(canvas,"Enter","Enter "+info.title,Rect2(791,595,405,52),_enter,true).disabled = team.is_empty()
+	button(canvas,"Enter","Start   ·   "+info.name,Rect2(791,595,405,52),_enter,true).disabled = team.is_empty()
 
 func _pick(id: String) -> void:
 	if id in team:
@@ -277,7 +303,7 @@ func _pick(id: String) -> void:
 	_render()
 
 func _enter() -> void:
-	if game.deploy(site,team):
+	if game.deploy(site,team,mission):
 		launch.emit()
 
 func _skills() -> void:
@@ -359,7 +385,7 @@ func _attributes(build: Campaign.Setup.Build) -> void:
 	var count := Rows.draw_rows(self,canvas,build,Vector2(437,251),_adjust,385)
 	var y := 276 + count*32
 	_text("Skill scaling",437,y,450,22,PAPER,true)
-	_text("Equipped",1074,y,135,14,MINT)
+	_text("Status",1074,y,135,14,MINT)
 	var hero: Dictionary = game.data.heroes[selected]
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(437,y+48)
@@ -385,7 +411,7 @@ func _attributes(build: Campaign.Setup.Build) -> void:
 		var scaling := caption(list,"",Rect2(255,row,365,42),GOLD,14)
 		scaling.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		scaling.text = detail
-		var status := "Yes" if equipped else "Learned" if key in game.data.learned else "Unlearned"
+		var status := "Equipped" if equipped else "Learned" if key in game.data.learned else "Unlearned"
 		caption(list,status,Rect2(637,row,115,42),MINT if equipped else MUTED,14)
 		row += maxi(44,ceili(scaling.get_minimum_size().y)+4)
 	list.custom_minimum_size = Vector2(754,row)

@@ -10,6 +10,8 @@ var rules := {}
 var templates := Setup.CATALOG.playable()
 var dirty := false
 var recovered := false
+## Presentation reads only this completed result, never reapplies rewards.
+var victory := {}
 
 func _init() -> void:
 	for rule in Setup.CATALOG.collectibles:
@@ -31,6 +33,8 @@ func load_slot(file: String) -> bool:
 	for suffix in ["",".bak"]:
 		var candidate := Store.read(file+suffix)
 		if valid(candidate):
+			candidate.get_or_add("mission","main")
+			candidate.get_or_add("side_wins",[])
 			data = candidate
 			recovered = not suffix.is_empty()
 			return true
@@ -40,7 +44,7 @@ func start(job: String) -> void:
 	if data or job not in Region.STARTERS:
 		return
 	data = {"version":1,"heroes":{},"roster":[],"learned":[],"gold":0,"active":[],"site":"",
-		"attempt":0,"wave":0,"group":[],"vitals":{},"quests":[],"cleared":[],
+		"attempt":0,"wave":0,"group":[],"vitals":{},"quests":[],"cleared":[],"mission":"main","side_wins":[],
 		"message":"Speak to the road warden before leaving Greenvale."}
 	_join(HERO,job,1)
 	save()
@@ -143,14 +147,23 @@ func toggle(id: String, key: String, manual := false) -> void:
 		hero.bar.push_front(key)
 	save()
 
-func deploy(site: String, ids: Array) -> bool:
+func completed(site: String, key: String) -> bool:
+	return site in data.cleared if key == "main" else site+"/"+key in data.side_wins
+
+func current_mission() -> Dictionary:
+	return Region.mission(data.site,data.mission)
+
+func deploy(site: String, ids: Array, key := "main") -> bool:
 	if dirty or data.site or not available(site) or ids.is_empty() or ids.size() > Region.capacity(site):
+		return false
+	if key not in Region.ENCOUNTERS[site]:
 		return false
 	for id in ids:
 		if not data.heroes.has(id) or ids.count(id) != 1:
 			return false
 	data.active = ids.duplicate()
 	data.site = site
+	data.mission = key
 	data.wave = 0
 	_lock()
 	save()
@@ -158,14 +171,14 @@ func deploy(site: String, ids: Array) -> bool:
 
 func _lock() -> void:
 	data.attempt += 1
-	data.group = Region.lineup(data.site,data.wave,randi())
+	data.group = Region.lineup(data.site,data.wave,randi(),data.mission)
 
 func encounter() -> EncounterDefinition:
-	var site: Dictionary = Region.SITES[data.site]
+	var site := current_mission()
 	var fight := EncounterDefinition.new()
 	fight.id = StringName("story/%s/%d" % [data.site,data.attempt])
 	fight.block_seed = String(fight.id)
-	fight.title = site.title
+	fight.title = site.name
 	fight.enemy_level = site.level
 	for id in data.active:
 		fight.party.append(templates[data.heroes[id].job])
@@ -219,8 +232,11 @@ func resolve(attempt: int, state: BattleState) -> bool:
 		return false
 	if String(state.encounter_id) != "story/%s/%d" % [data.site,attempt]:
 		return false
-	var site: Dictionary = Region.SITES[data.site]
+	var site := current_mission()
+	victory = {}
 	if state.outcome == "Victory":
+		victory = {"title":site.name,"wave":data.wave+1,"count":site.waves.size(),
+			"wallet":data.gold,"gold":site.gold,"members":[],"recruit":""}
 		var highest := 1
 		for id in data.heroes:
 			highest = maxi(highest,level(id))
@@ -228,7 +244,11 @@ func resolve(attempt: int, state: BattleState) -> bool:
 		for id in data.active:
 			var xp := Region.gain(site.xp,level(id),highest,site.level)
 			var before := level(id)
+			var start_xp: int = data.heroes[id].xp
 			data.heroes[id].xp += xp
+			var job: String = data.heroes[id].job
+			victory.members.append({"name":job if id == HERO else id,"job":job,"start":start_xp,
+				"gain":xp,"bonus":xp-site.xp,"before":before,"after":level(id)})
 			gains.append("%s +%d XP%s" % [id,xp," (Lv %d)" % level(id) if level(id)>before else ""])
 		data.gold += site.gold
 		data.message = "+%d gold   ·   " % site.gold + "   ·   ".join(gains)
@@ -238,15 +258,19 @@ func resolve(attempt: int, state: BattleState) -> bool:
 			_lock()
 			save()
 			return true
-		if data.site not in data.cleared:
+		if data.mission != "main":
+			if not completed(data.site,data.mission):
+				data.side_wins.append(data.site+"/"+data.mission)
+		elif data.site not in data.cleared:
 			data.cleared.append(data.site)
 			if data.site == "mine":
 				var report: String = data.message
 				_recruit("Garrick")
+				victory.recruit = "Garrick"
 				data.message += "   " + report
 	else:
 		data.message = "Defeat   ·   Back in Greenvale, fully recovered. Earlier rewards kept."
-	data.merge({"site":"","wave":0,"vitals":{},"group":[],"active":[]},true)
+	data.merge({"site":"","mission":"main","wave":0,"vitals":{},"group":[],"active":[]},true)
 	save()
 	return true
 
@@ -266,6 +290,14 @@ func valid(d: Dictionary) -> bool:
 		return false
 	if d.roster.size() != d.heroes.size():
 		return false
+	if not d.get("mission","main") is String or not d.get("side_wins",[]) is Array:
+		return false
+	for win in d.get("side_wins",[]):
+		if not win is String:
+			return false
+		var parts: PackedStringArray = win.split("/")
+		if parts.size()!=2 or parts[0] not in Region.ENCOUNTERS or parts[1] not in Region.ENCOUNTERS[parts[0]]:
+			return false
 	for key in d.cleared:
 		if not Region.SITES.has(key):
 			return false
@@ -297,10 +329,13 @@ func valid(d: Dictionary) -> bool:
 		return d.active.is_empty() and d.vitals.is_empty() and d.group.is_empty() and d.wave == 0
 	if not Region.SITES.has(d.site) or d.active.is_empty():
 		return false
-	var site: Dictionary = Region.SITES[d.site]
+	var mission: String = d.get("mission","main")
+	if mission not in Region.ENCOUNTERS[d.site]:
+		return false
+	var site := Region.mission(d.site,mission)
 	if d.active.size() > Region.capacity(d.site) or d.wave >= site.waves.size():
 		return false
-	if d.group != Region.lineup(d.site,d.wave,0) and d.group != Region.lineup(d.site,d.wave,1):
+	if d.group != Region.lineup(d.site,d.wave,0,mission) and d.group != Region.lineup(d.site,d.wave,1,mission):
 		return false
 	for id in d.active:
 		if not d.heroes.has(id) or d.active.count(id) != 1:

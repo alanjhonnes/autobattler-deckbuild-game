@@ -5,8 +5,7 @@ const Campaign = preload("res://story/campaign.gd")
 const Session = preload("res://app/story/session.gd")
 const Screen = preload("res://app/story/screen.gd")
 const BATTLE = preload("res://app/battle.tscn")
-const ContinueButton = preload("res://app/continue_button.gd")
-const CONTINUE_SECONDS := 5.0
+const Victory = preload("res://app/story/victory.gd")
 const ARENAS := {"forest":preload("res://content/arenas/forest.tres"),
 	"ashlands":preload("res://content/arenas/ashlands.tres"),
 	"ruins":preload("res://content/arenas/ruins.tres")}
@@ -50,8 +49,15 @@ func _fight() -> void:
 	add_child(fight)
 	fight.set_speed(speed)
 
-func _result(_state: BattleState) -> void:
+func _result(state: BattleState) -> void:
 	speed = page.speed
+	if state.outcome == "Victory" and not game.dirty:
+		page.get_node("BattleView/Result").hide()
+		var rewards := Victory.new()
+		rewards.setup(game)
+		rewards.continued.connect(_continue)
+		page.add_child(rewards)
+		return
 	var panel := PanelContainer.new()
 	page.add_child(panel)
 	panel.set_anchors_preset(PRESET_CENTER)
@@ -72,17 +78,12 @@ func _result(_state: BattleState) -> void:
 	report.text = "Save failed. Retry before continuing." if game.dirty else game.data.message
 	report.add_theme_color_override("font_color",Color("efc37b"))
 	stack.add_child(report)
-	var timed: bool = not game.dirty and not game.data.site.is_empty()
-	var next := ContinueButton.new() if timed else Button.new()
+	var next := Button.new()
 	next.name = "Continue"
 	next.custom_minimum_size.y = 38
 	next.text = "Retry save" if game.dirty else "Return to village"
-	if timed:
-		next.text = "Continue   ·   Fight %d of %d" % [game.data.wave+1,Campaign.Region.SITES[game.data.site].waves.size()]
 	next.pressed.connect(_continue)
 	stack.add_child(next)
-	if timed:
-		next.start(CONTINUE_SECONDS,true)
 
 func _continue() -> void:
 	if not game.dirty or game.save():

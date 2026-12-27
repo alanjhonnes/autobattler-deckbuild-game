@@ -104,7 +104,9 @@ The [shared arena](../combat/view/arena.gd) owns the camera, formation projectio
 
 ### Story
 
-Choose **Story mode** from the main menu. [Campaign](../story/campaign.gd) owns a separate versioned `.story` file and backup. It keeps stable character IDs, ordered deployment, personal XP and skill bars, shared learned skills, gold, quest claims and completed locations. The encounter builder uses PartySetup.combatant and creates distinct bindings for each equipped skill. Equipment and attribute ranks are derived from profession and level in this prototype.
+Choose **Story mode** from the main menu. [Campaign](../story/campaign.gd) owns a separate versioned `.story` file and backup. It keeps stable character IDs, ordered deployment, personal XP, attribute ranks and skill bars, shared learned skills, gold, quest claims and completed encounters. Party and combat use the same profession build and point budget. Existing heroes without saved ranks start with the full budget available. The encounter builder uses PartySetup.combatant and creates distinct bindings for each equipped skill.
+
+Each site has a main mission and optional encounters. Checkpoints retain the selected mission and wave. Old checkpoints default to the main mission. The [victory screen](../app/story/victory.gd) reads the completed reward summary from the campaign, so skipping or replaying presentation cannot grant rewards.
 
 [Greenvale](../content/story/greenvale.gd) defines locations, enemies, levels, mission limits, recruits and rewards. Set a mission limit to override the regional default. The [controller](../app/story/controller.gd) hosts the village, map, deployment, party and trainer screens. Committing a fight saves the generated enemies and attempt number. On resume, the same attempt starts from its original resources. Only the current attempt can grant rewards. Failed writes block advancement until retry.
 

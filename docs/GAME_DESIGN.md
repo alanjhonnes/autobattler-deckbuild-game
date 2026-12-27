@@ -18,9 +18,13 @@ Recruit through quests, exploration, village opportunities and milestones. Each 
 
 Award battle rewards immediately and quest rewards once on completion. On defeat, keep previous rewards, reset the dungeon and return to the village. Village recovery is free and complete. An interruption restarts the unfinished battle from its starting state.
 
+Players spend and refund each hero's attribute points freely from Party → Attributes. Level gains increase the available budget. Ranks stay unspent until the player chooses them.
+
+Victories reveal gold and fill an XP bar for each participant. Level-ups highlight the level change, health gain and new attribute points. Players can skip the reveal or continue immediately. The countdown for the next fight starts after the reveal and pauses while the pointer is over Continue.
+
 ### Greenvale playtest settings
 
-The first region tests a village, two hunting areas, a five-fight mine and a keep. The current prices, XP rates, automatic attribute spending, between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
+The first region tests a village, two hunting areas, a mine and a keep. Each combat location offers one quest and two optional encounters. Optional wins earn rewards and their own completion marks. Only the quest advances the story. Prices, XP rates, the between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
 
 ## Expedition · confirmed prototype decisions
 
