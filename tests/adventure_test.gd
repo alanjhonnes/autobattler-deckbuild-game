@@ -18,12 +18,14 @@ func run(t) -> bool:
 		run_state.apply_resources(state)
 		var front := state.units[0]
 		if i == 3:
+			front.apply_status(preload("res://content/statuses/guard.tres"),1,12)
 			front.health = 100
 			front.energy = 9.125
 			front.adrenaline = 2
 			front.loadout.slots[0].work_remaining = 4.5
 			state.units[1].health = 0
 		if i == 4:
+			t.check(front.status_value(&"Guard")==12 and front.statuses[0].source_id==1,"checkpoint restores Guard and caster")
 			t.check(front.health == 140 and front.definition.max_health == 230 and state.units[1].health == 0,"preserve injury and death")
 			t.check(front.energy == 9.125 and front.adrenaline == 2 and front.loadout.slots[0].work_remaining == 4.5,"carry across level")
 			t.check(front.definition.attack == 20,"level gain leaves sword damage unchanged")

@@ -149,7 +149,7 @@ func _toggle(parent: Control, title: String, rect: Rect2, enabled := false) -> B
 
 
 func _controls() -> void:
-	button(header,"Menu","‹  Menu",Rect2(0,0,94,38),closed.emit)
+	button(header,"Menu","‹  Tools",Rect2(0,0,94,38),closed.emit)
 	caption(header,"Character & Animation",Rect2(116,0,340,38),GOLD,24,true)
 	caption(header,"Backdrop",Rect2(541,0,86,38),MUTED)
 	background = _picker(header,Rect2(627,0,175,38),["Studio"]+levels.map(func(a): return String(a.id).capitalize()),_background)
@@ -184,7 +184,7 @@ func _controls() -> void:
 	track.step = 1
 	track.value_changed.connect(_seek)
 	footer.add_child(track)
-	caption(footer,"Space   Play / pause       ←  →   Step one frame       Esc   Menu",Rect2(0,79,650,26),MUTED)
+	caption(footer,"Space   Play / pause       ←  →   Step one frame       Esc   Tools",Rect2(0,79,650,26),MUTED)
 	caption(footer,"●  Origin",Rect2(854,79,108,26),IVORY)
 	caption(footer,"●  Chest",Rect2(969,79,110,26),MINT)
 	caption(footer,"●  Weapon tip",Rect2(1088,79,144,26),GOLD)

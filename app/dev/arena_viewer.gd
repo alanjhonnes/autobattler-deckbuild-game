@@ -67,7 +67,7 @@ func _picker(row: Control, x: int, width: int, options: Array, action: Callable)
 
 
 func _toolbar() -> void:
-	button(top,"Back","‹  Menu",Rect2(0,0,94,38),closed.emit)
+	button(top,"Back","‹  Tools",Rect2(0,0,94,38),closed.emit)
 	caption(top,"Arena Viewer",Rect2(112,0,160,38),GOLD,21,true)
 	for file in ResourceLoader.list_directory("res://content/arenas"):
 		if file.ends_with(".tres"):

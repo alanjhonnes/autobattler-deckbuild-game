@@ -74,7 +74,8 @@ func ranger(t) -> void:
 	game.party.victory(sim.state,0)
 	var next := BattleState.new(game.battle(1))
 	game.party.apply(next)
-	t.check(next.units[0].health == 85 and next.units[0].statuses.is_empty(), "only elapsed healing persists")
+	t.check(next.units[0].health == 85 and next.units[0].has_status(&"life_flask"), "flask healing continues between fights")
+	t.check(next.units[0].statuses[0].remaining == BattleState.ticks(5), "flask keeps five seconds")
 	t.check(next.units[0].loadout.slots[1].remaining == BattleState.ticks(9), "flask cooldown persists")
 
 func paladin(t) -> void:

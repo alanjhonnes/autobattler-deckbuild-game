@@ -24,12 +24,26 @@ const SITES := {
 		"gold":80,"xp":100,"waves":[["warden","escort","guard"]],"power":1.4,"arena":"ruins"}
 }
 
-## Main encounters advance the quest. Other expeditions can be repeated independently.
+## The first stage grants quest credit. The vault has its own entrance.
+const ROUTES := {
+	"road":["main","patrol","den"],
+	"wood":["main","ambush","ridge"],
+	"mine":["main","shaft","forge"],
+	"keep":["main","gate","tower"]
+}
 const ENCOUNTERS := {
 	"road":{
 		"main":{"name":"Clear the road"},
 		"patrol":{"name":"The lost patrol","waves":[["guard","guard"]],"level":2,"power":1.0,"gold":26,"xp":48},
-		"den":{"name":"Burrower den","waves":[["burrower"],["burrower","guard"]],"level":2,"power":0.7,"gold":23,"xp":42}
+		"den":{"name":"Burrower den","waves":[["burrower"],["burrower","guard"]],"level":2,"power":0.7,"gold":23,"xp":42},
+		"vault":{"name":"The Sunken Vault","kind":"Dungeon","arena":"ruins","limit":2,
+			"titles":{"warden":"Vault Sentinel"},
+			"level":3,"power":1.25,"gold":10,"xp":22,"waves":[
+				["guard","guard"],["burrower"],["escort","guard"],
+				["burrower","burrower"],["bombardier"],
+				["guard","guard","guard"],["escort","burrower","burrower"],
+				["bombardier","guard"],["escort","bombardier","burrower"],["warden","bombardier","bombardier"]
+			]}
 	},
 	"wood":{
 		"main":{"name":"Find the scout"},
@@ -51,8 +65,17 @@ const ENCOUNTERS := {
 static func mission(site: String, key: String) -> Dictionary:
 	return SITES[site].merged(ENCOUNTERS[site][key],true)
 
-static func capacity(site: String) -> int:
-	return SITES[site].get("limit",DEFAULT_LIMIT)
+static func route(site: String, key := "main") -> Array:
+	return ROUTES[site] if key in ROUTES[site] else [key]
+
+static func fight_count(site: String, key := "main") -> int:
+	var total := 0
+	for stage in route(site,key):
+		total += mission(site,stage).waves.size()
+	return total
+
+static func capacity(site: String, key := "main") -> int:
+	return mission(site,key).get("limit",DEFAULT_LIMIT)
 
 static func gain(base: int, level: int, highest: int, enemy: int) -> int:
 	# The bonus stops growing on easy fights, even with a veteran in reserve.

@@ -159,7 +159,8 @@ func _run() -> void:
 	main.save_path = ""
 	root.add_child(main)
 	var original = main.setup.serialize()
-	main.screen.get_node("Buttons/BattleSandbox").pressed.emit()
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	main.screen.get_node("Buttons/ToolScroll/List/BattleSandbox").pressed.emit()
 	var lab = main.screen
 	lab.preset_path = "res://.godot/sandbox-test.json"
 	lab.presets = {}
@@ -226,7 +227,7 @@ func _run() -> void:
 	scene.edit_party.emit()
 	check(lab.editor.visible and not lab.battle,"Return to setup")
 	lab.closed.emit()
-	check(main.setup.serialize() == original and main.screen.has_node("Buttons/BattleSandbox"),"Practice save unchanged")
+	check(main.setup.serialize() == original and main.screen.has_node("Buttons/ToolScroll/List/BattleSandbox"),"Practice save unchanged")
 	await process_frame
 	print("Sandbox failures = ",failures)
 	quit(1 if failures else 0)

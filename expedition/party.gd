@@ -6,6 +6,7 @@ const ACTIVE_LIMIT := 3
 var setup: Setup
 var active: Array[String] = []
 var vitals := {}
+var statuses := {}
 var fallen: Array[String] = []
 var timers := {}
 var professions: Array[String] = []
@@ -56,7 +57,7 @@ func recruit(id: String) -> void:
 	setup.set_level(1 + xp/100)
 
 func serialize() -> Dictionary:
-	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize(),"starting_passive":setup.starting_passive}
+	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize(),"starting_passive":setup.starting_passive,"statuses":statuses.duplicate(true)}
 
 func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 	if not data.get("classes") is Array or data.classes.is_empty() or not data.get("active") is Array:
@@ -120,6 +121,9 @@ func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 		if not key is String or not setup.roster.has(key) or key in fallen:
 			return false
 		fallen.append(key)
+	if not BattleState.valid_statuses(data.get("statuses",{}),CATALOG,setup.formation):
+		return false
+	statuses = data.get("statuses",{}).duplicate(true)
 	vitals = data.hp
 	timers = data.timers
 	xp = int(data.get("xp",-1))
@@ -144,6 +148,7 @@ func apply(state: BattleState) -> void:
 			unit.adrenaline = mini(int(saved[2]), unit.max_adrenaline)
 		for slot in unit.loadout.slots:
 			slot.work_remaining = timers.get(_timer(hero,slot.binding_id),0)
+	state.restore_statuses(statuses,CATALOG)
 
 static func carry_between_fights(state: BattleState, previous: BattleState) -> void:
 	state.carry_party_from(previous)
@@ -152,6 +157,7 @@ static func carry_between_fights(state: BattleState, previous: BattleState) -> v
 		unit.health = maxi(unit.health,ceili(unit.max_health*0.2))
 
 func victory(state: BattleState, gain: int) -> void:
+	state.save_statuses(statuses)
 	fallen = state.fallen_heroes()
 	var previous_caps := {}
 	for hero in vitals:
@@ -175,6 +181,7 @@ func victory(state: BattleState, gain: int) -> void:
 
 func rest() -> void:
 	vitals.clear()
+	statuses.clear()
 	timers.clear()
 
 func risk_lesson() -> void:

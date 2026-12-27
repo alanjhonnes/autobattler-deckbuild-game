@@ -23,6 +23,7 @@ var fight_picker: OptionButton
 var feedback: Label
 var launch: Button
 var quick: Button
+var inspect_ai: Button
 var report: QuickTest
 var last_test := {}
 var battle
@@ -78,7 +79,7 @@ func _picker(parent: Control, key: String, x: int, y: int, width: int, titles: A
 
 
 func _header() -> void:
-	button(editor,"Menu","‹  Menu",Rect2(24,26,94,40),closed.emit)
+	button(editor,"Menu","‹  Tools",Rect2(24,26,94,40),closed.emit)
 	caption(editor,"Battle Sandbox",Rect2(138,22,260,46),GOLD,28,true)
 	var levels := setup.arenas.keys()
 	arena_picker = _picker(editor,"Arena",406,28,209,levels.map(func(id): return "Arena  ·  "+id.capitalize()),levels.find(setup.arena),func(i): setup.arena = levels[i])
@@ -96,7 +97,8 @@ func _header() -> void:
 	button(editor,"Save","Save preset",Rect2(722,694,136,36),_save_preset)
 	quick = button(editor,"QuickTest","Quick test   ›",Rect2(1060,694,175,36),_quick_test)
 	quick.tooltip_text = "Simulate up to 120 seconds with automatic orders and compare with the last test."
-	caption(editor,"AI simulation",Rect2(936,694,120,36),MUTED)
+	inspect_ai = button(editor,"InspectAI","Inspect AI   ›",Rect2(877,694,164,36),_start.bind(true))
+	inspect_ai.tooltip_text = "Open this setup in the AI & Skill Priority Inspector."
 	feedback = caption(editor,"",Rect2(44,735,1170,28),MINT)
 	_preset_list()
 
@@ -184,6 +186,7 @@ func _refresh() -> void:
 					break
 	launch.disabled = not issue.is_empty()
 	quick.disabled = launch.disabled
+	inspect_ai.disabled = launch.disabled
 	feedback.text = issue if issue else "Sandbox battles use isolated units. Saving under an existing name replaces that preset."
 	feedback.add_theme_color_override("font_color",ROSE if issue else MUTED)
 
@@ -393,9 +396,18 @@ func _close_report(watch := false) -> void:
 	if watch: _start()
 
 
-func _start() -> void:
+func _start(inspect := false) -> void:
 	if battle or launch.disabled: return
 	editor.hide()
+	if inspect:
+		battle = preload("res://app/dev/ai_panel.gd").new()
+		battle.setup = setup
+		battle.selected = selected + (setup.teams[0].size() if side else 0)
+		battle.closed.connect(_return_to_setup)
+		battle.tools_requested.connect(closed.emit)
+		_layout()
+		add_child(battle)
+		return
 	battle = BATTLE.instantiate()
 	battle.encounter = setup.snapshot()
 	battle.preview_arena = setup.arenas[setup.arena]

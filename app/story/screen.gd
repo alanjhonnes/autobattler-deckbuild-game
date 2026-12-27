@@ -161,7 +161,7 @@ func _village() -> void:
 	if "accepted" in d.quests:
 		action = "Open world map"
 		callback = _go.bind("World map")
-		summary = "Travel to Windward Grasslands. Defeat the guard and return here for your reward."
+		summary = "Defeat the guard in Windward Grasslands to secure your reward. The patrol and den follow automatically."
 	if "road" in d.cleared:
 		title = "Safe passage"
 		summary = "The road is open. Mira offers her healing skills to your company. The warden has 15 gold for you."
@@ -179,7 +179,7 @@ func _village() -> void:
 		callback = _quest
 	if "Rowan" in d.heroes:
 		title = "Into the mines"
-		summary = "Rescue Garrick in the Ember Mines. Survive five battles with the same party and limited recovery."
+		summary = "Rescue Garrick in the first five fights of the Ember Mines. Your party will recover before the lower shaft."
 		action = "Open world map"
 		callback = _go.bind("World map")
 	if "mine" in d.cleared:
@@ -241,49 +241,50 @@ func _map() -> void:
 		item.disabled = not open
 		var detail := "Village   ·   Rest"
 		if key:
-			detail = "Lv %d   ·   Up to %d" % [info.level,Region.capacity(key)]
+			detail = "%d fights   ·   Up to %d" % [Region.fight_count(key),Region.capacity(key)]
 			if not open:
 				detail = ["","Accept the quest","Return to Mira","Clear Alderwood","Clear the mines"][i]
 		_text(detail,x-110,y+113,220,15,IVORY if open else MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if key and open:
 			var wins := 0
-			for encounter in Region.ENCOUNTERS[key]:
-				wins += int(game.completed(key,encounter))
-			_text("%d / %d cleared" % [wins,Region.ENCOUNTERS[key].size()],x-110,y+145,220,14,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			for stage in Region.route(key):
+				wins += int(game.completed(key,stage))
+			_text("%d / %d stages cleared" % [wins,Region.route(key).size()],x-110,y+145,220,14,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if key == "road":
+				var title_vault := "The Sunken Vault" + ("   ✓" if game.completed(key,"vault") else "")
+				button(canvas,"Visitvault",title_vault,Rect2(x-108,532,216,44),_select_site.bind(key,"vault"))
+				_text("Optional   ·   10 fights   ·   Up to 2",x-125,579,250,14,GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-func _select_site(key: String) -> void:
+func _select_site(key: String, entrance := "main") -> void:
 	site = key
-	mission = "main"
-	team = game.data.roster.slice(0,Region.capacity(key))
+	mission = entrance
+	team = game.data.roster.slice(0,Region.capacity(key,entrance))
 	_go("Deploy")
-
-func _select_mission(key: String) -> void:
-	mission = key
-	_render()
 
 func _deploy() -> void:
 	var info := Region.mission(site,mission)
 	_panel(Rect2(36,120,1208,565))
-	_text(info.title,70,135,650,32,PAPER,true)
-	_text("Deploy in order, front first   ·   %d / %d" % [team.size(),Region.capacity(site)],770,146,430,17,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var index := 0
-	for key in Region.ENCOUNTERS[site]:
-		var option := Region.mission(site,key)
-		var title := "Quest   ·   " if key == "main" else ""
-		title += option.name
-		if game.completed(site,key):
-			title += "   ✓"
-		button(canvas,"Mission"+key,title,Rect2(70+index*384,195,367,43),_select_mission.bind(key),mission==key)
-		index += 1
-	var battles := "1 battle" if info.waves.size()==1 else "%d battles" % info.waves.size()
+	_text(info.title if mission=="main" else info.name,70,135,650,32,PAPER,true)
+	var limit := Region.capacity(site,mission)
+	_text("Deploy in order, front first   ·   %d / %d" % [team.size(),limit],770,146,430,17,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var stages := Region.route(site,mission)
+	var gold := 0
+	var xp := 0
 	var enemies := []
-	for wave in info.waves:
-		for foe in wave:
-			if foe not in enemies:
-				enemies.append(foe)
-	if site=="wood" and mission=="main":
-		enemies.append("escort")
-	_text("Level %d   ·   %s   ·   %d gold and %d base XP per win" % [info.level,battles,info.gold,info.xp],72,251,545,16,GOLD)
+	for i in stages.size():
+		var stage := Region.mission(site,stages[i])
+		var count: int = stage.waves.size()
+		gold += count*stage.gold
+		xp += count*stage.xp
+		var title := "%d.  %s   ·   Lv %d   ·   %d %s" % [i+1,stage.name,stage.level,count,"fight" if count==1 else "fights"]
+		_text(title,72+i*384,198,380,16,MINT if game.completed(site,stages[i]) else IVORY)
+		for wave in stage.waves:
+			for foe in wave:
+				var enemy: String = stage.get("titles",{}).get(foe,foe)
+				if enemy not in enemies:
+					enemies.append(enemy)
+	var total := Region.fight_count(site,mission)
+	_text("%d fights   ·   Full run   ·   %d gold and %d base XP" % [total,gold,xp],72,251,535,16,GOLD)
 	_text("Foes   ·   "+", ".join(enemies),610,251,590,16,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for i in game.data.heroes.size():
 		var id: String = game.data.roster[i]
@@ -293,9 +294,13 @@ func _deploy() -> void:
 		_text("%s   ·   Lv %d" % [job if id=="Hero" else id,game.level(id)],x,447,240,21,PAPER,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var label_text := "Add" if id not in team else "%d   ·   Remove" % (team.find(id)+1)
 		var item := button(canvas,id,label_text,Rect2(x,504,240,43),_pick.bind(id),id in team)
-		item.disabled = id not in team and team.size() >= Region.capacity(site)
+		item.disabled = id not in team and team.size() >= limit
+	if mission == "vault":
+		_text("Optional dungeon   ·   Bring a companion. Limited recovery between fights. Defeat resets the dungeon but keeps your rewards.",76,552,1130,15,MINT)
+	else:
+		_text("Start at fight 1 each visit. Your party recovers fully between stages. You keep rewards earned before defeat.",76,552,1130,15,MINT)
 	button(canvas,"Back","World map",Rect2(76,595,240,52),_go.bind("World map"))
-	button(canvas,"Enter","Start   ·   "+info.name,Rect2(791,595,405,52),_enter,true).disabled = team.is_empty()
+	button(canvas,"Enter","Start   ·   Fight 1 of %d" % total,Rect2(791,595,405,52),_enter,true).disabled = team.is_empty()
 
 func _pick(id: String) -> void:
 	if id in team:

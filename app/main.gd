@@ -116,7 +116,7 @@ func _discard_suspended() -> void:
 		suspended = null
 
 
-func show_menu() -> void:
+func show_menu(active_tool := "") -> void:
 	var menu := MENU.instantiate()
 	menu.can_resume = suspended != null or checkpoint != null
 	menu.resume.connect(_resume)
@@ -137,38 +137,18 @@ func show_menu() -> void:
 	menu.unread = knowledge.unread.size()
 	menu.codex.connect(show_codex)
 	if OS.is_debug_build():
-		menu.arena_viewer.connect(_show_arena_viewer)
-		menu.character_viewer.connect(_show_character_viewer)
-		menu.vfx_lab.connect(_show_vfx_lab)
-		menu.battle_sandbox.connect(_show_battle_sandbox)
+		menu.active_tool = active_tool
+		menu.tool_selected.connect(_show_tool)
 	menu.configure.connect(show_party)
 	menu.play.connect(start_battle)
 	menu.speed_changed.connect(_set_speed)
 	_show(menu)
 
 
-func _show_battle_sandbox() -> void:
-	var sandbox = load("res://app/dev/battle_sandbox.gd").new()
-	sandbox.closed.connect(show_menu)
-	_show(sandbox)
-
-
-func _show_character_viewer() -> void:
-	var viewer = load("res://app/dev/character_viewer.gd").new()
-	viewer.closed.connect(show_menu)
-	_show(viewer)
-
-
-func _show_vfx_lab() -> void:
-	var lab = load("res://app/dev/vfx_lab.gd").new()
-	lab.closed.connect(show_menu)
-	_show(lab)
-
-
-func _show_arena_viewer() -> void:
-	var viewer = load("res://app/dev/arena_viewer.gd").new()
-	viewer.closed.connect(show_menu)
-	_show(viewer)
+func _show_tool(key: String) -> void:
+	var tool = load(screen.TOOLS[key][1]).new()
+	tool.closed.connect(show_menu.bind(key))
+	_show(tool)
 
 
 const Campaign = preload("res://story/campaign.gd")

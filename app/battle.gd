@@ -35,6 +35,7 @@ var recap_left: float:
 var walk_left := 0.0
 var last_results := {}
 var battle: BattleSimulation
+var policy := PriorityAI.new()
 var paused := false
 var speed := 1
 var pause_button: Button
@@ -100,6 +101,10 @@ func _continue() -> void:
 	tips.process_mode = Node.PROCESS_MODE_INHERIT
 	stage = session.resume()
 	_load_stage()
+	start_walk()
+
+
+func start_walk() -> void:
 	walk_left = WALK_SECONDS
 	$BattleView.travel(0.0)
 
@@ -178,7 +183,7 @@ func _load_stage() -> void:
 	pause_button.text = "Pause"
 	pause_button.disabled = false
 	var previous := battle.state if stage > 0 and battle else null
-	battle = BattleSimulation.new(encounter,PriorityAI.new())
+	battle = BattleSimulation.new(encounter,policy)
 	battle_created.emit(battle.state)
 	session.prepare(battle.state,previous)
 	battle.skill_resolved.connect(_resolved)
@@ -264,8 +269,7 @@ func _advance_recap() -> void:
 		return
 	stage += 1
 	_load_stage()
-	walk_left = WALK_SECONDS
-	$BattleView.travel(0.0)
+	start_walk()
 
 
 func _process(delta: float) -> void:

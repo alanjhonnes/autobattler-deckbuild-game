@@ -10,6 +10,7 @@ var xp := 0
 var at_camp := false
 var finished := false
 var resources := {}
+var statuses := {}
 var fallen: Array[String] = []
 var reward := 0
 
@@ -30,6 +31,7 @@ func restart() -> void:
 	at_camp = false
 	finished = false
 	resources.clear()
+	statuses.clear()
 	fallen.clear()
 
 
@@ -41,6 +43,7 @@ func current() -> EncounterDefinition:
 
 func apply_resources(state: BattleState) -> void:
 	if resources.is_empty():
+		state.restore_statuses(statuses,party.catalog)
 		return
 	for i in state.party_size:
 		var unit := state.units[i]
@@ -50,6 +53,7 @@ func apply_resources(state: BattleState) -> void:
 		unit.adrenaline = int(saved.adrenaline)
 		for slot in unit.loadout.slots:
 			slot.work_remaining = saved.cooldowns[slot.binding_id]
+	state.restore_statuses(statuses,party.catalog)
 
 
 func resolve(stage: int, state: BattleState) -> void:
@@ -66,6 +70,7 @@ func resolve(stage: int, state: BattleState) -> void:
 	finished = completed == fights.size()
 	at_camp = TABLE.camp(completed)
 	fallen = state.fallen_heroes()
+	state.save_statuses(statuses)
 	resources.clear()
 	# Fresh combat states already start fully recovered, including at camp.
 	if at_camp or finished:
@@ -86,7 +91,8 @@ func serialize() -> Dictionary:
 	if finished:
 		return {"version":2, "finished":true}
 	return {"version":2, "initial":initial, "party":party.serialize(), "completed":completed,
-		"xp":xp, "camp":at_camp, "fallen":fallen.duplicate(), "resources":resources.duplicate(true)}
+		"xp":xp, "camp":at_camp, "fallen":fallen.duplicate(), "resources":resources.duplicate(true),
+		"statuses":statuses.duplicate(true)}
 
 
 static func _integer(value: Variant, maximum: int) -> bool:
@@ -144,6 +150,9 @@ func restore(data: Dictionary) -> bool:
 		if not key is String or key not in saved.formation or key in defeated:
 			return false
 		defeated.append(key)
+	if not BattleState.valid_statuses(data.get("statuses",{}),saved.catalog,saved.formation):
+		return false
+	statuses = data.get("statuses",{}).duplicate(true)
 	fallen = defeated
 	initial = start.serialize()
 	party = saved

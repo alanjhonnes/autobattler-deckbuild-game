@@ -17,7 +17,8 @@ func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
 	root.add_child(main)
-	main.screen.get_node("Buttons/CharacterViewer").pressed.emit()
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	main.screen.get_node("Buttons/ToolScroll/List/CharacterViewer").pressed.emit()
 	var viewer = main.screen
 	await process_frame
 	check(viewer.actors[0].visible and not viewer.actors[1].visible,"Single actor")
@@ -65,7 +66,7 @@ func _run() -> void:
 		var actor = viewer.actors[1]
 		check(Rect2(Vector2.ZERO,viewer.stage.size).encloses(actor.transform*actor.bounds),"Warden fits at 2×")
 	viewer.closed.emit()
-	check(main.screen.has_node("Buttons/CharacterViewer"),"Return to menu")
+	check(main.screen.has_node("Buttons/ToolScroll/List/CharacterViewer"),"Return to menu")
 	await process_frame
 	print("Character viewer test complete")
 	quit(1 if failed else 0)

@@ -9,8 +9,8 @@ func _init(value: Campaign) -> void:
 	banner = "STORY"
 	allow_restart = false
 	allow_party = false
-	display_index = value.data.wave
-	display_count = value.current_mission().waves.size()
+	display_index = value.fight_index()
+	display_count = Campaign.Region.fight_count(value.data.site,value.data.mission)
 	attempt = value.data.attempt
 	route.append(value.encounter())
 

@@ -1,10 +1,7 @@
 extends "res://app/screen.gd"
 
 signal codex
-signal arena_viewer
-signal character_viewer
-signal vfx_lab
-signal battle_sandbox
+signal tool_selected(key: String)
 signal expedition
 signal story
 var story_active := false
@@ -20,7 +17,17 @@ var can_resume := false
 var speed := 1
 var save_error := false
 var settings := false
+var active_tool := ""
 var time := 0.0
+
+# Each debug screen emits closed when returning to this list.
+const TOOLS := {
+	"BattleSandbox": ["Battle Sandbox", "res://app/dev/battle_sandbox.gd"],
+	"AIInspector": ["AI & Skill Priority Inspector", "res://app/dev/ai_inspector.gd"],
+	"ArenaViewer": ["Arena Viewer", "res://app/dev/arena_viewer.gd"],
+	"CharacterViewer": ["Character & Animation", "res://app/dev/character_viewer.gd"],
+	"VfxLab": ["VFX & Game Feel", "res://app/dev/vfx_lab.gd"],
+}
 
 
 func _ready() -> void:
@@ -50,7 +57,9 @@ func _buttons() -> void:
 	for child in $Buttons.get_children():
 		$Buttons.remove_child(child)
 		child.queue_free()
-	if settings:
+	if active_tool:
+		_tool_buttons()
+	elif settings:
 		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,400,54),_toggle_speed)
 		button($Buttons,"Back","Back to menu",Rect2(92,605,400,54),_toggle_settings,true)
 		$Buttons/Back.grab_focus()
@@ -67,10 +76,7 @@ func _buttons() -> void:
 			entries[1] = entries[0]
 			entries[0] = ["Resume","Resume battle",resume.emit]
 		if OS.is_debug_build():
-			entries.insert(5, ["BattleSandbox", "Developer  ·  Battle Sandbox", battle_sandbox.emit])
-			entries.insert(6, ["ArenaViewer", "Developer  ·  Arena Viewer", arena_viewer.emit])
-			entries.insert(7, ["CharacterViewer", "Developer  ·  Character & Animation", character_viewer.emit])
-			entries.insert(8, ["VfxLab", "Developer  ·  VFX & Game Feel", vfx_lab.emit])
+			entries.insert(5, ["Tools", "Tools", _open_tools])
 		entries.insert(2, ["Story","Continue Story" if story_active else "Story mode",story.emit])
 		var spacing := mini(60, 370 / entries.size())
 		for i in entries.size():
@@ -80,6 +86,40 @@ func _buttons() -> void:
 			if i == 0:
 				item.grab_focus()
 	$Art.queue_redraw()
+
+
+func _open_tools() -> void:
+	active_tool = TOOLS.keys().front()
+	_buttons()
+
+
+func _tool_buttons() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "ToolScroll"
+	scroll.position = Vector2(92,300)
+	scroll.size = Vector2(400,304)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	$Buttons.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.name = "List"
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",10)
+	scroll.add_child(list)
+	for key in TOOLS:
+		var item := button(list,key,TOOLS[key][0],Rect2(),tool_selected.emit.bind(key))
+		item.custom_minimum_size.y = 52
+		item.add_theme_font_size_override("font_size",19)
+	button($Buttons,"Back","Back to menu",Rect2(92,623,400,52),_close_tools,true)
+	var selected := list.get_node(active_tool) as Button
+	selected.grab_focus()
+	scroll.ensure_control_visible.call_deferred(selected)
+
+
+func _close_tools() -> void:
+	active_tool = ""
+	_buttons()
+	$Buttons/Tools.grab_focus()
 
 
 func _toggle_settings() -> void:
@@ -94,7 +134,10 @@ func _toggle_speed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if settings and event.is_action_pressed("ui_cancel"):
+	if active_tool and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_tools()
+	elif settings and event.is_action_pressed("ui_cancel"):
 		_toggle_settings()
 
 
@@ -118,7 +161,10 @@ func _paint() -> void:
 	art.diamond(105,116,9,DEEP)
 	art.diamond(105,116,4,GOLD)
 	art.label(134,122,"P A R T Y   A U T O B A T T L E R",15,GOLD)
-	if settings:
+	if active_tool:
+		art.label(89,220,"Tools",60,IVORY,true)
+		art.label(92,276,"DEVELOPER TOOLS",15,GOLD)
+	elif settings:
 		art.label(89,220,"Settings",60,IVORY,true)
 		art.label(92,298,"PRACTICE BATTLES",15,GOLD)
 		for i in 7:

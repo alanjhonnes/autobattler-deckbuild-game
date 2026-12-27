@@ -108,10 +108,11 @@ func react(event: BattleEvent) -> void:
 				return
 	var pulse := Pulse.new()
 	pulse.event = event
-	pulse.style = styles[event.actor_id].get(event.skill_id)
+	if event.actor_id >= 0:
+		pulse.style = styles[event.actor_id].get(event.skill_id)
 	pulse.foot = cards[event.target_id].anchor
 	pulse.point = cards[event.target_id].actor.chest()
-	pulse.source = cards[event.actor_id].actor.chest()
+	pulse.source = cards[event.actor_id].actor.chest() if event.actor_id >= 0 else pulse.point
 	if event.kind != BattleEvent.DEFEAT and pulse.style and pulse.style.motif == &"fangs":
 		# Separate simultaneous bites at the front unit without moving it.
 		var index := event.actor_id-state.party_size-1

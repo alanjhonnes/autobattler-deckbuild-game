@@ -51,6 +51,8 @@ func _ready() -> void:
 	skip = button(self,"Skip","Show rewards",Rect2(0,0,165,44),finish)
 	_layout()
 	_update_portraits()
+	if next is ContinueButton:
+		next.start(CONTINUE_SECONDS,true)
 
 func _layout() -> void:
 	fit_screen(800,1280)
@@ -76,8 +78,6 @@ func finish() -> void:
 	set_process(false)
 	skip.hide()
 	_update_portraits()
-	if next is ContinueButton:
-		next.start(CONTINUE_SECONDS,true)
 	queue_redraw()
 
 func _update_portraits() -> void:

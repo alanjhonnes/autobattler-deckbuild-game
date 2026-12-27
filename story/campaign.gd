@@ -172,10 +172,18 @@ func completed(site: String, key: String) -> bool:
 func current_mission() -> Dictionary:
 	return Region.mission(data.site,data.mission)
 
+func fight_index() -> int:
+	var index: int = data.wave
+	for stage in Region.route(data.site,data.mission):
+		if stage == data.mission:
+			break
+		index += Region.mission(data.site,stage).waves.size()
+	return index
+
 func deploy(site: String, ids: Array, key := "main") -> bool:
-	if dirty or data.site or not available(site) or ids.is_empty() or ids.size() > Region.capacity(site):
+	if dirty or data.site or not available(site) or ids.is_empty():
 		return false
-	if key not in Region.ENCOUNTERS[site]:
+	if key not in Region.ENCOUNTERS[site] or key != Region.route(site,key).front() or ids.size() > Region.capacity(site,key):
 		return false
 	for id in ids:
 		if not data.heroes.has(id) or ids.count(id) != 1:
@@ -221,6 +229,7 @@ func encounter() -> EncounterDefinition:
 		fight.party.append(unit)
 	for kind in data.group:
 		var enemy := Region.ENEMIES[kind].duplicate() as CombatantDefinition
+		enemy.title = site.get("titles",{}).get(kind,enemy.title)
 		enemy.max_health = maxi(1,roundi(enemy.max_health*site.power))
 		fight.enemies.append(enemy)
 	return fight
@@ -236,6 +245,7 @@ func prepare(state: BattleState) -> void:
 		unit.adrenaline = int(saved.adrenaline)
 		for slot in unit.loadout.slots:
 			slot.work_remaining = saved.timers.get(String(slot.binding_id),0)
+	state.restore_statuses(data.get("statuses",{}),Setup.CATALOG)
 
 func _carry(state: BattleState) -> void:
 	for i in data.active.size():
@@ -254,7 +264,7 @@ func resolve(attempt: int, state: BattleState) -> bool:
 	var site := current_mission()
 	victory = {}
 	if state.outcome == "Victory":
-		victory = {"title":site.name,"wave":data.wave+1,"count":site.waves.size(),
+		victory = {"title":site.name,"wave":fight_index()+1,"count":Region.fight_count(data.site,data.mission),
 			"wallet":data.gold,"gold":site.gold,"members":[],"recruit":""}
 		var highest := 1
 		for id in data.heroes:
@@ -272,6 +282,7 @@ func resolve(attempt: int, state: BattleState) -> bool:
 		data.gold += site.gold
 		data.message = "+%d gold   ·   " % site.gold + "   ·   ".join(gains)
 		data.wave += 1
+		state.save_statuses(data.get_or_add("statuses",{}))
 		if data.wave < site.waves.size():
 			_carry(state)
 			_lock()
@@ -287,8 +298,19 @@ func resolve(attempt: int, state: BattleState) -> bool:
 				_recruit("Garrick")
 				victory.recruit = "Garrick"
 				data.message += "   " + report
+		var route := Region.route(data.site,data.mission)
+		var next := route.find(data.mission)+1
+		if next < route.size():
+			# Restore the party between stages, just as a village visit did.
+			data.mission = route[next]
+			data.wave = 0
+			data.vitals.clear()
+			_lock()
+			save()
+			return true
 	else:
 		data.message = "Defeat   ·   Back in Greenvale, fully recovered. Earlier rewards kept."
+	data.erase("statuses")
 	data.merge({"site":"","mission":"main","wave":0,"vitals":{},"group":[],"active":[]},true)
 	save()
 	return true
@@ -344,6 +366,8 @@ func valid(d: Dictionary) -> bool:
 		for skill in h.manual:
 			if skill not in h.bar:
 				return false
+	if not BattleState.valid_statuses(d.get("statuses",{}),Setup.CATALOG,d.active):
+		return false
 	if d.site.is_empty():
 		return d.active.is_empty() and d.vitals.is_empty() and d.group.is_empty() and d.wave == 0
 	if not Region.SITES.has(d.site) or d.active.is_empty():
@@ -352,7 +376,7 @@ func valid(d: Dictionary) -> bool:
 	if mission not in Region.ENCOUNTERS[d.site]:
 		return false
 	var site := Region.mission(d.site,mission)
-	if d.active.size() > Region.capacity(d.site) or d.wave >= site.waves.size():
+	if d.active.size() > Region.capacity(d.site,mission) or d.wave >= site.waves.size():
 		return false
 	if d.group != Region.lineup(d.site,d.wave,0,mission) and d.group != Region.lineup(d.site,d.wave,1,mission):
 		return false

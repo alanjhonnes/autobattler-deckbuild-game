@@ -45,6 +45,18 @@ func run() -> void:
 	root.add_child(main)
 	await capture("menu")
 	check(main.screen.name == "MainMenu","menu first")
+	check(main.screen.has_node("Buttons/Tools") and not main.screen.has_node("Buttons/BattleSandbox"),"One Tools entry")
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	await capture("tools")
+	var tools = main.screen.get_node("Buttons/ToolScroll/List")
+	check(tools.get_child_count() == main.screen.TOOLS.size(),"All tools in the submenu")
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	main.screen._unhandled_input(cancel)
+	check(main.screen.get_node("Buttons/Tools").has_focus(),"Escape returns focus to Tools")
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	main.screen.get_node("Buttons/Back").pressed.emit()
 	main.screen.get_node("Buttons/Settings").pressed.emit()
 	main.screen.get_node("Buttons/Speed").pressed.emit()
 	await capture("options")

@@ -24,10 +24,12 @@ func _clear() -> void:
 		remove_child(page)
 		page.queue_free()
 
-func _show_page() -> void:
+func _show_page(walk := false) -> void:
 	_clear()
 	if game and game.data and game.data.site and not game.dirty:
 		_fight()
+		if walk:
+			page.start_walk()
 		return
 	var screen := Screen.new()
 	screen.game = game
@@ -40,7 +42,7 @@ func _show_page() -> void:
 func _fight() -> void:
 	var session := Session.new(game)
 	var fight := BATTLE.instantiate()
-	var site: Dictionary = Campaign.Region.SITES[game.data.site]
+	var site := game.current_mission()
 	fight.session = session
 	fight.preview_arena = ARENAS[site.arena]
 	fight.open_menu.connect(menu.emit)
@@ -87,4 +89,4 @@ func _result(state: BattleState) -> void:
 
 func _continue() -> void:
 	if not game.dirty or game.save():
-		_show_page()
+		_show_page(true)

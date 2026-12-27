@@ -25,30 +25,63 @@ func _attributes(t) -> void:
 	t.check(not game.adjust_attribute("Hero","Strength",-1),"committed build locked")
 	t.check(game.encounter().party[0].ranks == {"Strength":3,"Tactics":1},"custom combat ranks")
 
+func _finish_route(game: Campaign) -> void:
+	while game.data.site:
+		var state := BattleState.new(game.encounter())
+		state.outcome = "Victory"
+		if not game.resolve(game.data.attempt,state):
+			break
+
 func _missions(t) -> void:
 	var game := Campaign.new()
 	game.start("Ranger")
 	game.quest()
 	t.check(not game.deploy("road",["Hero"],"missing"),"reject unknown encounter")
 	for site in Campaign.Region.SITES:
-		for key in Campaign.Region.ENCOUNTERS[site]:
-			if key == "main":
-				continue
-			t.check(game.deploy(site,["Hero"],key),"select optional encounter "+key)
-			var info := game.current_mission()
+		var route := Campaign.Region.route(site)
+		for key in route.slice(1):
+			t.check(not game.deploy(site,["Hero"],key),"cannot enter midway at "+key)
+		t.check(game.deploy(site,["Hero"]),"deploy at "+site)
+		var index := 0
+		var total := Campaign.Region.fight_count(site)
+		for key in route:
+			var info := Campaign.Region.mission(site,key)
 			for i in info.waves.size():
 				var snapshot: Dictionary = JSON.parse_string(JSON.stringify(game.data))
-				t.check(game.valid(snapshot) and snapshot.mission == key,"saved encounter "+key)
+				t.check(game.valid(snapshot) and snapshot.mission == key and snapshot.wave==i,"saved encounter "+key)
 				game.data = snapshot
+				t.check(game.fight_index()==index,"route counter")
 				var state := BattleState.new(game.encounter())
 				state.outcome = "Victory"
 				var wallet: int = game.data.gold
 				game.resolve(game.data.attempt,state)
-				t.check(game.data.gold == wallet+info.gold and game.victory.wave==i+1,"one reward per wave")
-			t.check(game.completed(site,key) and not game.completed(site,"main"),"optional win preserves quest")
-		game.data.cleared.append(site)
+				index += 1
+				t.check(game.data.gold == wallet+info.gold and game.victory.wave==index and game.victory.count==total,"one reward per wave")
+			t.check(game.completed(site,key) and game.data.vitals.is_empty(),"stage cleared and recovered")
+		t.check(not game.data.site and index==total,"return only at route end")
 		if site == "road":
 			game.quest()
+	t.check(game.deploy("road",["Hero"]) and game.fight_index()==0,"revisit begins at first fight")
+
+func _vault(t) -> void:
+	var game := Campaign.new()
+	game.start("Warrior")
+	game.quest()
+	t.check(game.deploy("road",["Hero"],"vault"),"vault opens with road quest")
+	t.check(game.current_mission().waves.size()==10,"ten vault encounters")
+	for i in 2:
+		var state := BattleState.new(game.encounter())
+		state.outcome = "Victory" if i==0 else "Defeat"
+		game.resolve(game.data.attempt,state)
+	t.check(game.data.gold==10 and game.data.heroes.Hero.xp==22 and not game.completed("road","vault"),"vault defeat keeps only earned rewards")
+	game._recruit("Mira")
+	game._recruit("Rowan")
+	t.check(not game.deploy("road",game.data.roster,"vault"),"vault rejects a third hero")
+	t.check(game.deploy("road",["Hero","Mira"],"vault") and game.data.wave==0,"retry starts at entrance")
+	var snapshot: Dictionary = JSON.parse_string(JSON.stringify(game.data))
+	t.check(game.valid(snapshot),"resume two heroes in the grasslands")
+	snapshot.mission = "patrol"
+	t.check(not game.valid(snapshot),"same opening foes cannot bypass solo patrol limit")
 
 func _progression(t) -> void:
 	var curve = Campaign.Progression
@@ -86,7 +119,50 @@ func _progression(t) -> void:
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
+func _effects(t) -> void:
+	var game := Campaign.new()
+	game.start("Warrior")
+	game.quest()
+	game.deploy("road",["Hero"])
+	var fight := game.encounter()
+	var sim := BattleSimulation.new(fight,t.Passive.new())
+	var hero := sim.state.units[0]
+	var poison := preload("res://content/statuses/poison.tres")
+	var stance := preload("res://content/statuses/berserkers_fury.tres")
+	hero.apply_status(stance,0,0,3).instance.skill_id = &"berserkers_fury"
+	for damage in [2,3]:
+		var stack := hero.apply_status(poison,1,damage,4).instance
+		stack.elapsed = 58
+		stack.remaining -= 58
+	var enemy := sim.state.units[1]
+	enemy.apply_status(poison,0,999,2).instance.elapsed = 59
+	sim.step()
+	t.check(sim.state.outcome=="Victory" and hero.statuses.size()==3,"victory retains live effects")
+	var direct := BattleState.new(fight)
+	direct.carry_party_from(sim.state)
+	t.check(direct.units[0].statuses[0] != hero.statuses[0] and direct.units[0].statuses[0].remaining==179,"independent route effect copy")
+	game.resolve(game.data.attempt,sim.state)
+	game.data = JSON.parse_string(JSON.stringify(game.data))
+	t.check(game.valid(game.data),"stage checkpoint with effects")
+	var invalid := game.data.duplicate(true)
+	invalid.statuses.Hero[0].id = "unknown"
+	t.check(not game.valid(invalid),"reject unknown checkpoint effect")
+	var next := BattleSimulation.new(game.encounter(),t.Passive.new())
+	game.prepare(next.state)
+	var unit := next.state.units[0]
+	t.check(unit.statuses.size()==3 and unit.statuses[0].skill_id==&"berserkers_fury" and unit.statuses[0].remaining==179,"restore stance without refreshing")
+	next.step()
+	t.check(unit.health==unit.max_health-5 and unit.statuses[1].source_id==-1,"two poison ticks due immediately without crediting new foes")
+	unit.apply_status(poison,1,1,2)
+	t.check(unit.statuses.back().order==4,"new stack follows restored stacks")
+	next.advance(3)
+	t.check(not unit.has_status(stance.id) and hero.statuses[0].remaining==179,"expiry respects original duration and prior snapshot")
+	_finish_route(game)
+	t.check(not game.data.has("statuses"),"village clears route effects")
+
 func run(t) -> bool:
+	_effects(t)
+	_vault(t)
 	_progression(t)
 	_attributes(t)
 	_missions(t)
@@ -107,12 +183,17 @@ func run(t) -> bool:
 	var state := BattleState.new(fight.current(0))
 	state.outcome = "Victory"
 	fight.finish(0,state)
+	_finish_route(game)
 	game.quest()
 	game.quest()
 	game.adjust_attribute("Mira","Devotion",1)
 	t.check(game.build_for("Hero").ranks.is_empty(),"same profession has independent ranks")
-	t.check(game.data.gold == 35 and game.data.heroes.size() == 2,"quest claimed once")
-	t.check(game.buy("quick_strike") and not game.buy("quick_strike") and not game.buy("mark"),"unique affordable purchases")
+	t.check(game.data.gold == 107 and game.data.heroes.size() == 2,"quest claimed once")
+	t.check(game.buy("quick_strike") and not game.buy("quick_strike"),"unique purchases")
+	var wallet: int = game.data.gold
+	game.data.gold = 29
+	t.check(not game.buy("mark"),"reject unaffordable skill")
+	game.data.gold = wallet
 	for hero in game.data.heroes:
 		game.toggle(hero,"quick_strike")
 	game.toggle("Hero","quick_strike",true)
@@ -126,6 +207,7 @@ func run(t) -> bool:
 	state.units[1].health = 0
 	game.resolve(game.data.attempt,state)
 	t.check(game.data.heroes.Mira.xp > 0,"fallen ally earns XP")
+	_finish_route(game)
 	game.quest()
 	var reserve: int = game.data.heroes.Rowan.xp
 	t.check(game.deploy("mine",["Mira","Hero"]),"enter mines")

@@ -10,7 +10,7 @@ The core is a multi-member party autobattler against enemies, presented on a 2.5
 
 ## Story mode · confirmed decisions
 
-Each mode chooses its own progression, encounters and rewards. In Story mode, start in a village with one character. Accept a quest to clear the road, win a solo fight in the grasslands, then return for a companion and buy a skill. Field two heroes in the next mission.
+Each mode chooses its own progression, encounters and rewards. In Story mode, start in a village with one character. Accept a quest to clear the road, open the road on a solo run through the grasslands, then return for a companion and buy a skill. Field two heroes in the next mission.
 
 Travel on a world map and revisit earlier areas. Locations can offer repeatable fights, consecutive dungeon encounters or a scripted boss. A mission sets the active party limit directly. A larger mission can field everyone recruited so far. The three-person limit in the older proposals below does not apply to Story.
 
@@ -20,7 +20,7 @@ Award battle rewards immediately and quest rewards once on completion. On defeat
 
 Players spend and refund each hero's attribute points freely from Party → Attributes. Level gains increase the available budget. Ranks stay unspent until the player chooses them.
 
-Victories reveal gold and fill an XP bar for each participant. Level-ups highlight the level change, health gain and new attribute points. Players can skip the reveal or continue immediately. The countdown for the next fight starts after the reveal and pauses while the pointer is over Continue.
+Victories reveal gold and fill an XP bar for each participant. Level-ups highlight the level change, health gain and new attribute points. Players can skip the reveal or continue immediately. When another fight follows, the five-second countdown and progress bar start as soon as the victory screen appears. Hovering over Continue pauses the countdown. Clicking Continue or letting the timer expire starts the walk to the next fight. Combat time stays paused during the walk.
 
 ### Greenvale playtest settings
 
@@ -35,7 +35,9 @@ The selected hero must qualify to learn a skill. Once learned, any eligible hero
 | Expert | 180 | Level 5 | Berserker's Fury |
 | Master | 400 | Clear the Hollow Keep quest | Nightfall |
 
-The first region tests a village, two hunting areas, a mine and a keep. Each combat location offers one quest and two optional encounters. Optional wins earn rewards and their own completion marks. Only the quest advances the story. Prices, XP rates, the between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
+The first region tests a village, two hunting areas, a mine and a keep. Each visit starts at fight one. Windward Grasslands and Alderwood each have four fights, the Ember Mines have nine and Hollow Keep has five. Each route leads straight from the quest into two more stages. Completing the quest stage grants story credit even if the party falls later. The party fully recovers resources between stages and carries resources between fights within a stage. Active effects persist across both transitions. Their timers pause during rewards and travel. Returning to the village clears them. Prices, XP rates, the between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
+
+The Sunken Vault is a separate optional route in Windward Grasslands. Enter solo or bring one companion for ten consecutive fights with limited recovery. Each win awards 10 gold and 22 base XP. The final fight pairs the Vault Sentinel with two bombardiers. Defeat returns the party to the village with earned rewards and resets the dungeon.
 
 ## Expedition · confirmed prototype decisions
 
@@ -127,7 +129,7 @@ Only the hero chosen at the start of an Expedition receives the extra skill by d
 | Hammerfall → Rally → Sacred Ward → **Replenishing Strike** | Below 90% HP | 5 energy, 5 s | Normal basic attack damage. A damaging hit heals 10 HP plus 1 per Valor rank, including on a killing blow. |
 | Arcane Barrier → **Arcane Renewal** → Fireball → Flame Lance | Below 80% HP | 5 energy, 12 s | For 8 seconds, heal for 50% of energy spent on subsequent successful skills, plus 5 percentage points per Channeling rank. |
 
-The AI checks the caster's health. Arcane Renewal pays out once per completed cast, even if it affects several targets. Free actions, interrupted or canceled skills and the buff itself give no healing. Temporary effects end with the fight. Remaining cooldowns carry over.
+The AI checks the caster's health. Arcane Renewal pays out once per completed cast, even if it affects several targets. Free actions, interrupted or canceled skills and the buff itself give no healing. Active effects and remaining cooldowns carry over between fights.
 
 All four skills can appear as regular rewards and legacy unlocks. Starting heroes can equip compatible secondary heals from their discoveries. Each starting skill has one copy. Additional copies can come from recruitment and rewards during the run.
 
@@ -199,7 +201,7 @@ Each side's combatants stay anchored to their starting formation slots for the f
 
 The prototype party formation has one exposed front slot and two rear slots. Standard single-target enemy attacks favor the occupied front slot, then the first living rear slot in a fixed order. Specific skills can target the back line or everyone. The formation preview shows those exceptions next to the relevant enemy action.
 
-Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** lasts until consumed or combat ends. It is limited to one per target, and each resolved Mark combo consumes it. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
+Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** lasts until consumed or the target leaves combat for good. It is limited to one per target, and each resolved Mark combo consumes it. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
 
 ### Skill synergies
 
@@ -232,7 +234,7 @@ Each stance occupies one regular active slot. It requires its profession in eith
 | Sorcerer | Arcane Acceleration | +50% cooldown recharge rate | Channeling |
 | Warlock | Dark Focus | +40% cast speed | Disruption |
 
-The AI waits until no stance is active. A manual order can replace the current stance as soon as the hero is free to activate a skill. The old cooldown continues. Stances end on expiry, defeat or battle end. Ordinary buffs coexist with them. Practice includes one copy of each stance in reserve. Expedition offers them through rewards and legacy choices. Starter bars stay unchanged.
+The AI waits until no stance is active. A manual order can replace the current stance as soon as the hero is free to activate a skill. The old cooldown continues. Stances end on expiry, replacement or death. Ordinary buffs coexist with them. Practice includes one copy of each stance in reserve. Expedition offers them through rewards and legacy choices. Starter bars stay unchanged.
 
 Speed bonuses apply when an action starts. Weapon damage and armor are evaluated at impact. Arcane Acceleration advances every running cooldown, including its own, by 1.5 ticks per simulation tick. Divine Protection rolls independently for each direct weapon or spell hit, including area hits. A successful block prevents damage and on-hit effects, preserves Guard and Mark, and grants no damage-based healing or adrenaline. Separate interrupts still resolve. Periodic damage bypasses block.
 
@@ -329,7 +331,7 @@ In Party setup, click **Auto** beside a priority to reserve it for **Manual** us
 
 The practice route runs Hollow Crossing, Bombardier & escorts, Burrower swarm and Shield Wall in order. **Start at** selects the first fight. The route cycles through all four groups until its final encounter. **Quick start** uses the saved party and starting encounter. A victory shows a short recap, then the party walks forward while the next enemies enter. The prototype uses 1.5 seconds for the recap and 3 seconds for travel at normal speed. Defeat ends the route. Press R to restart from the chosen first fight.
 
-Formation, skills, manual reservations, selected hero and playback speed persist between encounters. Ordinary transitions preserve resources and cooldowns, with the level and camp rules above. New enemies start fresh. Temporary effects, focus, orders and metrics reset. The configured opening focus applies only to the first encounter. During the walk, choose a new focus or queue skills for the incoming fight. Space pauses the recap or walk. Neither counts toward combat time.
+Formation, skills, manual reservations, selected hero and playback speed persist between encounters. Ordinary transitions preserve resources and cooldowns, with the level and camp rules above. New enemies start fresh. Party effects retain their remaining duration, strength and stack order. Focus, orders and metrics reset. The configured opening focus applies only to the first encounter. During the walk, choose a new focus or queue skills for the incoming fight. Space pauses the recap or walk. Neither counts toward combat time.
 
 In group fights, set Opening focus before starting to direct the first Mark. Click a living enemy or its HUD row to change focus. Click the same target again or use the × in the header to clear it. Restart restores the opening order. The focus outline and Mark diamond are independent. A red countdown appears above the caster and each threatened hero.
 

@@ -322,14 +322,16 @@ func _result() -> void:
 
 
 func _fight_progress(center: float) -> void:
-	var first := center-22*(stage_count-1)
+	# Keep long routes clear of the combat clock.
+	var spacing := minf(44.0,306.0/maxi(1,stage_count-1))
+	var first := center-spacing*(stage_count-1)*0.5
 	for i in stage_count:
-		var pos := Vector2(first+44*i,37)
+		var pos := Vector2(first+spacing*i,37)
 		var cleared := i<stage_index or (i==stage_index and state.outcome=="Victory")
 		var active := i==stage_index and not cleared
 		var color := MINT if cleared else GOLD if active else Color("4c6682")
 		if i:
-			draw_line(pos-Vector2(29,0),pos-Vector2(15,0),color,2,true)
+			draw_line(pos-Vector2(spacing-15,0),pos-Vector2(15,0),color,2,true)
 		draw_circle(pos,15,color if active else Color("162538"),true,-1,true)
 		draw_circle(pos,15,color,false,1.5,true)
 		if cleared:
@@ -380,7 +382,7 @@ func _draw() -> void:
 		label(info_x,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
 		label(235,57,"ENEMY LV  %d" % enemy_level,12,PURPLE)
 	elif banner:
-		_fight_progress(head_width-568)
+		_fight_progress(head_width-595 if stage_count > 6 else head_width-568)
 		if discoveries:
 			label(info_x+38,15,"NEW SKILL DISCOVERED",11,discovery_tints[0])
 			label(info_x+38,34,discoveries[0].title,16,IVORY,true)
@@ -409,8 +411,10 @@ func _draw() -> void:
 		if i == last-1:
 			box(182,y-18,hud_width-209,23,Color("19253a"))
 		label(189,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
-		diamond(260,y-5,4,tints[e.actor_id])
-		label(276,y,state.units[e.actor_id].display_name,15,tints[e.actor_id],false,145)
+		var tint: Color = tints[e.actor_id] if e.actor_id >= 0 else MUTED
+		var source: String = state.units[e.actor_id].display_name if e.actor_id >= 0 else "Prior fight"
+		diamond(260,y-5,4,tint)
+		label(276,y,source,15,tint,false,145)
 		match e.kind:
 			BattleEvent.HEAL:
 				UnitStats.draw(self,"Health",423,y-15,18)

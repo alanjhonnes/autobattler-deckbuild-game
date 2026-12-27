@@ -154,11 +154,24 @@ func notify(hook: CombatReaction.Hook, context: EffectContext, result: Variant =
 
 
 func clear_temporary() -> void:
-	pending = null
-	action = null
+	clear_actions()
 	statuses.clear()
 	_stats_changed()
+
+
+func clear_actions() -> void:
+	pending = null
+	action = null
 	delays.clear()
+
+
+## Restore instances without firing application hooks or refreshing timers.
+func restore_statuses(instances: Array[StatusInstance]) -> void:
+	statuses.assign(instances)
+	status_sequence = 0
+	for status in statuses:
+		status_sequence = maxi(status_sequence,status.order)
+	_stats_changed()
 
 
 func can_pay(skill: SkillDefinition) -> bool:

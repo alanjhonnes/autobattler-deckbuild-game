@@ -114,6 +114,9 @@ func test_route(scene,view) -> void:
 	check(scene.stage == 0 and scene.recap_left == countdown,"hover holds the recap timer")
 	scene.continue_button.mouse_exited.emit()
 	var cleared: BattleState = view.state
+	var poison := cleared.units[0].apply_status(preload("res://content/statuses/poison.tres"),cleared.party_size,1,1).instance
+	poison.elapsed = 59
+	poison.remaining = 1
 	await capture("route_clear")
 	scene.pause_button.pressed.emit()
 	scene._process(10)
@@ -130,7 +133,9 @@ func test_route(scene,view) -> void:
 		check(after.health == before.health and after.energy == before.energy and after.adrenaline == before.adrenaline,"resources carry through walk")
 		for j in before.loadout.slots.size():
 			check(after.loadout.slots[j].remaining == before.loadout.slots[j].remaining,"cooldowns carry through walk")
-		check(after.action == null and after.pending == null and after.in_category(StatusDefinition.Category.AILMENT).is_empty(),"clear encounter effects")
+		check(after.action == null and after.pending == null and after.statuses.size()==before.statuses.size(),"clear orders and carry effects")
+	var carried: StatusInstance = view.state.units[0].statuses.back()
+	check(carried.definition.id==&"Poison" and carried.remaining==1,"poison survives the walk")
 	var remaining: float = scene.walk_left
 	scene._pause()
 	scene._process(5)
@@ -141,6 +146,7 @@ func test_route(scene,view) -> void:
 	scene._request(2,0,0)
 	scene._process(remaining + 0.25)
 	check(view.state.focus_id == 4 and view.state.tick == BattleState.ticks(0.25) and not view.walking,"travel time excluded")
+	check(carried.remaining==0 and carried not in view.state.units[0].statuses and poison.remaining==1,"prior enemy poison ticks and expires in combat")
 	check(view.state.units[2].action.skill.id == &"heal","travel order enters combat")
 	await capture("route_raid")
 	scene._process(90.0)

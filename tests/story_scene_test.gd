@@ -46,16 +46,26 @@ func run() -> void:
 	press("Worldmap")
 	await capture("map")
 	press("Visitroad")
+	await capture("road")
 	press("Enter")
-	if not win():
-		quit(1)
-		return
-	press("Skip")
-	await capture("reward")
-	if flow.page.find_child("Continue",true,false) is ContinueButton:
-		printerr("FAIL village return must wait for a click")
+	if flow.page.walk_left > 0:
+		printerr("FAIL the first fight should start immediately")
 		failed = true
-	press("Continue")
+	for i in 4:
+		if flow.game.fight_index()!=i or not win():
+			quit(1)
+			return
+		press("Skip")
+		if i == 0:
+			await capture("reward")
+		var timed := flow.page.find_child("Continue",true,false) is ContinueButton
+		if timed != (i<3):
+			printerr("FAIL countdown must run until the final fight")
+			failed = true
+		press("Continue")
+		if i < 3 and not flow.page.get_node("BattleView").walking:
+			printerr("FAIL manual continuation skipped the walk")
+			failed = true
 	press("Quest")
 	press("Trainer")
 	await capture("trainer")
@@ -74,7 +84,7 @@ func run() -> void:
 	press("Raise1")
 	press("Refund1")
 	press("Raise0")
-	if flow.game.build_for("Hero").remaining() != 7 or flow.game.build_for("Mira").remaining() != 13:
+	if flow.game.build_for("Hero").remaining() != flow.game.Setup.TABLE.budgets[flow.game.level("Hero")-1]-6 or flow.game.build_for("Mira").remaining() != 13:
 		printerr("FAIL attribute editor did not preserve per-hero budgets")
 		failed = true
 	await capture("attributes")
@@ -90,31 +100,46 @@ func run() -> void:
 		press("Enter")
 		if key == "keep":
 			await capture("formation")
-		for i in flow.game.Region.SITES[key].waves.size():
+		for i in flow.game.Region.fight_count(key):
+			if flow.game.fight_index() != i:
+				failed = true
 			if not win():
 				quit(1)
 				return
 			if key == "mine" and i == 0:
 				var next = flow.page.find_child("Continue",true,false)
-				if next.is_processing():
-					printerr("FAIL countdown started before reward reveal")
+				if not next.is_processing() or next.remaining != 5.0:
+					printerr("FAIL countdown must start with the victory screen")
 					failed = true
+				next.mouse_exited.emit()
+				next._process(2.0)
+				next.mouse_entered.emit()
 				flow.page.get_node("Victory")._process(1.42)
 				await capture("gains")
 				press("Skip")
-				next._process(2.0)
-				next.mouse_entered.emit()
 				next._process(10.0)
 				if next.remaining != 3.0:
-					printerr("FAIL hover must preserve countdown progress")
+					printerr("FAIL hover and skipping rewards must preserve countdown progress")
 					quit(1)
 					return
 				await capture("countdown")
 				next.mouse_exited.emit()
 				var prior = flow.page
 				next._process(3.0)
-				if flow.page == prior or flow.page.battle.state.tick != 0:
-					printerr("FAIL countdown did not start the next fight")
+				var view = flow.page.get_node("BattleView")
+				if flow.page == prior or not view.walking or flow.page.battle.state.tick != 0:
+					printerr("FAIL countdown did not start the walk")
+					quit(1)
+					return
+				flow.page._process(1.5)
+				await capture("walk")
+				if not view.walking or flow.page.battle.state.tick != 0:
+					printerr("FAIL combat advanced during the walk")
+					quit(1)
+					return
+				flow.page._process(flow.page.walk_left + 0.1)
+				if view.walking or flow.page.battle.state.tick != 6:
+					printerr("FAIL combat did not start after the walk")
 					quit(1)
 					return
 				continue
@@ -129,13 +154,28 @@ func run() -> void:
 		failed = true
 	press("Worldmap")
 	press("Visitroad")
-	press("Missionpatrol")
+	if flow.page.team != ["Hero"]:
+		failed = true
 	press("Enter")
-	if flow.page.encounter.title != "The lost patrol" or not win():
-		quit(1)
-		return
-	press("Continue")
-	if not flow.game.completed("road","patrol"):
+	if flow.page.encounter.title != "Clear the road" or flow.game.fight_index()!=0:
+		failed = true
+	for i in 4:
+		if not win():
+			quit(1)
+			return
+		press("Continue")
+	press("Worldmap")
+	press("Visitvault")
+	if flow.page.team != ["Hero","Mira"]:
+		failed = true
+	await capture("vault")
+	press("Enter")
+	for i in 10:
+		if flow.game.data.wave != i or not win():
+			quit(1)
+			return
+		press("Continue")
+	if not flow.game.completed("road","vault") or flow.game.data.site:
 		failed = true
 	if "--capture" in OS.get_cmdline_user_args():
 		for hero in flow.game.data.heroes.values():

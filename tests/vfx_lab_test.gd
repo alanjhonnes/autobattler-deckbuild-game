@@ -100,7 +100,8 @@ func _run() -> void:
 	main.save_path = ""
 	root.add_child(main)
 	var original = main.setup.serialize()
-	main.screen.get_node("Buttons/VfxLab").pressed.emit()
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	main.screen.get_node("Buttons/ToolScroll/List/VfxLab").pressed.emit()
 	var lab = main.screen
 	lab._impact()
 	lab._step()
@@ -164,6 +165,6 @@ func _run() -> void:
 	check(lab.state.tick == 0 and not lab.paused,"Loop")
 	print("Previewed ",lab.skills.size()," skills")
 	lab.closed.emit()
-	check(main.screen.has_node("Buttons/VfxLab") and main.setup.serialize() == original,"Safe return to menu")
+	check(main.screen.has_node("Buttons/ToolScroll/List/VfxLab") and main.setup.serialize() == original,"Safe return to menu")
 	await process_frame
 	quit(1 if failed else 0)

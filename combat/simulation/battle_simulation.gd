@@ -65,6 +65,16 @@ func queue_skill(hero_id: int, index: int, target_id: int) -> String:
 	var actor := state.units[hero_id]
 	if index < 0 or index >= actor.definition.priorities.size():
 		return "Choose an equipped skill"
+	return queue_order(hero_id,index,target_id)
+
+
+## The sandbox can drive either side, including its basic attack.
+func queue_order(unit_id: int, index: int, target_id: int) -> String:
+	if state.outcome or unit_id < 0 or unit_id >= state.units.size():
+		return "Unit unavailable"
+	var actor := state.units[unit_id]
+	if index < 0 or index >= actor.loadout.slots.size():
+		return "Skill unavailable"
 	var slot := actor.loadout.get_slot(index)
 	var target := _recipient(actor, slot, target_id)
 	var reason := ActionRules.rejection(actor, slot, target, true)
@@ -178,12 +188,13 @@ func _tick_statuses(unit: CombatantState) -> void:
 		if status not in unit.statuses: continue
 		status.elapsed += 1
 		if status.timed: status.remaining -= 1
-		var source := state.units[status.source_id]
+		# A prior enemy or benched caster has no slot in this encounter.
+		var source := state.units[status.source_id] if status.source_id >= 0 else unit
 		var context := EffectContext.new(state.tick, source, unit, null, events)
 		for behavior in status.definition.behaviors:
 			behavior.tick(context, status)
 			if unit.health <= 0:
-				_check_end(unit, source.id)
+				_check_end(unit, status.source_id)
 				return
 		if status.timed and status.remaining == 0 and status in unit.statuses:
 			unit.remove_instance(status)
@@ -201,5 +212,5 @@ func _check_end(target: CombatantState, source_id: int) -> void:
 	state.focus_id = -1
 	state.outcome = "Victory" if target.hostile else "Defeat"
 	for unit in state.units:
-		unit.clear_temporary()
+		unit.clear_actions()
 	events.append(BattleEvent.new(state.tick, source_id, target.id, state.outcome, BattleEvent.END))

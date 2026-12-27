@@ -137,7 +137,7 @@ func _slider(title: String, x: int, property: String, minimum: float) -> void:
 
 
 func _controls() -> void:
-	button(top,"Back","‹  Menu",Rect2(0,0,94,38),closed.emit)
+	button(top,"Back","‹  Tools",Rect2(0,0,94,38),closed.emit)
 	caption(top,"VFX & Game Feel",Rect2(116,0,250,38),GOLD,24,true)
 	skills.assign(CATALOG.skills)
 	skills.sort_custom(func(a,b): return a.title < b.title)
@@ -184,7 +184,7 @@ func _controls() -> void:
 	_slider("FX scale",674,"effect_scale",0.25)
 	_slider("Light",964,"light_strength",0.0)
 	readout = caption(bar,"",Rect2(0,112,810,38),MINT)
-	caption(bar,"Space   Pause     ·     .   Step     ·     Esc   Menu",Rect2(860,112,372,38),MUTED)
+	caption(bar,"Space   Pause     ·     .   Step     ·     Esc   Tools",Rect2(860,112,372,38),MUTED)
 
 
 func _filters() -> void:

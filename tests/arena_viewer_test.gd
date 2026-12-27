@@ -17,7 +17,8 @@ func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
 	root.add_child(main)
-	main.screen.get_node("Buttons/ArenaViewer").pressed.emit()
+	main.screen.get_node("Buttons/Tools").pressed.emit()
+	main.screen.get_node("Buttons/ToolScroll/List/ArenaViewer").pressed.emit()
 	var viewer = main.screen
 	await process_frame
 	await process_frame
@@ -58,7 +59,7 @@ func _run() -> void:
 		viewer._resize_preview(i)
 		check(viewer.viewport.size.x == viewer.RESOLUTIONS[i].x,"Preview width")
 	viewer.closed.emit()
-	check(main.screen.has_node("Buttons/ArenaViewer"),"Return to menu")
+	check(main.screen.has_node("Buttons/ToolScroll/List/ArenaViewer"),"Return to menu")
 	await process_frame
 	print("Arena viewer test complete")
 	quit(1 if failed else 0)
