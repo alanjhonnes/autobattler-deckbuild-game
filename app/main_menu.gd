@@ -29,6 +29,7 @@ const TOOLS := {
 	"ArenaViewer": ["Arena Viewer", "res://app/dev/arena_viewer.gd"],
 	"CharacterViewer": ["Character & Animation", "res://app/dev/character_viewer.gd"],
 	"VfxLab": ["VFX & Game Feel", "res://app/dev/vfx_lab.gd"],
+	"AudioLab": ["Audio Lab", "res://app/dev/audio_lab.gd"],
 }
 
 

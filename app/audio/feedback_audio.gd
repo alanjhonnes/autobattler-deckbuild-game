@@ -50,6 +50,17 @@ var music_fade: Tween
 var save_timer := Timer.new()
 var hover_id := 0
 var specific_frame := -1
+var previewing := false
+
+func begin_preview() -> void:
+	previewing = true
+	for tween in [fade,music_fade]:
+		if tween:
+			tween.kill()
+	for player in ordinary+priority+loops+music:
+		player.stop()
+	environment = ""
+	score = ""
 
 func _ready() -> void:
 	for key in CUES.keys()+ENVIRONMENTS+SCORES+["charge"]:
@@ -122,6 +133,8 @@ func _roll_pitch(cue: String) -> float:
 	return high - (roll - left)
 
 func play(cue: String) -> void:
+	if previewing:
+		return
 	var now := Time.get_ticks_msec()
 	if not streams.get(cue) or not CUES.has(cue):
 		return
