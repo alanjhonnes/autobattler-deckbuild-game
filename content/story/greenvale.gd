@@ -2,9 +2,7 @@ extends RefCounted
 
 const STARTERS := ["Warrior","Ranger","Cleric","Paladin","Sorcerer","Warlock"]
 const COMPANIONS := {"Mira":["Cleric",1], "Rowan":["Ranger",2], "Garrick":["Warrior",3]}
-const LEVEL_XP := 100
 const DEFAULT_LIMIT := 3
-const PRICE := 30
 const QUEST_GOLD := 15
 const CATCH_UP := 0.25
 const ENEMIES := {

@@ -50,7 +50,44 @@ func _missions(t) -> void:
 		if site == "road":
 			game.quest()
 
+func _progression(t) -> void:
+	var curve = Campaign.Progression
+	var thresholds := [0,100,250,475,800,1250]
+	for i in range(1,thresholds.size()):
+		t.check(curve.level(thresholds[i]-1)==i and curve.level(thresholds[i])==i+1,"level threshold %d" % i)
+	t.check(curve.progress(249)=="149 / 150 XP" and curve.progress(250)=="0 / 225 XP","XP rollover")
+	t.check(curve.level(999999)==20 and curve.progress(curve.start_xp(20))=="MAX","level cap")
+	var game := Campaign.new()
+	game.start("Warrior")
+	game.data.gold = 690
+	t.check(game.buy("sweep") and game.data.gold==660,"basic at level one")
+	game._recruit("Garrick")
+	t.check(game.data.heroes.Garrick.xp==250 and not game.buy("heavy_blow"),"selected hero must qualify")
+	t.check(game.buy("heavy_blow","Garrick") and game.data.gold==580,"advanced at level three")
+	game.toggle("Hero","heavy_blow")
+	t.check("heavy_blow" in game.data.heroes.Hero.bar,"lower level hero shares training")
+	game.data.heroes.Hero.xp = 799
+	t.check(not game.buy("berserkers_fury"),"expert locked through level four")
+	game.data.heroes.Hero.xp = 800
+	t.check(game.buy("berserkers_fury") and game.data.gold==400,"expert at level five")
+	t.check(not game.buy("charged_attack"),"signature requires victory")
+	game.data.cleared.append("keep")
+	t.check(game.buy("charged_attack") and game.data.gold==0,"master training")
+	var path := "res://.godot/story_legacy_%d.json" % Time.get_ticks_usec()
+	var legacy := game.data.duplicate(true)
+	legacy.version = 1
+	legacy.heroes.Hero.xp = 350
+	legacy.heroes.Garrick.xp = 200
+	legacy.learned.erase("charged_attack")
+	Campaign.Store.write(path,legacy)
+	var loaded := Campaign.new()
+	t.check(loaded.load_slot(path) and loaded.data.heroes.Hero.xp==637 and loaded.level("Garrick")==3 and "berserkers_fury" in loaded.data.learned,"legacy level, partial XP and skills")
+	t.check(loaded.save() and loaded.load_slot(path) and loaded.data.heroes.Hero.xp==637,"convert only once")
+	for suffix in ["",".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+
 func run(t) -> bool:
+	_progression(t)
 	_attributes(t)
 	_missions(t)
 	for job in Campaign.Region.STARTERS:
@@ -75,10 +112,10 @@ func run(t) -> bool:
 	game.adjust_attribute("Mira","Devotion",1)
 	t.check(game.build_for("Hero").ranks.is_empty(),"same profession has independent ranks")
 	t.check(game.data.gold == 35 and game.data.heroes.size() == 2,"quest claimed once")
-	t.check(game.buy("divine_protection") and not game.buy("divine_protection") and not game.buy("sweep"),"unique affordable purchases")
+	t.check(game.buy("quick_strike") and not game.buy("quick_strike") and not game.buy("mark"),"unique affordable purchases")
 	for hero in game.data.heroes:
-		game.toggle(hero,"divine_protection")
-	game.toggle("Hero","divine_protection",true)
+		game.toggle(hero,"quick_strike")
+	game.toggle("Hero","quick_strike",true)
 	t.check(not game.deploy("road",["Hero","Mira"]),"mission capacity")
 	t.check(game.deploy("wood",["Hero","Mira"]),"two allies")
 	var encounter := game.encounter()

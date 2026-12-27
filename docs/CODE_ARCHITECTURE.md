@@ -104,6 +104,8 @@ The [shared arena](../combat/view/arena.gd) owns the camera, formation projectio
 
 ### Story
 
+[Story progression](../story/progression.gd) supplies cumulative XP thresholds for recruitment, builds, trainer requirements and victory animations. Trainer tiers gate the initial party purchase. Equipment still checks profession and weapon eligibility. Campaign upgrades version 1 saves in memory, preserving each hero's level and converting progress within that level to the new scale, rounded down to whole XP. The next save writes version 2.
+
 Choose **Story mode** from the main menu. [Campaign](../story/campaign.gd) owns a separate versioned `.story` file and backup. It keeps stable character IDs, ordered deployment, personal XP, attribute ranks and skill bars, shared learned skills, gold, quest claims and completed encounters. Party and combat use the same profession build and point budget. Existing heroes without saved ranks start with the full budget available. The encounter builder uses PartySetup.combatant and creates distinct bindings for each equipped skill.
 
 Each site has a main mission and optional encounters. Checkpoints retain the selected mission and wave. Old checkpoints default to the main mission. The [victory screen](../app/story/victory.gd) reads the completed reward summary from the campaign, so skipping or replaying presentation cannot grant rewards.

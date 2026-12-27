@@ -3,7 +3,7 @@ extends "res://app/screen.gd"
 ## A replayable summary. All gains were committed by Campaign.resolve.
 signal continued
 const Campaign = preload("res://story/campaign.gd")
-const Region = Campaign.Region
+const Progression = Campaign.Progression
 const TABLE = Campaign.Setup.TABLE
 const Actor = preload("res://combat/view/pixel_actor.gd")
 const ContinueButton = preload("res://app/continue_button.gd")
@@ -131,7 +131,7 @@ func _member(member: Dictionary, index: int) -> void:
 	var time := elapsed-0.9-STAGGER*index
 	var p := clampf(time/FILL_SECONDS,0.0,1.0)
 	var total := int(member.start)+floori(member.gain*p)
-	var level := mini(TABLE.max_level,1+floori(float(total)/Region.LEVEL_XP))
+	var level := Progression.level(total)
 	var leveled: bool = level > member.before
 	var edge := Color("30445b")
 	var accent := MINT
@@ -139,15 +139,15 @@ func _member(member: Dictionary, index: int) -> void:
 	if leveled:
 		accent = GOLD
 		edge = Color("a78448")
-		var boundary: int = (level-1)*Region.LEVEL_XP
+		var boundary := Progression.start_xp(level)
 		var age: float = time - FILL_SECONDS*(boundary-member.start)/float(member.gain)
 		flash = 1.0-smoothstep(0,0.6,age)
 	var rect := Rect2(25,y,WIDTH-50,ROW-7)
 	draw_style_box(frame(Color("14273d").lerp(Color("59462d"),flash),edge,7),rect)
 	var bar := Rect2(281,y+47,299,10)
-	var current := total%Region.LEVEL_XP
+	var current := total-Progression.start_xp(level)
 	var capped := level == TABLE.max_level
-	var fraction := 1.0 if capped else float(current)/Region.LEVEL_XP
+	var fraction := 1.0 if capped else float(current)/Progression.needed(level)
 	draw_rect(bar,Color("07111f"))
 	var fill := bar
 	fill.size.x *= fraction
@@ -161,8 +161,8 @@ func _member(member: Dictionary, index: int) -> void:
 	label(126,y+58,level_text,15,accent)
 	label(281,y+32,"+%d XP" % floori(member.gain*p),16,accent)
 	if member.bonus:
-		label(362,y+32,"Incl. +%d bonus" % member.bonus,12,BLUE)
-	label(394,y+32,"MAX" if capped else "%d / %d XP" % [current,Region.LEVEL_XP],14,MUTED,false,186,HORIZONTAL_ALIGNMENT_RIGHT)
+		label(360,y+32,"+%d bonus" % member.bonus,12,BLUE)
+	label(448,y+32,Progression.progress(total),14,MUTED,false,132,HORIZONTAL_ALIGNMENT_RIGHT)
 	if leveled:
 		var points: int = TABLE.budgets[level-1]-TABLE.budgets[member.before-1]
 		label(598,y+33-5*flash,"LEVEL UP",16,GOLD,false,192,HORIZONTAL_ALIGNMENT_CENTER)

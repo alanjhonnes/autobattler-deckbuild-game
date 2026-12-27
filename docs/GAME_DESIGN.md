@@ -24,6 +24,17 @@ Victories reveal gold and fill an XP bar for each participant. Level-ups highlig
 
 ### Greenvale playtest settings
 
+Each level requires more XP. The first five advances cost 100, 150, 225, 325 and 450 XP respectively. The increase grows by 25 XP each step until level 20. Battle rewards and catch-up bonuses stay the same.
+
+The selected hero must qualify to learn a skill. Once learned, any eligible hero can equip it regardless of level.
+
+| Trainer tier | Gold | Requirement | Example |
+| --- | ---: | --- | --- |
+| Basic | 30 | Level 1 | Sweep |
+| Advanced | 80 | Level 3 | Heavy Blow |
+| Expert | 180 | Level 5 | Berserker's Fury |
+| Master | 400 | Clear the Hollow Keep quest | Nightfall |
+
 The first region tests a village, two hunting areas, a mine and a keep. Each combat location offers one quest and two optional encounters. Optional wins earn rewards and their own completion marks. Only the quest advances the story. Prices, XP rates, the between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
 
 ## Expedition · confirmed prototype decisions

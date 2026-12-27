@@ -4,6 +4,7 @@ signal menu
 signal launch
 const Campaign = preload("res://story/campaign.gd")
 const Region = Campaign.Region
+const Progression = Campaign.Progression
 const Actor = preload("res://combat/view/pixel_actor.gd")
 const Landscape = preload("res://combat/view/crossing.gd")
 const Emblem = preload("res://expedition/emblem.gd")
@@ -186,7 +187,7 @@ func _village() -> void:
 		summary = "Garrick has revealed the way to Hollow Keep. Gather your companions and defeat its warden."
 	if "keep" in d.cleared:
 		title = "Greenvale secured"
-		summary = "The warden has fallen. The region is safe. Revisit its locations to try new skills and formations."
+		summary = "The warden has fallen. The trainer can now teach Nightfall, the Warden’s signature attack."
 	_text(title,68,195,456,34,PAPER,true)
 	var body := _text("",68,270,430,20)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -207,7 +208,8 @@ func _village() -> void:
 		var x := 594+(i+0.5)*width
 		_portrait(job,x-8,438,minf(1.7,width/178.0))
 		_text(job if id=="Hero" else id,x-width/2,497,width,24,PAPER,true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_text("Lv %d   ·   %d XP" % [game.level(id),d.heroes[id].xp],x-width/2,543,width,15,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_text("Level %d" % game.level(id),x-width/2,533,width,15,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_text(Progression.progress(d.heroes[id].xp),x-width/2,558,width,14,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var manage := "Manage party" if not unspent else "Manage party   ·   %d pts left" % unspent
 	button(canvas,"Prepare",manage,Rect2(615,606,280,48),_go.bind("Party"))
 	button(canvas,"Train","Visit trainer",Rect2(920,606,288,48),_go.bind("Trainer"))
@@ -317,7 +319,7 @@ func _skills() -> void:
 		var y: int = 210+107*i
 		_portrait(job,89,y+71,0.59)
 		button(canvas,id,"%s   ·   Lv %d" % [job if id=="Hero" else id,game.level(id)],Rect2(145,y,211,44),_select.bind(id),selected==id)
-		_text("%s   ·   %d XP" % [job,game.data.heroes[id].xp],150,y+44,220,14,MINT)
+		_text("%s   ·   %s" % [job,Progression.progress(game.data.heroes[id].xp)],150,y+44,220,14,MINT)
 		_text("%d points left" % game.build_for(id).remaining(),150,y+67,220,14,GOLD)
 	var hero: Dictionary = game.data.heroes[selected]
 	var build := game.build_for(selected)
@@ -329,10 +331,12 @@ func _skills() -> void:
 		if attributes:
 			_attributes(build)
 			return
-	var hint := "Buy once for all eligible companions. Equip in Party." if training else "New skills go first. Click Auto to reserve a skill for manual orders."
+	var hint := "The selected hero must qualify. One purchase unlocks the skill for all eligible heroes." if training else "New skills go first. Click Auto to reserve a skill for manual orders."
 	_text(hint,437,193,775,16,MUTED)
 	var keys: Array = game.rules.keys() if training else hero.bar.duplicate()
-	if not training:
+	if training:
+		keys.sort_custom(func(a,b): return Progression.tier(a).gold < Progression.tier(b).gold)
+	else:
 		for key in game.data.learned:
 			if key not in keys:
 				keys.append(key)
@@ -347,22 +351,27 @@ func _skills() -> void:
 		if not game.eligible(hero.job,key):
 			continue
 		var rule: SkillRule = game.rules[key]
-		var y := row*81
+		var y := row*(96 if training else 81)
 		var icon := Icon.new()
 		icon.visual = rule.skill.visual
 		icon.position = Vector2(26,y+32)
 		list.add_child(icon)
 		caption(list,rule.skill.title,Rect2(63,y,410,29),IVORY,18,true)
 		var detail := Details.summary(build.tuned(rule.skill),rule)
-		var description := caption(list,detail,Rect2(63,y+30,441,37),MUTED,13)
+		var description := caption(list,detail,Rect2(63,y+27,441,32),MUTED,13)
 		description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		description.size.x = 441
 		description.mouse_filter = Control.MOUSE_FILTER_PASS
 		description.tooltip_text = detail
 		if training:
-			var learned: bool = key in game.data.learned
-			var buy := button(list,key,"Learned" if learned else "Learn   ·   %d gold" % Region.PRICE,Rect2(535,y+9,213,44),_buy.bind(key),not learned)
-			buy.disabled = learned or game.data.gold < Region.PRICE
+			var tier := Progression.tier(key)
+			var lock := game.training_lock(key,selected)
+			var required := "Hollow Keep" if tier.quest else "Lv %d" % tier.level
+			var color: Color = [MINT,BLUE,PURPLE,GOLD][Progression.TIERS.find(tier)]
+			caption(list,"%s   ·   %s   ·   %d gold" % [tier.name,required,tier.gold],Rect2(63,y+56,440,22),color,14)
+			var title := lock if lock else "Learn   ·   %d gold" % tier.gold
+			var buy := button(list,key,title,Rect2(508,y+15,245,46),_buy.bind(key),lock.is_empty())
+			buy.disabled = not lock.is_empty()
 		else:
 			var equipped: bool = key in hero.bar
 			if equipped:
@@ -370,7 +379,7 @@ func _skills() -> void:
 			var equip := button(list,key,"Remove" if equipped else "Equip",Rect2(631,y+9,117,44),_toggle.bind(key,false),not equipped)
 			equip.disabled = not equipped and hero.bar.size() >= Campaign.Setup.CATALOG.loadout.active_slots
 		row += 1
-	list.custom_minimum_size = Vector2(755,row*81)
+	list.custom_minimum_size = Vector2(755,row*(96 if training else 81))
 
 func _set_attributes(value: bool) -> void:
 	attributes = value
@@ -421,7 +430,7 @@ func _select(id: String) -> void:
 	_render()
 
 func _buy(key: String) -> void:
-	game.buy(key)
+	game.buy(key,selected)
 	_render()
 
 func _toggle(key: String, manual: bool) -> void:

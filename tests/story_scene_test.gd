@@ -59,6 +59,13 @@ func run() -> void:
 	press("Quest")
 	press("Trainer")
 	await capture("trainer")
+	var advanced := flow.page.find_child("heavy_blow",true,false) as Button
+	if not advanced or not advanced.disabled or advanced.text != "Requires level 3":
+		printerr("FAIL trainer must show locked Advanced skills")
+		failed = true
+	var scroll := flow.page.find_children("*","ScrollContainer",true,false)[0] as ScrollContainer
+	scroll.scroll_vertical = 2000
+	await capture("tiers")
 	press("sweep")
 	press("Party")
 	press("sweep")
@@ -111,7 +118,7 @@ func run() -> void:
 					quit(1)
 					return
 				continue
-			if key == "keep":
+			if key == "mine" and i == 3:
 				flow.page.get_node("Victory")._process(3.5)
 				await capture("levels")
 			press("Continue")
@@ -130,5 +137,10 @@ func run() -> void:
 	press("Continue")
 	if not flow.game.completed("road","patrol"):
 		failed = true
+	if "--capture" in OS.get_cmdline_user_args():
+		for hero in flow.game.data.heroes.values():
+			hero.xp = flow.game.Progression.start_xp(20)-1
+		press("Village")
+		await capture("late")
 	print("Story region failed = ",failed)
 	quit(int(failed))

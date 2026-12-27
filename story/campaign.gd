@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Region = preload("res://content/story/greenvale.gd")
+const Progression = preload("res://story/progression.gd")
+const SAVE_VERSION := 2
 const Setup = preload("res://party/party_setup.gd")
 const Store = preload("res://app/save_store.gd")
 const HERO := "Hero"
@@ -14,6 +16,7 @@ var recovered := false
 var victory := {}
 
 func _init() -> void:
+	rules[String(Progression.MASTER_RULE.skill.id)] = Progression.MASTER_RULE
 	for rule in Setup.CATALOG.collectibles:
 		rules[String(rule.skill.id)] = rule
 	for unit in templates.values():
@@ -32,6 +35,11 @@ func load_slot(file: String) -> bool:
 		return true
 	for suffix in ["",".bak"]:
 		var candidate := Store.read(file+suffix)
+		if candidate.get("version") == 1 and candidate.get("heroes") is Dictionary:
+			for hero in candidate.heroes.values():
+				if hero is Dictionary and _count(hero.get("xp")):
+					hero.xp = Progression.convert_legacy(hero.xp)
+			candidate.version = SAVE_VERSION
 		if valid(candidate):
 			candidate.get_or_add("mission","main")
 			candidate.get_or_add("side_wins",[])
@@ -43,7 +51,7 @@ func load_slot(file: String) -> bool:
 func start(job: String) -> void:
 	if data or job not in Region.STARTERS:
 		return
-	data = {"version":1,"heroes":{},"roster":[],"learned":[],"gold":0,"active":[],"site":"",
+	data = {"version":SAVE_VERSION,"heroes":{},"roster":[],"learned":[],"gold":0,"active":[],"site":"",
 		"attempt":0,"wave":0,"group":[],"vitals":{},"quests":[],"cleared":[],"mission":"main","side_wins":[],
 		"message":"Speak to the road warden before leaving Greenvale."}
 	_join(HERO,job,1)
@@ -57,17 +65,14 @@ func _join(id: String, job: String, initial: int) -> void:
 		if key not in data.learned:
 			data.learned.append(key)
 		bar.append(key)
-	data.heroes[id] = {"job":job,"xp":(initial-1)*Region.LEVEL_XP,"bar":bar,"manual":[],"attributes":{}}
+	data.heroes[id] = {"job":job,"xp":Progression.start_xp(initial),"bar":bar,"manual":[],"attributes":{}}
 
 func level(id: String) -> int:
-	return _level_for(data.heroes[id].xp)
-
-func _level_for(xp: int) -> int:
-	return mini(Setup.TABLE.max_level,1+floori(float(xp)/Region.LEVEL_XP))
+	return Progression.level(data.heroes[id].xp)
 
 func _build_for(hero: Dictionary) -> Setup.Build:
 	var build := Setup.Build.new(templates[hero.job].primary)
-	build.level = _level_for(hero.xp)
+	build.level = Progression.level(hero.xp)
 	# Older Story saves never stored ranks. Their full level budget is available.
 	if not build.restore_ranks(hero.get("attributes",{})):
 		return null
@@ -120,10 +125,24 @@ func _recruit(id: String) -> void:
 	_join(id,info[0],info[1])
 	data.message = id + " joined the party."
 
-func buy(key: String) -> bool:
-	if dirty or data.site or not rules.has(key) or key in data.learned or data.gold < Region.PRICE:
+func training_lock(key: String, id: String) -> String:
+	if data.is_empty() or id not in data.heroes or not eligible(data.heroes[id].job,key):
+		return "Unavailable"
+	if key in data.learned:
+		return "Learned"
+	var tier := Progression.tier(key)
+	if level(id) < tier.level:
+		return "Requires level %d" % tier.level
+	if tier.quest and tier.quest not in data.cleared:
+		return "Defeat the Hollow Warden"
+	if data.gold < tier.gold:
+		return "Need %d more gold" % (tier.gold-data.gold)
+	return ""
+
+func buy(key: String, id := HERO) -> bool:
+	if dirty or training_lock(key,id) or data.site:
 		return false
-	data.gold -= Region.PRICE
+	data.gold -= Progression.tier(key).gold
 	data.learned.append(key)
 	data.message = "Learned %s. Equip it in Party." % rules[key].skill.title
 	save()
@@ -278,7 +297,7 @@ static func _count(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and value >= 0 and value == int(value)
 
 func valid(d: Dictionary) -> bool:
-	if d.get("version") != 1 or not d.get("heroes") is Dictionary or not d.heroes.has(HERO):
+	if d.get("version") != SAVE_VERSION or not d.get("heroes") is Dictionary or not d.heroes.has(HERO):
 		return false
 	for key in ["wave","attempt","gold"]:
 		if not _count(d.get(key)):
