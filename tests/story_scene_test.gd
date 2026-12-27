@@ -52,6 +52,9 @@ func run() -> void:
 		printerr("FAIL the first fight should start immediately")
 		failed = true
 	for i in 4:
+		if flow.page.get_node("BattleView/Arena").level.id != &"emerald_steppe":
+			printerr("FAIL outdoor Windward Grasslands fight should use the Steppe")
+			failed = true
 		if flow.game.fight_index()!=i or not win():
 			quit(1)
 			return
@@ -170,6 +173,9 @@ func run() -> void:
 		failed = true
 	await capture("vault")
 	press("Enter")
+	if flow.page.get_node("BattleView/Arena").level.id != &"ruins":
+		printerr("FAIL the Sunken Vault should retain its own arena")
+		failed = true
 	for i in 10:
 		if flow.game.data.wave != i or not win():
 			quit(1)

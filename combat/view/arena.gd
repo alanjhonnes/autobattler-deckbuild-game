@@ -2,7 +2,7 @@ extends SubViewportContainer
 
 const Definition = preload("res://combat/view/arena_definition.gd")
 const Scenery = preload("res://combat/view/arena_scenery.gd")
-const DEFAULT = preload("res://content/arenas/waystation.tres")
+const DEFAULT = preload("res://content/arenas/emerald_steppe.tres")
 const Rank = ActorProfile.Rank
 @export var layout: FormationProfile = preload("res://content/formation.tres")
 const LEG := Scenery.GROUND_TRAVEL

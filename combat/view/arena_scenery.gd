@@ -49,7 +49,9 @@ func layer(span: Node3D, speed: float) -> void:
 
 func scroll(stage: float) -> void:
 	for i in layers.size():
-		layers[i].position.x = -fposmod(stage*speeds[i],GROUND_TRAVEL)
+		var span := layers[i] as Layer
+		var width := span.repeat_width if span else GROUND_TRAVEL
+		layers[i].position.x = -fposmod(stage*speeds[i],width)
 	horizon_offset = stage*speeds[0] if layers else 0.0
 	bank_offset = -bank.position.x if bank else fposmod(stage*GROUND_TRAVEL,GROUND_TRAVEL)
 

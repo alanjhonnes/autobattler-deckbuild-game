@@ -25,6 +25,9 @@ var target_id: int
 var skill_id: StringName
 var status_id: StringName
 var status_title := ""
+var status_icon: StringName
+var status_tint: Color
+var source_skill_id: StringName
 var landed := true
 var passive := false
 var applied := true

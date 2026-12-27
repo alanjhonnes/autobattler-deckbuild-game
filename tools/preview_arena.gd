@@ -7,7 +7,7 @@ func _initialize() -> void:
 
 func _start() -> void:
 	var args := OS.get_cmdline_user_args()
-	var level := args[0] if args else "forest"
+	var level := args[0] if args else String(preload("res://combat/view/arena.gd").DEFAULT.id)
 	var fight := args[1] if args.size() > 1 else "mark_and_execute"
 	var path := "res://content/arenas/%s.tres" % level
 	var encounter := "res://content/encounters/%s.tres" % fight

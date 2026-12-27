@@ -22,6 +22,7 @@ func _run() -> void:
 	var viewer = main.screen
 	await process_frame
 	await process_frame
+	check(viewer.arena.level.id == &"emerald_steppe","Viewer opens on the default terrain")
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/arena-viewer.png")

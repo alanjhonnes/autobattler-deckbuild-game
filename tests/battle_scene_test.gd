@@ -348,6 +348,7 @@ func run() -> void:
 			check(view.state.units[0].in_category(StatusDefinition.Category.AILMENT).size() == 3,"stacked bites")
 			var front = view.cards[0]
 			check(front.popups.size() == 3,"three simultaneous hits have separate numbers")
+			check(front.popups[0].icon != null and front.popups[0].icon.visual == front.skill_styles[3][front.popups[0].source],"bite uses source skill icon")
 			view.refresh(scene.battle.events)
 			check(front.popups.size() == 3,"refresh does not repeat hits")
 		if "--capture" in OS.get_cmdline_user_args():
@@ -358,11 +359,13 @@ func run() -> void:
 			var heal := BattleEvent.new(view.state.tick,2,0,"Heal",&"heal")
 			heal.amount = 12
 			card.react(heal)
-			var poison := BattleEvent.new(view.state.tick,3,0,"Poison",&"poison_tick")
-			poison.amount = 3
-			card.react(poison)
+			var ticks: Array[BattleEvent] = []
+			var context := EffectContext.new(view.state.tick,view.state.units[3],card.unit,null,ticks)
+			context.periodic_hit(StatusInstance.new(preload("res://content/statuses/poison.tres"),3,3,1.,0))
+			card.react(ticks[0])
+			check(card.popups[4].icon.visual.icon == &"skull","poison tick uses the ailment icon")
 			card.refresh(view.state)
-			check(card.popups.size() == 5 and card.popups[3].text == "+12 HP" and card.popups[4].text == "−3 Poison","mixed effects coexist")
+			check(card.popups.size() == 5 and card.popups[3].text == "+12" and card.popups[4].text == "−3","mixed effects show signed amounts")
 			await capture("effect_numbers")
 			scene._pause()
 			scene._process(1.0)
@@ -382,6 +385,8 @@ func run() -> void:
 	check(view.cards.size() == 12,"three heroes and nine guards")
 	for i in range(3,12):
 		var guard = view.cards[i]
+		check(guard.actor.scale == Vector2.ONE,"grid keeps full-size actors")
+		check(guard._plate().size.y <= 14,"grid uses a compact resource bar")
 		var foot: Vector2 = guard.actor.global_position
 		var point := foot-Vector2(0,45)
 		check(view.get_node("Arena").get_global_rect().has_point(foot),"guard inside field")

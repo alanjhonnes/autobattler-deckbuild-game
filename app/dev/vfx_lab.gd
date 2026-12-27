@@ -156,7 +156,7 @@ func _controls() -> void:
 				levels.append(resource)
 	levels.sort_custom(func(a,b): return a.id < b.id)
 	level_picker = _picker(top,951,281,levels.map(func(a): return "Arena   ·   "+String(a.id).capitalize()))
-	level_picker.select(levels.find(preload("res://content/arenas/forest.tres")))
+	level_picker.select(levels.find(arena.DEFAULT))
 	for picker in [skill_picker,mode,level_picker]:
 		picker.item_selected.connect(_play)
 

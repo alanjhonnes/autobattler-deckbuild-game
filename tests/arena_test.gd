@@ -5,6 +5,7 @@ const Run = preload("res://party/adventure.gd")
 const Scene = preload("res://app/battle.tscn")
 const Forest = preload("res://content/arenas/forest.tres")
 const Station = preload("res://content/arenas/waystation.tres")
+const Steppe = preload("res://content/arenas/emerald_steppe.tres")
 const Base = preload("res://content/encounters/mark_and_execute.tres")
 var failed := 0
 
@@ -68,7 +69,18 @@ func _boundary() -> void:
 	check(resumed.camp != null and resumed.get_node("BattleView/Arena").level == Station,"camp save restores destination")
 	resumed._continue()
 	check(resumed.get_node("BattleView/Arena").level == Station,"continue from restored camp")
+	var second_leg: Run = resumed.session.run
+	for i in range(10,20):
+		var state := BattleState.new(second_leg.current())
+		state.outcome = "Victory"
+		second_leg.resolve(i,state)
 	resumed.queue_free()
+	var steppe = _resume(setup,second_leg.serialize())
+	var field = steppe.get_node("BattleView")
+	check(steppe.camp != null and field.get_node("Arena").level == Steppe,"second camp restores the Steppe")
+	steppe._continue()
+	check(steppe.stage == 20 and field.walking and not field.cards[0].actor.on_water,"walk onto dry ground before fight 21")
+	steppe.queue_free()
 
 
 func _layouts() -> void:
@@ -76,7 +88,38 @@ func _layouts() -> void:
 	root.add_child(scene)
 	scene.set_process(false)
 	var arena = scene.get_node("BattleView/Arena")
-	check(arena.level == Station and scene._arena_for(80) == null,"unassigned fights use waystation")
+	check(arena.level == Steppe,"standalone battles start on the Emerald Steppe")
+	check(not scene.get_node("BattleView").cards[0].actor.on_water,"dry grass under the party")
+	check(scene._arena_for(20) == Station and scene._arena_for(21) == null,"Waystation ends at the second camp")
+	check(scene._arena_for(80) == null,"last unassigned fight uses the default")
+	_check_parallax(arena)
+	var meadow = arena.world
+	var oak = meadow.get_node("Oak")
+	var wide_field := 2560./1.5
+	check(oak.repeat_width > wide_field+250.,"one oak across the widest preview including crown overhang")
+	check(is_equal_approx(oak.get_child(1).position.x,-oak.repeat_width),"landmarks repeat at their own spacing")
+	arena.advance_to(20)
+	check(is_zero_approx(oak.position.x),"oak returns to the opening composition after the second camp")
+	if DisplayServer.get_name() != "headless":
+		arena.present(1.,0)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var flowers: Rect2i = arena.foreground.get_texture().get_image().get_used_rect()
+		var front: Vector2 = arena.camera.unproject_position(Vector3(640,0,465))
+		check(flowers.has_area() and flowers.position.y > front.y,"wildflowers frame the field below the front rank")
+	scene._process(.25)
+	scene._pause()
+	var breeze: float = meadow.surfaces[0].get_shader_parameter("clock")
+	scene._process(1.)
+	check(breeze>0. and is_equal_approx(meadow.surfaces[0].get_shader_parameter("clock"),breeze),"pause holds the meadow breeze")
+	scene._pause()
+	scene._process(.25)
+	check(meadow.surfaces[0].get_shader_parameter("clock")>breeze,"grass moves again after resuming")
+	scene.restart()
+	check(arena.world == meadow,"restart reuses the same meadow")
+	scene.preview_arena = Station
+	scene.restart()
+	check(arena.level == Station and not meadow.is_inside_tree(),"explicit arena overrides the default")
 	var shore = arena.world.layers[0]
 	var pines = arena.world.layers[1]
 	var shore_bounds: AABB = shore.get_child(0).get_aabb()

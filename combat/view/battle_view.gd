@@ -165,7 +165,7 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 		var color: Color = unit.definition.appearance.tint if unit.definition.appearance else (PURPLE if unit.hostile else GOLD)
 		tints.append(color)
 		$Field/Actors.add_child(card.actor)
-		card.bind(unit,places[unit.id],color)
+		card.bind(unit,places[unit.id])
 		card.actor.on_water = $Arena.level.reflections
 		cards.append(card)
 	depth_order.assign(cards)

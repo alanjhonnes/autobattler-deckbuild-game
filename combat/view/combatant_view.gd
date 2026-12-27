@@ -4,16 +4,16 @@ var compact := false
 var grid := false
 var focused := false
 var selected := false
-var pending_label := ""
-var warning := ""
+var warning := false
 var warning_progress := 0.0
 var unit: CombatantState
 var tick := 0
-var accent: Color
 var anchor: Vector2
 const FLOAT_TICKS := 49
 const FLOAT_SIZE := 19
 const ROW_HEIGHT := 27
+const POPUP_ICON := 20
+const ICON_SPACE := POPUP_ICON + 3
 const SkillIcon = preload("res://party/skill_icon.gd")
 const StatusIcon = preload("res://combat/view/status_icon.gd")
 var status_icons: Array[StatusIcon] = []
@@ -30,6 +30,15 @@ class FloatingEffect:
 	var text: String
 	var color: Color
 	var width: float
+	var icon: SkillIcon
+	var source: StringName
+
+	func matches(other: FloatingEffect) -> bool:
+		if born != other.born or text != other.text or color != other.color or source != other.source:
+			return false
+		if not icon or not other.icon:
+			return icon == other.icon
+		return icon.visual.icon == other.icon.visual.icon and icon.visual.tint == other.icon.visual.tint
 
 
 var popups: Array[FloatingEffect] = []
@@ -44,16 +53,13 @@ var finished := false
 var actor := preload("res://combat/view/pixel_actor.gd").new()
 
 
-func bind(data: CombatantState, place: Vector2, tint: Color) -> void:
+func bind(data: CombatantState, place: Vector2) -> void:
 	unit = data
 	anchor = place
-	accent = tint
 	actor.position = anchor
 	actor.light_mask = 2
 	actor.enemy = unit.hostile
-	if grid:
-		actor.scale = Vector2.ONE*.55
-	elif compact:
+	if compact and not grid:
 		actor.scale = Vector2(0.95,0.95)
 	actor.profile = unit.definition.appearance if unit.definition.appearance else ActorProfile.new()
 	actor.weapon = unit.definition.equipment
@@ -79,10 +85,8 @@ func travel(progress: float) -> void:
 
 func _plate() -> Rect2:
 	if grid:
-		return Rect2(-66,-136,132,34)
-	if unit.hostile and not compact:
-		return Rect2(-88,-265,176,34)
-	return Rect2(-77,-213,154,34)
+		return Rect2(-49,-146,98,12)
+	return Rect2(-58,-244 if unit.hostile and not compact else -190,116,14)
 
 
 func align_overlay() -> void:
@@ -103,7 +107,8 @@ func is_unit_at(point: Vector2) -> bool:
 	point = actor.get_parent().to_local(point)
 	var foot := actor.position
 	if grid:
-		return Rect2(foot-Vector2(60,100),Vector2(120,106)).has_point(point)
+		# Leave the boundary between rows to the next unit's clickable bar.
+		return Rect2(foot-Vector2(76,132),Vector2(152,125)).has_point(point)
 	var height := 215 if unit.hostile and not compact else 163
 	var motion: float = actor.lunge * actor.scale.x * (-1 if unit.hostile else 1)
 	var width := 110 if height == 215 else 80
@@ -122,44 +127,76 @@ func react(event: BattleEvent) -> void:
 		fallen_at = event.tick
 	if event.kind == BattleEvent.HIT and event.actor_id == unit.id:
 		attack = event.tick
-	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.PROTECT, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE]:
+	if event.target_id == unit.id and event.kind in [BattleEvent.STATUS, BattleEvent.PROTECT]:
+		impact = event.tick
+		return
+	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE]:
 		return
 	if event.kind in [BattleEvent.HIT, BattleEvent.INTERRUPT]:
 		stagger = event.tick
 	if event.kind != BattleEvent.PERIODIC_DAMAGE:
 		impact = event.tick
-	var message := event.detail
+	var message := ""
 	var message_color := GOLD
 	if event.kind == BattleEvent.HEAL:
-		message = "+%d HP" % event.amount
+		message = "+%d" % event.amount
 		message_color = MINT
-	elif event.kind == BattleEvent.PROTECT:
-		message = event.status_title
-		message_color = BLUE
 	elif event.kind == BattleEvent.CLEANSE:
-		message = "Purified"
+		message = "✦"
 		message_color = MINT
 	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
-		message = "−%d %s" % [event.amount, event.status_title]
+		message = "−%d" % event.amount
 		message_color = PURPLE
 	elif event.kind == BattleEvent.HIT:
-		message = "Blocked" if not event.landed and event.blocked else "−%d" % event.amount
+		message = "◇" if not event.landed and event.blocked else "−%d" % event.amount
 		message_color = IVORY if event.bonus == 0 else GOLD
 	elif event.kind == BattleEvent.INTERRUPT:
-		message = "Interrupted"
+		message = "×"
 		message_color = MINT
 
 	var popup := FloatingEffect.new()
 	popup.born = event.tick
 	popup.text = message
 	popup.color = message_color
-	popup.width = maxf(46,ceilf(serif.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,FLOAT_SIZE).x)+16)
+	popup.source = event.status_id if event.kind == BattleEvent.PERIODIC_DAMAGE else event.skill_id
+	popup.width = _popup_width(message)
+	var visual := _damage_visual(event)
+	if visual:
+		popup.icon = SkillIcon.new()
+		popup.icon.visual = visual
+		popup.icon.mouse_filter = MOUSE_FILTER_IGNORE
+		popup.icon.scale = Vector2.ONE*POPUP_ICON/40.
+		popup.icon.hide()
+		$Overlay.add_child(popup.icon)
+		popup.width += ICON_SPACE
 	popups.append(popup)
+
+
+func _damage_visual(event: BattleEvent) -> SkillVisual:
+	if event.kind != BattleEvent.HIT and event.kind != BattleEvent.PERIODIC_DAMAGE:
+		return null
+	var styles: Dictionary = skill_styles[event.actor_id] if event.actor_id >= 0 and event.actor_id < skill_styles.size() else {}
+	if event.kind == BattleEvent.HIT:
+		return styles.get(event.skill_id)
+	if not event.status_icon:
+		var source: SkillVisual = styles.get(event.source_skill_id,styles.get(event.status_id))
+		if source:
+			return source
+	var visual := SkillVisual.new()
+	visual.icon = event.status_icon if event.status_icon else &"seal"
+	visual.tint = event.status_tint if event.status_icon or event.status_id else PURPLE
+	return visual
+
+
+func _popup_width(text: String) -> float:
+	return ceilf(serif.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,FLOAT_SIZE).x)+6
 
 
 func _expire_popups() -> void:
 	while popups and popup_tick - popups[0].born >= FLOAT_TICKS:
-		popups.pop_front()
+		var popup: FloatingEffect = popups.pop_front()
+		if popup.icon:
+			popup.icon.queue_free()
 
 
 # Once the simulation stops, let the last hits finish fading over the recap.
@@ -179,7 +216,7 @@ func refresh(state: BattleState) -> void:
 		instant_skill = null
 	var casting := unit.action != null and not finished and unit.health > 0
 	_sync_icon(cast_icon, unit.action.skill if casting else null, 0)
-	_sync_icon(instant_icon, instant_skill, 1)
+	_sync_icon(instant_icon, instant_skill, 1 if casting else 0)
 	if instant_skill:
 		var age := float(tick-instant_started)/BattleState.HZ
 		var flash := 1.0-smoothstep(0.0,.20,age)
@@ -192,19 +229,12 @@ func refresh(state: BattleState) -> void:
 	_expire_popups()
 	focused = unit.id == state.focus_id
 	_sync_status_icons()
-	pending_label = ""
-	if unit.pending:
-		var pending_skill := unit.pending.slot.definition
-		var target := pending_skill.targeting.order_detail(pending_skill.targets_ally)
-		if not target:
-			target = state.units[unit.pending.target_id].display_name
-		pending_label = "Next · %s → %s" % [pending_skill.title,target]
-	warning = ""
+	warning = false
 	for caster in state.units:
 		if caster.hostile and caster.action and caster.action.skill.timing == SkillDefinition.Timing.CAST:
 			if caster == unit or unit.id in caster.action.target_ids:
 				var cast := caster.action
-				warning = "%s  %.1fs" % [cast.skill.title,(cast.due-tick)/float(BattleState.HZ)]
+				warning = true
 				warning_progress = float(tick-cast.started)/maxi(1,cast.due-cast.started)
 	_animate()
 	queue_redraw()
@@ -235,54 +265,57 @@ func _caption(x: float, baseline: float, text: String, px: int, tint: Color, fan
 	$Overlay.draw_string(font,start,text,HORIZONTAL_ALIGNMENT_CENTER,width,px,tint)
 
 
-func _ribbon(x: float, y: float, radius: float, tint: Color) -> void:
-	var origin := Vector2(x,y)
-	var points := PackedVector2Array([
-		origin+Vector2(-radius,0),origin+Vector2(-radius+7,-11),
-		origin+Vector2(radius-7,-11),origin+Vector2(radius,0),
-		origin+Vector2(radius-7,11),origin+Vector2(-radius+7,11)])
-	$Overlay.draw_colored_polygon(points,tint)
-
-
 func _draw_plate() -> void:
 	var plate := _plate()
-	var x := plate.position.x+7
-	var y := plate.position.y
-	var width := plate.size.x-14
+	var x := plate.position.x+2
+	var y := plate.position.y+2
+	var width := plate.size.x-4
 	var edge := MINT if focused else (GOLD if selected and not finished else LINE)
-	var tint := GOLD if _prominent() else accent
-	$Overlay.draw_rect(plate,Color("08111feb"))
+	var tint := GOLD if _prominent() else (ROSE if unit.hostile else MINT)
+	$Overlay.draw_rect(plate,Color("08111f"))
 	$Overlay.draw_rect(plate,edge,false,1)
-	if selected and not finished:
-		$Overlay.diamond(0,y-4,5,GOLD)
-	var font := 12 if grid else 14
-	var health := str(unit.health)
-	var heart := width-ThemeDB.fallback_font.get_string_size(health,HORIZONTAL_ALIGNMENT_LEFT,-1,font).x-17
-	$Overlay.label(x,y+15,unit.display_name,font,IVORY,false,heart-2)
-	UnitStats.draw($Overlay,"Health",x+heart,y+2,16)
-	$Overlay.label(x,y+15,health,font,tint,false,width,HORIZONTAL_ALIGNMENT_RIGHT)
-	var bar := y+18
-	$Overlay.box(x,bar,width,5,LINE)
-	$Overlay.box(x,bar,width*unit.health_ratio(),5,tint)
-	$Overlay.box(x,bar,width*unit.health_ratio(),1,tint.lightened(.4))
-	var energy_width := width-unit.max_adrenaline*11-3
-	UnitStats.draw($Overlay,"Energy",x-2,bar+3,13)
-	$Overlay.box(x+12,bar+8,energy_width-12,3,LINE)
-	$Overlay.box(x+12,bar+8,(energy_width-12)*clampf(unit.energy/maxi(1,unit.max_energy),0.,1.),3,BLUE)
+	var hp := width*unit.health_ratio()
+	$Overlay.box(x,y,width,plate.size.y-8,LINE)
+	$Overlay.box(x,y,hp,plate.size.y-8,tint)
+	$Overlay.box(x,y,hp,1,tint.lightened(.42))
+	var bar := plate.end.y-5
+	var energy_width := width-unit.max_adrenaline*7
+	$Overlay.box(x,bar,energy_width,3,LINE)
+	$Overlay.box(x,bar,energy_width*clampf(unit.energy/maxi(1,unit.max_energy),0.,1.),3,BLUE)
 	for i in unit.max_adrenaline:
-		$Overlay.diamond(x+energy_width+10+i*11,bar+9,4,GOLD if unit.adrenaline > i else Color("46516a"))
-	if pending_label and not finished:
-		_ribbon(0,25,95,Color("11283bf5"))
-		_caption(0,29,pending_label,12,MINT)
+		$Overlay.diamond(x+energy_width+5+i*7,bar+1.5,3,GOLD if unit.adrenaline > i else Color("46516a"))
+	var mid := plate.get_center().y
+	if focused or (selected and not finished):
+		$Overlay.diamond(x-9,mid,7,Color("08111f"))
+		$Overlay.diamond(x-9,mid,5,edge)
+		if focused:
+			$Overlay.diamond(x-9,mid,2,Color("08111f"))
+	if warning:
+		var point := Vector2(plate.end.x+9,mid)
+		$Overlay.draw_circle(point,8,Color("39172a"))
+		$Overlay.draw_arc(point,7,-PI*.5,TAU*warning_progress-PI*.5,24,ROSE,2)
+		$Overlay.box(point.x-1,mid-4,2,5,GOLD)
+		$Overlay.box(point.x-1,mid+2,2,2,GOLD)
+	if unit.pending and not finished:
+		$Overlay.diamond(plate.end.x+9,mid+16,5,MINT)
+
+
+func _activation_width(title: String, side: float) -> float:
+	var text_width := ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
+	return clampf(ceilf(text_width)+side+10,_plate().size.x,150.)
 
 
 func _sync_icon(icon: SkillIcon, skill: SkillDefinition, row: int) -> void:
 	icon.visible = skill != null
 	if not skill:
 		return
-	var side := 18 if grid else 22
+	var side := 16 if grid else 18
 	var plate := _plate()
-	icon.position = Vector2(plate.position.x+side*.5+row*8,plate.end.y+4+side*.5+row*(side+2))
+	var span := _activation_width(skill.title,side)
+	icon.position = Vector2(roundf((side-span)*.5),plate.end.y+1+side*.5+row*(side+1))
+	if grid and row == 1:
+		# Use the lower edge of the sprite for a simultaneous instant skill.
+		icon.position.y = -24
 	icon.scale = Vector2.ONE*side/40.0
 	var visual := SkillVisual.for_skill(skill,unit.definition)
 	if icon.visual != visual:
@@ -290,11 +323,11 @@ func _sync_icon(icon: SkillIcon, skill: SkillDefinition, row: int) -> void:
 		icon.queue_redraw()
 
 
-func _activation(icon: SkillIcon, title: String, progress: float, tint: Color, timer := "") -> void:
+func _activation(icon: SkillIcon, title: String, progress: float, tint: Color) -> void:
 	var side := icon.scale.x*40
 	var x := icon.position.x+side*.5+2
 	var y := icon.position.y
-	var width := _plate().size.x-side-2
+	var width := _activation_width(title,side)-side-2
 	var h := side*.5-1
 	var rect := Rect2(x,y-h,width,2*h)
 	var opacity := icon.modulate.a
@@ -308,14 +341,11 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color, t
 	$Overlay.draw_rect(rect,tint,false,1)
 	if icon == instant_icon:
 		_instant_effect(rect)
-	var space := width-14
-	var px := 11 if grid else 13
-	if timer and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+33 <= space:
-		_caption(x+width-21,y+4,timer,11,IVORY,false,32)
-		space -= 33
+	var space := width-4
+	var px := 11 if grid else 12
 	while px > 9 and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > space:
 		px -= 1
-	_caption(x+7+space*.5,y+4,title,px,Color(IVORY,opacity),false,space)
+	_caption(x+2+space*.5,y+4,title,px,Color(IVORY,opacity),false,space)
 
 
 func _instant_effect(rect: Rect2) -> void:
@@ -340,7 +370,6 @@ func _instant_effect(rect: Rect2) -> void:
 
 
 func _overlay() -> void:
-	var x := 0.
 	var y := _plate().end.y
 	var top := _plate().position.y-3
 	if unit.health > 0:
@@ -348,40 +377,31 @@ func _overlay() -> void:
 		if cast_icon.visible:
 			var action := unit.action
 			var ratio := clampf(float(tick-action.started)/maxi(1,action.due-action.started),0,1)
-			var timer := "%.1fs" % ((action.due-tick)/float(BattleState.HZ))
-			_activation(cast_icon,action.skill.title,ratio,ROSE if unit.hostile else GOLD,timer)
-		else:
-			var status := "Survived" if finished else ("Recovering" if unit.delays else "Ready")
-			_caption(0,y+17,status,11 if grid else 12,MUTED)
-		y += 26
+			_activation(cast_icon,action.skill.title,ratio,ROSE if unit.hostile else GOLD)
+			y += 19
 		if instant_skill:
 			_activation(instant_icon,instant_skill.title,1.0,MINT)
-			y += 24
+			y += 19
 		top -= status_height
-		if not grid:
-			top = _draw_status(top)
+	if not show_numbers:
+		for popup in popups:
+			if popup.icon:
+				popup.icon.hide()
 	if show_numbers and popups:
 		if grid:
-			_draw_popups(79,-68,-28)
+			_draw_popups(44,-68,-28)
 		else:
-			_draw_popups(x,y,top)
+			_draw_popups(0,y,top)
 
 
-func _draw_status(top: float) -> float:
-	var x := 0.
-	if focused:
-		_ribbon(x,top-10,42,Color("0b1022dc"))
-		_caption(x,top-5,"◎ FOCUS",13,MINT)
-		top -= 23
-	if warning and not unit.hostile:
-		_ribbon(x,top-13,76,Color("5b142bfa"))
-		$Overlay.diamond(x-58,top-13,9,Color("fe986d"))
-		$Overlay.label(x-65,top-8,"!",14,Color("480c21"),false,14,HORIZONTAL_ALIGNMENT_CENTER)
-		_caption(x+9,top-8,warning,14,IVORY)
-		$Overlay.box(x-68,top-3,136,2,Color("34162d"))
-		$Overlay.box(x-68,top-3,136*warning_progress,2,Color("ff9667"))
-		top -= 26
-	return top-2
+func _draw_amount(popup: FloatingEffect, text: String, left: float, top: float, width: float, fade: float) -> void:
+	if popup.icon:
+		popup.icon.position = Vector2(roundf(left+POPUP_ICON*.5),roundf(top+12))
+		popup.icon.modulate.a = fade
+		popup.icon.show()
+		left += ICON_SPACE
+		width -= ICON_SPACE
+	_caption(left+width*.5,top+19,text,FLOAT_SIZE,Color(popup.color,fade),true,width)
 
 
 func _draw_popups(x: float, y: float, bottom: float) -> void:
@@ -393,15 +413,18 @@ func _draw_popups(x: float, y: float, bottom: float) -> void:
 		var first := end - 1
 		var newest := popups[first]
 		var same := first
-		while same > 0 and popups[same-1].born == newest.born and popups[same-1].text == newest.text and popups[same-1].color == newest.color:
+		while same > 0 and popups[same-1].matches(newest):
 			same -= 1
 		var grouped := end-same > 3
 		if grouped:
 			first = same
+			for i in range(first,end-1):
+				if popups[i].icon:
+					popups[i].icon.hide()
 		var width := newest.width
 		while not grouped and first > 0 and popups[first-1].born == newest.born:
 			var extra := popups[first-1].width + 4
-			if width + extra > 180:
+			if width + extra > (108 if grid else 180):
 				break
 			width += extra
 			first -= 1
@@ -416,13 +439,15 @@ func _draw_popups(x: float, y: float, bottom: float) -> void:
 			top = maxf(top,ceiling)
 			bottom = top
 		if grouped:
-			_caption(x,top+19,"%s × %d" % [newest.text,end-first],FLOAT_SIZE,Color(newest.color,fade),true)
+			var text := "%s × %d" % [newest.text,end-first]
+			width = _popup_width(text) + (ICON_SPACE if newest.icon else 0)
+			_draw_amount(newest,text,x-width*.5,top,width,fade)
 			end = first
 			continue
 		var left := x-width*0.5
 		for i in range(first,end):
 			var popup := popups[i]
-			_caption(left+popup.width*.5,top+19,popup.text,FLOAT_SIZE,Color(popup.color,fade),true,popup.width)
+			_draw_amount(popup,popup.text,left,top,popup.width,fade)
 			left += popup.width+4
 		end = first
 
@@ -447,7 +472,7 @@ func _sync_status_icons() -> void:
 			if not current or (status.timed and (not current.timed or status.remaining < current.remaining)):
 				groups[id] = status
 
-	var pitch := 26 if grid else 32
+	var pitch := 20 if grid else 24
 	var columns := 5
 	status_height = 0
 	var index := 0
@@ -463,7 +488,10 @@ func _sync_status_icons() -> void:
 			status_height += pitch
 		var row_size := mini(columns,groups.size()-index+column)
 		badge.scale = Vector2.ONE * ((pitch-4)/44.0)
-		badge.position = Vector2((column-(row_size-1)*.5)*pitch,_plate().position.y-8-status_height+pitch*.5)
+		if grid:
+			badge.position = Vector2(82-floori(float(index)/columns)*pitch,-105+column*pitch)
+		else:
+			badge.position = Vector2((column-(row_size-1)*.5)*pitch,_plate().position.y-8-status_height+pitch*.5)
 		badge.sync(groups[id],counts[id],totals[id],skill_styles)
 		index += 1
 	for unused in range(index,status_icons.size()):

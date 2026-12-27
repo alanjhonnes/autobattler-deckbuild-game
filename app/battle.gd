@@ -22,7 +22,10 @@ var save_error := false:
 const ArenaDefinition = preload("res://combat/view/arena_definition.gd")
 @export var preview_arena: ArenaDefinition
 const ArenaRange = preload("res://combat/view/arena_range.gd")
-@export var arena_ranges: Array[ArenaRange] = [preload("res://content/arenas/opening.tres")]
+@export var arena_ranges: Array[ArenaRange] = [
+	preload("res://content/arenas/opening.tres"),
+	preload("res://content/arenas/second_leg.tres")
+]
 const RECAP_SECONDS := 1.5
 const ContinueButton = preload("res://app/continue_button.gd")
 var continue_button := ContinueButton.new()

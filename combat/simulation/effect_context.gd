@@ -161,6 +161,10 @@ func hit(base: int, bonus: int, removed: StringName) -> HitResult:
 
 func periodic_hit(status: StatusInstance) -> void:
 	var event := BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.PERIODIC_DAMAGE, status.definition.id)
+	# The last tick can remove the status before the view consumes this event.
+	event.status_icon = status.definition.icon
+	event.status_tint = status.definition.tint
+	event.source_skill_id = status.skill_id
 	event.status_id = status.definition.id
 	event.status_title = status.definition.title
 	event.amount = 0 if _target.invincible else mini(status.potency, _target.health)

@@ -14,7 +14,7 @@ const ENEMIES := {
 }
 const SITES := {
 	"road":{"title":"Windward Grasslands","kind":"Hunting grounds","limit":1,"level":1,
-		"gold":20,"xp":40,"waves":[["guard"]],"power":0.8,"arena":"forest"},
+		"gold":20,"xp":40,"waves":[["guard"]],"power":0.8,"arena":"emerald_steppe"},
 	"wood":{"title":"Alderwood","kind":"Hunting grounds","limit":2,"level":2,
 		"gold":25,"xp":55,"waves":[["burrower","guard"]],"power":0.85,"arena":"forest"},
 	"mine":{"title":"The Ember Mines","kind":"Dungeon","level":3,

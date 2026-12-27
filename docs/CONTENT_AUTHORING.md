@@ -10,7 +10,7 @@ To make another forest clearing, duplicate [forest.tscn](../content/arenas/fores
 
 Duplicate an existing mushroom marker to add a cluster. Negative Z puts it on the far bank and positive Z puts it among the faster foreground roots. The radius sets the size of the main cap and its pool of light. Enable **Amber** for warm light or leave it off for cyan. The cap, spores and lights travel together. Keep the center of the path clear and check the placement in both a walking preview and the nine-enemy Shield Wall fight.
 
-For a different location, duplicate [template.tscn](../content/arenas/template.tscn). Place prop scenes under Distance, Middle and Near. Keep the layer origins at zero. Each layer repeats its children across a 1280-unit span and moves by its own travel distance per fight. Use 1280 for props that need to settle at the same positions every time. For custom procedural geometry, extend [arena_scenery.gd](../combat/view/arena_scenery.gd) and register generated layers in `build()`. Keep live materials on the scene.
+For a different location, duplicate [template.tscn](../content/arenas/template.tscn). Place prop scenes under Distance, Middle and Near. Keep the layer origins at zero. Each layer repeats its children across a 1280-unit span by default and moves by its own travel distance per fight. Set **Repeat Width** to a wider span for a lone landmark. The [Emerald Steppe](../combat/view/emerald_steppe.gd) uses 2048 for the oak and 1280 for grass rooted to the path. For custom procedural geometry, extend [arena_scenery.gd](../combat/view/arena_scenery.gd) and register generated layers in `build()`. Keep live materials on the scene.
 
 The orthographic camera keeps the same angle across encounters. Set travel distance independently of Z. Start with 0 for the moon and stars, 6–8 for distant sky details, 16–32 for the skyline, 64–144 for nearer trees and 1664 for foreground props. Use `GROUND_TRAVEL` (1280) for the path and all props rooted along its edges, including lamps, bushes, mushrooms and pillars. Keep distant silhouettes small and soften their contrast with haze.
 
@@ -23,11 +23,12 @@ The arena resource selects the scene, sky, ground, lens, reflections, fireflies,
 Preview any arena and existing encounter by file name, with no save changes. Use `still` to pause at setup, `walk` for the approach or omit the last argument for immediate combat.
 
 ~~~powershell
+& $godot --path . --script tools/preview_arena.gd -- emerald_steppe shield_wall
 & $godot --path . --script tools/preview_arena.gd -- forest bombardier walk
 & $godot --path . --script tools/preview_arena.gd -- waystation mark_and_execute still
 ~~~
 
-To schedule a location, duplicate [opening.tres](../content/arenas/opening.tres), set its inclusive fight range and level, and add it to Arena Ranges on [Battle](../app/battle.tscn). The first matching entry wins. Unassigned fights and standalone practice use the waystation. Leave Preview Arena empty for normal progression. Run the arena tests and run the battle effects test with graphics enabled to compare spell lighting on both surfaces.
+To schedule a location, duplicate [opening.tres](../content/arenas/opening.tres), set its inclusive fight range and level, and add it to Arena Ranges on [Battle](../app/battle.tscn). The first matching entry wins. Adventure opens in the forest for fights 1–10, then visits the [Waystation for fights 11–20](../content/arenas/second_leg.tres). Unassigned fights and standalone practice use the [Emerald Steppe](../content/arenas/emerald_steppe.tres). Leave Preview Arena empty for normal progression. Run the arena and battle effects tests with graphics enabled to compare spell lighting across surfaces.
 
 ## Definition identity and ownership
 

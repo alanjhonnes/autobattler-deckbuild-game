@@ -76,9 +76,7 @@ func _toolbar() -> void:
 				levels.append(resource)
 	levels.sort_custom(func(a,b): return a.id < b.id)
 	level_picker = _picker(top,280,174,levels.map(func(a): return String(a.id).capitalize()),_switch)
-	for i in levels.size():
-		if levels[i].id == &"forest":
-			level_picker.select(i)
+	level_picker.select(levels.find(arena.DEFAULT))
 	for file in ResourceLoader.list_directory("res://content/encounters"):
 		if file.ends_with(".tres"):
 			var resource = load("res://content/encounters/" + file)

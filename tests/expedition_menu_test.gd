@@ -84,6 +84,8 @@ func run() -> void:
 	check(controller._arena("ashlands","Elite").id == &"crimson","elite battlefield")
 	check(controller._arena("ashlands","Battle").id == &"ashlands","regular pass")
 	check(controller._arena("forest","Elite").id == &"forest","other biomes keep their arenas")
+	check(controller._arena("waystation","Battle").id == &"waystation","named Waystation still resolves")
+	check(controller._arena("","Battle").id == &"emerald_steppe","unassigned fights use the default plain")
 	await check_loadout()
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = "res://.godot/expedition_test_%d" % Time.get_ticks_usec()

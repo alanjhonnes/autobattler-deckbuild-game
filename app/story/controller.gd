@@ -6,7 +6,8 @@ const Session = preload("res://app/story/session.gd")
 const Screen = preload("res://app/story/screen.gd")
 const BATTLE = preload("res://app/battle.tscn")
 const Victory = preload("res://app/story/victory.gd")
-const ARENAS := {"forest":preload("res://content/arenas/forest.tres"),
+const ARENAS := {"emerald_steppe":preload("res://content/arenas/emerald_steppe.tres"),
+	"forest":preload("res://content/arenas/forest.tres"),
 	"ashlands":preload("res://content/arenas/ashlands.tres"),
 	"ruins":preload("res://content/arenas/ruins.tres")}
 

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/arena_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://content/arenas/emerald_steppe.tscn" id="2"]
+[ext_resource type="Shader" path="res://combat/view/steppe_sky.gdshader" id="3"]
+[ext_resource type="Shader" path="res://combat/view/steppe_floor.gdshader" id="4"]
+[ext_resource type="Shader" path="res://combat/view/steppe_light.gdshader" id="5"]
+
+[resource]
+resource_name = "The Emerald Steppe"
+script = ExtResource("1")
+id = &"emerald_steppe"
+scenery = ExtResource("2")
+sky = ExtResource("3")
+ground = ExtResource("4")
+ground_back_z = -528.0
+lens = ExtResource("5")
+sky_speed = 5.0
+fireflies = 0
+pollen = 23

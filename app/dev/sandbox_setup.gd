@@ -13,7 +13,7 @@ var passives := {}
 var rules := {}
 var arenas := {}
 var teams := [[],[]]
-var arena := "forest"
+var arena := String(preload("res://combat/view/arena.gd").DEFAULT.id)
 var encounter := 0
 
 

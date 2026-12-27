@@ -152,7 +152,9 @@ static func _arena(key: String, kind: String) -> Resource:
 			return preload("res://content/arenas/ashlands.tres")
 		"ruins":
 			return preload("res://content/arenas/ruins.tres")
-	return preload("res://content/arenas/waystation.tres")
+		"waystation":
+			return preload("res://content/arenas/waystation.tres")
+	return preload("res://combat/view/arena.gd").DEFAULT
 
 func _battle() -> void:
 	ui.hide()
