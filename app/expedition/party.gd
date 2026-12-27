@@ -127,6 +127,7 @@ func _editor(panel: Control) -> void:
 func _tab(attributes: bool) -> void:
 	flow.attributes = attributes
 	flow._render()
+	enter(flow.ui,"tab")
 
 func _attributes(list: VBoxContainer, width: float) -> void:
 	text_line(list,"Spend points to improve your build. Refund ranks at any time.",SUBTLE,14)

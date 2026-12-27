@@ -4,6 +4,9 @@ extends RefCounted
 signal completed(state: BattleState)
 signal discovered(id: StringName)
 
+# Snapshot the encounter role before completion mutates campaign or expedition progress.
+var boss_finale := false
+var gain_cue := ""
 var banner := ""
 var allow_restart := true
 var allow_party := true

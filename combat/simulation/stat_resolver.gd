@@ -27,7 +27,7 @@ func base_value(key: CombatStat.Type) -> float:
 		Stat.CAST_SPEED: return unit.cast_speed
 		Stat.ARMOR: return unit.armor
 		Stat.BLOCK_CHANCE: return 0.0
-		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE: return 1.0
+		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE: return 1.0
 		Stat.MAX_HEALTH: return unit.max_health
 		Stat.MAX_ENERGY: return unit.max_energy
 		Stat.MAX_ADRENALINE: return unit.max_adrenaline
@@ -91,7 +91,7 @@ func _resolve(key: CombatStat.Type, flat: float, ticks_ahead: int, trace: Varian
 		trace.multiplier = multiplier
 		trace.before_limits = value
 	match key:
-		Stat.BLOCK_CHANCE: return clampf(value, 0.0, 1.0)
+		Stat.BLOCK_CHANCE, Stat.HIT_CHANCE: return clampf(value, 0.0, 1.0)
 		Stat.MAX_HEALTH: return maxf(1, roundf(value))
 		Stat.MAX_ENERGY, Stat.MAX_ADRENALINE: return maxf(0, roundf(value))
 	return maxf(0.0, value)

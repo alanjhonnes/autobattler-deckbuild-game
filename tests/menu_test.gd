@@ -59,6 +59,10 @@ func run() -> void:
 	main.screen.get_node("Buttons/Back").pressed.emit()
 	main.screen.get_node("Buttons/Settings").pressed.emit()
 	main.screen.get_node("Buttons/Speed").pressed.emit()
+	var combat_slider = main.screen.find_child("Combat",true,false)
+	combat_slider.value = 42
+	check(root.get_node("Feedback").levels.Combat == 42,"live combat slider")
+	root.get_node("Feedback").save_timer.timeout.emit()
 	await capture("options")
 	main.screen.get_node("Buttons/Back").pressed.emit()
 	main.screen.get_node("Buttons/Party").pressed.emit()
@@ -247,7 +251,7 @@ func run() -> void:
 	check(main.screen.name == "MainMenu" and main.screen.has_node("Buttons/Resume"),"return to menu")
 	main.screen.get_node("Buttons/Resume").pressed.emit()
 	check(main.screen == arena and main.screen.battle.state.tick == tick, "return to same battle")
-	while not arena.recap_left and not arena.battle.state.outcome:
+	while not arena.recap_left and (not arena.battle.state.outcome or arena.finish_left > 0.):
 		arena._process(0.1)
 	check(arena.recap_left > 0,"quick start advances")
 	main.screen.get_node("Controls/Menu").pressed.emit()
@@ -266,6 +270,7 @@ func run() -> void:
 	main.hide()
 	root.add_child(fresh)
 	fresh.screen.get_node("Buttons/Resume").pressed.emit()
+	check(root.get_node("Feedback").levels.Combat == 42,"volume survives a reload")
 	var restored = fresh.screen
 	restored.set_process(false)
 	check(restored.stage == 1 and restored.session.run.xp == 500,"resume after closing")

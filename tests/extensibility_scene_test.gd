@@ -88,6 +88,26 @@ func _run() -> void:
 	check(icons[1].accessibility_name == ward.title and not icons[3].visible, "removal collapses the icon row")
 	await create_timer(0.45).timeout
 	check(tips.shown.get("title") != "Poison", "removed status cannot leave a stale tooltip")
+	unit.clear_temporary()
+	var ailments := [poison,preload("res://content/statuses/bleed.tres"),preload("res://content/statuses/burn.tres"),
+		preload("res://content/statuses/blind.tres"),preload("res://content/statuses/freeze.tres")]
+	for i in ailments.size():
+		var instance := unit.apply_status(ailments[i],1,[3,2,7,0,0][i]).instance
+		instance.remaining = BattleState.ticks(ailments[i].duration * (i+1) / 6.0)
+	unit.apply_status(ailments[3],1)
+	unit.apply_status(ailments[4],1)
+	view.refresh(scene.battle.events)
+	for i in ailments.size():
+		check(icons[i].visible and icons[i].visual.icon == ailments[i].icon,"shared ailment icon " + ailments[i].title)
+	for i in [3,4]:
+		motion.position = icons[i].get_global_transform().origin
+		motion.global_position = motion.position
+		root.push_input(motion,true)
+		await create_timer(0.55).timeout
+		check(tips.shown.get("title") == ailments[i].title and tips.shown.get("body","").contains("43.75%" if i == 3 else "36%"),"compounded tooltip " + ailments[i].title)
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/ailments.png")
 	scene.queue_free()
 	await process_frame
 

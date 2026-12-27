@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="profession"]
+[ext_resource type="Resource" path="res://content/visuals/blinding_shot.tres" id="visual"]
+
+[ext_resource type="Resource" path="res://content/statuses/blind.tres" id="status"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="ailment"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
+
+[sub_resource type="Resource" id="Scale_0_amount"]
+script = ExtResource("scaling_type")
+weights = {"Marksmanship":1}
+
+[sub_resource type="Resource" id="damage"]
+script = ExtResource("damage")
+amount_scaling = SubResource("Scale_0_amount")
+amount = 10
+
+[sub_resource type="Resource" id="ailment"]
+script = ExtResource("ailment")
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="HitGroup"]
+script = ExtResource("hit_group")
+hit = SubResource("damage")
+on_hit = Array[ExtResource("2")]([SubResource("ailment")])
+
+[resource]
+script = ExtResource("1")
+id = &"blinding_shot"
+profession = ExtResource("profession")
+title = "Blinding Shot"
+timing = 1
+cast_time = 0.5
+cooldown = 4
+aftercast = 0.35
+energy_cost = 6
+visual = ExtResource("visual")
+effects = Array[ExtResource("2")]([SubResource("HitGroup")])

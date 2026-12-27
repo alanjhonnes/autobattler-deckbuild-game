@@ -1,5 +1,7 @@
 extends "res://app/screen.gd"
 
+@onready var feedback := get_node("/root/Feedback")
+
 ## A replayable summary. All gains were committed by Campaign.resolve.
 signal continued
 const Campaign = preload("res://story/campaign.gd")
@@ -16,6 +18,7 @@ const STAGGER := 0.13
 var report: Dictionary
 var portraits := []
 var elapsed := 0.0
+var recap_elapsed := 0.0
 var finished := false
 var next: Button
 var skip: Button
@@ -52,7 +55,7 @@ func _ready() -> void:
 	_layout()
 	_update_portraits()
 	if next is ContinueButton:
-		next.start(CONTINUE_SECONDS,true)
+		next.start(CONTINUE_SECONDS-recap_elapsed,true)
 
 func _layout() -> void:
 	fit_screen(800,1280)
@@ -63,7 +66,14 @@ func _layout() -> void:
 		portraits[i].position = origin + Vector2(70,207+ROW*i)
 
 func _process(delta: float) -> void:
+	var previous := elapsed
 	elapsed += delta
+	if previous < .34 and elapsed >= .34 and report.gold > 0:
+		feedback.play("gold")
+	if previous < .9 and elapsed >= .9:
+		feedback.play("xp")
+	if previous < 1.95 and elapsed >= 1.95 and report.members.any(func(m): return m.after > m.before):
+		feedback.play("level")
 	if elapsed >= 0.9 + STAGGER*(portraits.size()-1) + FILL_SECONDS + 0.65:
 		finish()
 	else:
@@ -74,6 +84,8 @@ func finish() -> void:
 	if finished:
 		return
 	finished = true
+	if report.recruit:
+		feedback.play("recruit")
 	elapsed = 4.0
 	set_process(false)
 	skip.hide()

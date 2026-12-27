@@ -31,7 +31,9 @@ func _init(encounter: EncounterDefinition) -> void:
 		enemy.rear = i > 0
 		units.append(enemy)
 	for unit in units:
-		unit.block_rng.seed = ("%s/block/%d" % [encounter.block_seed if encounter.block_seed else String(encounter.id), unit.id]).hash()
+		var seed_key := encounter.block_seed if encounter.block_seed else String(encounter.id)
+		unit.block_rng.seed = ("%s/block/%d" % [seed_key, unit.id]).hash()
+		unit.hit_rng.seed = ("%s/hit/%d" % [seed_key, unit.id]).hash()
 	if encounter.opening_focus >= 0 and encounter.opening_focus < encounter.enemies.size():
 		focus_id = party_size + encounter.opening_focus
 

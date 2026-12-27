@@ -145,7 +145,7 @@ func select(id: int) -> void:
 	names.append("Routes  %d" % routes.size())
 	var item_width := (w-PAD*2+6)/names.size()
 	for i in names.size():
-		var button := action(panel,"Tab%d" % i,names[i],Rect2(PAD+i*item_width,91,item_width-6,37),_show.bind(i))
+		var button := action(panel,"Tab%d" % i,names[i],Rect2(PAD+i*item_width,91,item_width-6,37),_switch_report.bind(i))
 		tabs.append(button)
 	var warning := ""
 	if game.threat==world.limit:
@@ -168,6 +168,11 @@ func select(id: int) -> void:
 	action(panel,"Enter",label_text,Rect2(PAD,height-73,w-2*PAD,51),flow._commit.bind(id,game.revision),true)
 	report = scroll_area(panel,"Report",Rect2(PAD,144,w-2*PAD+8,footer-157))
 	_show(0)
+
+func _switch_report(index: int) -> void:
+	if index != tab:
+		_show(index)
+		enter(report,"tab")
 
 func _show(index: int) -> void:
 	tab = index

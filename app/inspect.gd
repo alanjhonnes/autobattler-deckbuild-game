@@ -304,6 +304,7 @@ func _show_card(info: Dictionary):
 	var card := PanelContainer.new()
 	preview = card
 	add_child(card)
+	preload("res://app/screen.gd").enter(card,"dialog")
 	card.custom_minimum_size.x = width
 	card.add_theme_stylebox_override("panel",_style(Color("0c1721fc"),Color("bc9455")))
 	card.mouse_default_cursor_shape = Control.CURSOR_MOVE

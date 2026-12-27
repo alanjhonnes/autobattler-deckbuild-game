@@ -1,0 +1,84 @@
+extends SceneTree
+
+var failures := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ",message)
+
+func check_pitch(sound) -> void:
+	sound.rng.seed = 731
+	sound.last_pitch.clear()
+	var previous := {}
+	var fixed := ["level","recruit","victory","boss_win","defeat"]
+	# Interleave every cue so consecutive plays often use the same voice for
+	# different sounds. Read the actual player pitch, including float rounding.
+	for i in 1000:
+		for key in sound.CUES:
+			sound.last.erase(key)
+			sound.play(key)
+			var player: AudioStreamPlayer = sound.priority[0] if key in sound.IMPORTANT else sound.ordinary[0]
+			var pitch := player.pitch_scale
+			if key in fixed:
+				check(pitch == 1. and not sound.last_pitch.has(key),"fixed tuning "+key)
+				continue
+			var profile: Dictionary = sound.PITCH_PROFILES[key]
+			check(absf(pitch-1.) <= profile.pitch_variance + .000001,"pitch range "+key)
+			if previous.has(key):
+				check(absf(pitch-previous[key]) >= profile.minimum_delta - .000001,"pitch gap "+key)
+			previous[key] = pitch
+
+	var history: Dictionary = sound.last_pitch.duplicate()
+	var state: int = sound.rng.state
+	sound.last.blade = Time.get_ticks_msec()
+	sound.play("blade")
+	check(sound.last_pitch == history and sound.rng.state == state,"suppression skips pitch roll")
+	sound.last.erase("blade")
+	var voices = sound.ordinary.duplicate()
+	sound.ordinary.clear()
+	sound.play("blade")
+	sound.ordinary.assign(voices)
+	check(sound.last_pitch == history and sound.rng.state == state,"no free voice skips pitch roll")
+	sound.stop_combat()
+	for key in history:
+		if sound.CUES[key][0] == "Combat":
+			check(not sound.last_pitch.has(key),"combat pitch reset "+key)
+		else:
+			check(sound.last_pitch.get(key) == history[key],"preserve pitch "+key)
+
+func run() -> void:
+	var sound = root.get_node("Feedback")
+	var heard := []
+	sound.played.connect(func(key): heard.append(key))
+	sound.restore({"Master":200,"Combat":-1,"Interface":"invalid"})
+	check(sound.levels.Master==100 and sound.levels.Interface==80,"clamp and default profile levels")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Combat")),"zero mutes combat")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Rewards")),"independent mute")
+	sound.restore({})
+	check(sound.ordinary.size()==8 and sound.priority.size()==2 and sound.loops.size()==2,"fixed pools")
+	for bus in sound.DEFAULTS:
+		check(AudioServer.get_bus_index(bus)>=0,"bus "+bus)
+	for key in sound.CUES:
+		var stream = sound.streams[key]
+		check(stream is AudioStreamWAV and stream.get_length()>.05,"sample "+key)
+		sound.play(key)
+		sound.play(key)
+		check(heard.count(key)==1,"collapse repeated "+key)
+		var pool = sound.priority if key in sound.IMPORTANT else sound.ordinary
+		check(pool.any(func(p): return p.stream==stream and p.bus==sound.CUES[key][0]),"routing "+key)
+	for key in sound.ENVIRONMENTS:
+		sound.ambience(key)
+		var loop = sound.loops[0]
+		sound.ambience(key)
+		check(loop==sound.loops[0] and loop.stream==sound.streams[key],"stable loop "+key)
+		check(loop.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD and loop.stream.loop_end>0,"loop points")
+		check(loop.pitch_scale == 1.,"stable ambience pitch "+key)
+	sound.stop_combat()
+	check(not sound.last.has("finish"),"restart clears suppression")
+	check_pitch(sound)
+	print("Audio feedback failures = ",failures)
+	quit(1 if failures else 0)

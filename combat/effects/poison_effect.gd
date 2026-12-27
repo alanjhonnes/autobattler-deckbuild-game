@@ -21,7 +21,7 @@ func scalable_values() -> Array[Value]:
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
-	if damage_per_second < 0 or seconds <= 0: errors.append("invalid poison parameter")
+	if damage_per_second < 0 or seconds <= 0: errors.append("invalid periodic damage parameter")
 	return errors
 
 

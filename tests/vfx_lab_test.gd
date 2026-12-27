@@ -95,6 +95,64 @@ func _auto_cycle(lab) -> void:
 	lab._play()
 
 
+func _sounds(lab) -> void:
+	var feedback := root.get_node("Feedback")
+	var heard := []
+	var record := func(cue): heard.append(String(cue))
+	feedback.played.connect(record)
+	var fireball: int = lab.skill_picker.selected
+	lab._play()
+	check(heard == ["cast"],"Fireball starts casting")
+	feedback.stop_combat() # Clear the audio cooldown so it cannot hide duplicate events.
+	lab._step()
+	lab._process(2)
+	check(heard == ["cast"],"Stepping and pausing preserve the cast")
+	lab._impact()
+	feedback.stop_combat()
+	lab._step()
+	lab._refresh()
+	check(heard == ["cast","heavy"] and lab.field.pulses.size() == 1,"Single impact")
+	lab._impact()
+	check(heard == ["cast","heavy","heavy"],"Jump directly to another impact")
+	heard.clear()
+	lab.mode.select(lab.Mode.TRIPLE)
+	lab._play()
+	lab._impact()
+	check(heard == ["cast","heavy"] and lab.field.pulses.size() == 3,"Shared sound for simultaneous hits")
+	lab.mode.select(lab.Mode.SINGLE)
+	heard.clear()
+	lab._play()
+	EffectContext.new(0,lab.state.units[0],lab.state.units[1],lab.action.skill,[]).apply_status(preload("res://content/statuses/guard.tres"),12)
+	lab._impact()
+	check(heard == ["cast","block"],"Guard replaces hit sound")
+	for skill in [preload("res://content/skills/heal.tres"),preload("res://content/skills/interrupt.tres"),preload("res://content/skills/brace.tres")]:
+		heard.clear()
+		lab.skill_picker.select(lab.skills.find(skill))
+		lab._play()
+		if not lab.resolved:
+			lab._impact()
+		match skill.id:
+			&"heal": check(heard == ["cast","heal"],"Successful heal")
+			&"interrupt": check(heard == ["interrupt"],"Disrupting Shot")
+			&"brace": check(heard.is_empty(),"Silent instant status")
+	heard.clear()
+	lab.skill_picker.select(fireball)
+	lab._play()
+	lab._process(10)
+	check(heard == ["cast","heavy","cast"],"Loop starts a new cast")
+	heard.clear()
+	lab.timing_filter.select(2)
+	lab._filter()
+	lab.auto_cycle.button_pressed = true
+	lab._process(10)
+	check(lab.action.skill.id != &"fireball" and heard == ["heavy","cast"],"Cycle from impact to next spell")
+	feedback.played.disconnect(record)
+	lab.auto_cycle.button_pressed = false
+	lab._clear_filters()
+	lab.skill_picker.select(fireball)
+	lab._play()
+
+
 func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
@@ -103,6 +161,7 @@ func _run() -> void:
 	main.screen.get_node("Buttons/Tools").pressed.emit()
 	main.screen.get_node("Buttons/ToolScroll/List/VfxLab").pressed.emit()
 	var lab = main.screen
+	_sounds(lab)
 	lab._impact()
 	lab._step()
 	lab._process(2)

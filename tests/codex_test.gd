@@ -56,12 +56,12 @@ func run() -> void:
 	var path: String = main.knowledge.path
 	var book = main.knowledge
 	test_resolution(main.setup)
-	check(book.progress() == Vector2i(7,31),"fresh collection")
+	check(book.progress() == Vector2i(7,35),"fresh collection")
 	check(not book.discover(&"basic_attack") and not book.discover(&"bite"),"exclude non-collectibles")
 	await capture("menu")
 	main.screen.get_node("Buttons/Codex").pressed.emit()
 	var page = main.screen
-	check(page.visible_ids.size() == 31,"all skills")
+	check(page.visible_ids.size() == 35,"all skills")
 	check(page.selected == &"execute","open on the first signature skill")
 	for id in book.entries:
 		page._select(id)
@@ -69,7 +69,7 @@ func run() -> void:
 	page._select(&"execute")
 	await capture("all")
 	page._category(&"Sorcerer")
-	check(page.visible_ids.size() == 5,"profession")
+	check(page.visible_ids.size() == 7 and &"ignite" in page.visible_ids and &"frostbolt" in page.visible_ids,"profession")
 	page._select(&"flame_lance")
 	check(not book.is_discovered(&"flame_lance"),"unknown inspection is read-only")
 	await capture("sorcerer")
@@ -85,11 +85,11 @@ func run() -> void:
 	page._filter()
 	check(page.visible_ids.is_empty(),"empty filter")
 	page._clear()
-	check(page.visible_ids.size() == 31,"clear")
+	check(page.visible_ids.size() == 35,"clear")
 	for state in 4:
 		page.filters[0].select(state)
 		page._filter()
-		check(page.visible_ids.size()==[31,7,24,0][state],"state count")
+		check(page.visible_ids.size()==[35,7,28,0][state],"state count")
 	page._clear()
 	for i in range(1,5):
 		page.filters[1].select(i)

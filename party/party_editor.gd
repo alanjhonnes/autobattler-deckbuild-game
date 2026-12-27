@@ -181,6 +181,7 @@ func _pick(hero: String) -> void:
 func _equip(id: StringName, hero: String, index := -1) -> void:
 	var reason := setup.restriction(hero,id)
 	if reason:
+		get_node("/root/Feedback").play("reject")
 		notice = reason
 		queue_redraw()
 		return

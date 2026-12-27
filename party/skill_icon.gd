@@ -14,6 +14,24 @@ func _draw() -> void:
 func _draw_symbol() -> void:
 	var color := visual.tint
 	match visual.icon:
+		&"drop":
+			draw_colored_polygon(PackedVector2Array([Vector2(0,-17),Vector2(10,3),Vector2(-10,3)]),color)
+			draw_circle(Vector2(0,4),10,color)
+			draw_arc(Vector2(0,4),6,1.8,3.1,10,Color("ffe1db"),2.5,true)
+		&"fire":
+			draw_colored_polygon(PackedVector2Array([Vector2(-12,6),Vector2(-10,-7),Vector2(-6,-2),Vector2(0,-17),Vector2(6,-3),Vector2(10,-8),Vector2(12,6),Vector2(7,13),Vector2(0,15),Vector2(-7,13)]),color)
+			draw_colored_polygon(PackedVector2Array([Vector2(-5,9),Vector2(1,-3),Vector2(6,9),Vector2(0,14)]),Color("fff4a8"))
+		&"blind":
+			draw_polyline(PackedVector2Array([Vector2(-16,0),Vector2(-7,-8),Vector2(7,-8),Vector2(16,0),Vector2(7,8),Vector2(-7,8),Vector2(-16,0)]),color,3,true)
+			draw_circle(Vector2.ZERO,4,color)
+			draw_line(Vector2(-12,14),Vector2(12,-14),Color("0c1526"),7,true)
+			draw_line(Vector2(-12,14),Vector2(12,-14),color,3.5,true)
+		&"snow":
+			for ray in 6:
+				var axis := Vector2.UP.rotated(ray*TAU/6)
+				draw_line(Vector2.ZERO,axis*17,color,3,true)
+				for side in [-1,1]:
+					draw_line(axis*8,axis*12+axis.orthogonal()*side*4,color,2.5,true)
 		&"skull":
 			draw_circle(Vector2(0,-3),13,color)
 			draw_rect(Rect2(-8,4,16,10),color)

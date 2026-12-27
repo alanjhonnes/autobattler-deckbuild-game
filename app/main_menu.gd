@@ -1,5 +1,7 @@
 extends "res://app/screen.gd"
 
+@onready var feedback := get_node("/root/Feedback")
+
 signal codex
 signal tool_selected(key: String)
 signal expedition
@@ -60,6 +62,7 @@ func _buttons() -> void:
 	if active_tool:
 		_tool_buttons()
 	elif settings:
+		_audio_controls()
 		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,400,54),_toggle_speed)
 		button($Buttons,"Back","Back to menu",Rect2(92,605,400,54),_toggle_settings,true)
 		$Buttons/Back.grab_focus()
@@ -91,6 +94,8 @@ func _buttons() -> void:
 func _open_tools() -> void:
 	active_tool = TOOLS.keys().front()
 	_buttons()
+	enter($Buttons,"tab")
+	feedback.play("panel")
 
 
 func _tool_buttons() -> void:
@@ -119,12 +124,42 @@ func _tool_buttons() -> void:
 func _close_tools() -> void:
 	active_tool = ""
 	_buttons()
+	enter($Buttons,"tab")
 	$Buttons/Tools.grab_focus()
 
 
+func _audio_controls() -> void:
+	var panel := Panel.new()
+	panel.position = Vector2(545,81)
+	panel.size = Vector2(585,348)
+	panel.add_theme_stylebox_override("panel",frame(Color("0c172bf5"),EDGE))
+	$Buttons.add_child(panel)
+	caption(panel,"Audio",Rect2(26,11,510,49),GOLD,28,true)
+	var y := 68
+	for bus in feedback.DEFAULTS:
+		caption(panel,feedback.LABELS.get(bus,bus),Rect2(26,y,193,40),IVORY,18)
+		var slider := HSlider.new()
+		slider.name = bus
+		slider.position = Vector2(226,y+4)
+		slider.size = Vector2(255,32)
+		slider.add_theme_stylebox_override("slider",frame(Color("16273d"),EDGE,3))
+		slider.add_theme_stylebox_override("grabber_area",frame(Color("b58649"),GOLD,3))
+		slider.add_theme_stylebox_override("grabber_area_highlight",frame(GOLD,IVORY,3))
+		slider.value = feedback.levels[bus]
+		panel.add_child(slider)
+		var value := caption(panel,"%d%%" % slider.value,Rect2(501,y,66,40),GOLD,16)
+		slider.value_changed.connect(func(level):
+			feedback.set_level(bus,level)
+			value.text = "%d%%" % level)
+		y += 53
+
 func _toggle_settings() -> void:
+	if settings:
+		feedback.flush_settings()
 	settings = not settings
 	_buttons()
+	enter($Buttons,"tab")
+	feedback.play("panel" if settings else "back")
 
 
 func _toggle_speed() -> void:

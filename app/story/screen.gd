@@ -1,5 +1,7 @@
 extends "res://app/screen.gd"
 
+@onready var feedback := get_node("/root/Feedback")
+
 signal menu
 signal launch
 const Campaign = preload("res://story/campaign.gd")
@@ -78,8 +80,17 @@ func _portrait(job: String, x: float, y: float, factor: float) -> void:
 	canvas.add_child(actor)
 
 func _go(where: String) -> void:
+	if where == tab:
+		return
 	tab = where
+	_switch_tab()
+
+func _switch_tab() -> void:
+	retire(canvas)
+	canvas = null
 	_render()
+	move_child(canvas,0)
+	enter(canvas,"tab")
 
 func _render() -> void:
 	actors.clear()
@@ -388,7 +399,7 @@ func _skills() -> void:
 
 func _set_attributes(value: bool) -> void:
 	attributes = value
-	_render()
+	_switch_tab()
 
 func _adjust(key: String, step: int) -> void:
 	if game.adjust_attribute(selected,key,step):
@@ -435,7 +446,7 @@ func _select(id: String) -> void:
 	_render()
 
 func _buy(key: String) -> void:
-	game.buy(key,selected)
+	feedback.play("learn" if game.buy(key,selected) else "reject")
 	_render()
 
 func _toggle(key: String, manual: bool) -> void:

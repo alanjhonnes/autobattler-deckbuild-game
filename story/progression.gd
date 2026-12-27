@@ -7,7 +7,8 @@ const TIERS := [
 	{"name":"Expert","gold":180,"level":5,"quest":""},
 	{"name":"Master","gold":400,"level":1,"quest":"keep"}
 ]
-const ADVANCED := ["heavy_blow","keen_strike","brace","venom_dart","replenishing_strike","life_flask"]
+const ADVANCED := ["heavy_blow","keen_strike","brace","venom_dart","replenishing_strike","life_flask",
+	"lacerate","ignite","blinding_shot","frostbolt"]
 const EXPERT := ["berserkers_fury","hunters_fury","divine_protection","iron_resolve",
 	"arcane_acceleration","dark_focus","lions_fortitude","arcane_renewal"]
 const MASTER_RULE = preload("res://content/ai/charged_attack.tres")

@@ -11,6 +11,8 @@ func _init(value: Campaign) -> void:
 	allow_party = false
 	display_index = value.fight_index()
 	display_count = Campaign.Region.fight_count(value.data.site,value.data.mission)
+	var mission := value.current_mission()
+	boss_finale = mission.get("boss_finale",false) and value.data.wave == mission.waves.size()-1
 	attempt = value.data.attempt
 	route.append(value.encounter())
 

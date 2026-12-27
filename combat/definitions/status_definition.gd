@@ -25,6 +25,17 @@ enum Amount { NONE, POTENCY, STACK_COUNT }
 @export var behaviors: Array[StatusBehavior] = []
 @export var modifiers: Dictionary[CombatStat.Type, float] = {}
 
+func multiplier_summary(stacks: int) -> String:
+	var parts := PackedStringArray()
+	for modifier in stat_modifiers:
+		if modifier.operation != Modifier.Operation.MULTIPLY:
+			continue
+		var label := String(CombatStat.Type.keys()[modifier.stat]).replace("_"," ").to_lower()
+		var change := (pow(modifier.value,stacks)-1.0)*100.0
+		parts.append("%s%s%% %s" % ["+" if change > 0 else "",String.num(change,2).trim_suffix(".0"),label])
+	return ", ".join(parts)
+
+
 static func flag(identity: StringName) -> StatusDefinition:
 	var data := StatusDefinition.new()
 	data.id = identity

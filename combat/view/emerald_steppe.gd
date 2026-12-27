@@ -340,6 +340,7 @@ func _flowers(x: int, depth: float) -> void:
 
 
 func draw_ambient(canvas: Node2D, clock: float) -> void:
+	_wind(canvas,clock)
 	# Hover among the flowers behind the party. Draw both sides of a wrap.
 	for i in 3:
 		var t := clock*(.94+.12*i)+5.7*i
@@ -355,3 +356,46 @@ func draw_ambient(canvas: Node2D, clock: float) -> void:
 				var tip := Vector2(side*(.9+3.7*flap),-5.+1.5*flap)
 				canvas.draw_line(p,p+tip,Color("6c593e"),3.,true)
 				canvas.draw_line(p,p+tip*.88,tint,2.5,true)
+
+
+# Use the battle clock rather than a particle simulation so pausing and
+# scrubbing the arena viewer preserve the whole gust, including its tail.
+func _wind(canvas: Node2D, clock: float) -> void:
+	var width := GROUND_TRAVEL+2.*canvas.position.x
+	for i in 3:
+		var cycle: float = clock/(7.3+i*.51)+[.14,.84,.39][i]
+		var phase := floorf(cycle)*2.4+i*4.1
+		var head := (cycle-floorf(cycle))*1.55*(width+580.)-canvas.position.x-155.
+		if head > width-canvas.position.x+425.:
+			continue
+		var y := 200.+i*155.+sin(phase)*36.
+		var scale := .8+.17*i
+		for j in 2:
+			var line := PackedVector2Array()
+			var colors := PackedColorArray()
+			for k in 41:
+				var t := k/40.
+				var x := head-(1.-t)*(245.-j*95.)*scale-j*60.
+				var p := _wind_path(x,y,phase)
+				p.y += j*(8.+5.*sin(t*5.+phase))
+				line.append(p)
+				colors.append(Color(1.,1.,.88,(.55-j*.23)*sin(PI*t)))
+			canvas.draw_polyline_colors(line,colors,1.6*scale,true)
+		for j in 6:
+			var seed := phase+float(j)*2.37
+			var x := head+48.-j*56.+sin(seed*5.)*25.+sin(clock*2.+seed)*24.
+			var p := _wind_path(x,y,phase)
+			p.y += sin(seed*3.1)*19.+sin(clock*4.+seed)*10.
+			var spin := clock*(5.+sin(seed))+seed
+			var along := Vector2.from_angle(.95*sin(spin*.7)+.18)*scale*(6.6+1.8*cos(seed))
+			var across := along.orthogonal()*(.15+.33*absf(cos(spin)))
+			var tint := Color("88bd36").lerp(Color("f5bd3c"),.5+.5*sin(seed))
+			var base := p-along*.26
+			var tip := p+along+across*.4
+			canvas.draw_colored_polygon([p-along,base-across,p+along*.45-across*.64,tip],tint.darkened(.36))
+			canvas.draw_colored_polygon([p-along,base+across,tip],tint.lightened(.19))
+
+
+func _wind_path(x: float, y: float, phase: float) -> Vector2:
+	var wave := x*.013+phase
+	return Vector2(x,y+sin(wave)*19.+sin(wave*2.1)*6.+sin(x*.005-phase)*24.)

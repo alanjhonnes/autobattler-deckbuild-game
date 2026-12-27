@@ -144,6 +144,10 @@ func hit(base: int, bonus: int, removed: StringName) -> HitResult:
 	_actor.notify(CombatReaction.Hook.HIT_ATTEMPT, self, result)
 	if _actor != _target: _target.notify(CombatReaction.Hook.HIT_ATTEMPT, self, result)
 	var event := _record(BattleEvent.HIT)
+	var chance := _actor.stats.get_value(CombatStat.Type.HIT_CHANCE)
+	if result.landed and chance < 1.0 and _actor.hit_rng.randf() >= chance:
+		result.landed = false
+		result.missed = true
 	HitResolver.resolve(self, _target, result)
 	event.capture_hit(result)
 	if result.landed:

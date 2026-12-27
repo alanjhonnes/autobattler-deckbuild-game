@@ -39,6 +39,7 @@ func finish(index: int, state: BattleState) -> bool:
 	run.resolve(index,state)
 	checkpoint.emit(run)
 	if state.outcome == "Victory":
+		gain_cue = "level" if run.party.level > old else ("xp" if run.reward else "")
 		reward = "+%d XP" % run.reward if run.reward else "Max level"
 		if run.party.level > old:
 			reward += "   ·   Level %d" % run.party.level

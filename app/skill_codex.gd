@@ -158,6 +158,8 @@ func _update_counts() -> void:
 
 
 func _category(key: StringName) -> void:
+  if profession != key:
+    preload("res://app/screen.gd").enter(scroll,"tab")
   profession = key
   _update_counts()
   _filter()

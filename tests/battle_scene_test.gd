@@ -98,6 +98,51 @@ func test_presentation_parity(scene) -> void:
 				break
 
 
+func test_finish(scene,view) -> void:
+	var wins := []
+	var heard := []
+	var record := func(key): heard.append(key)
+	var reveal := func(seconds): wins.append(seconds)
+	scene.result_ready.connect(reveal)
+	root.get_node("Feedback").played.connect(record)
+	scene.route.assign([scene.encounter])
+	for speed in [1,2]:
+		for boss in [false,true]:
+			scene.session.boss_finale = boss
+			scene.restart()
+			scene.set_speed(speed)
+			heard.clear()
+			wins.clear()
+			for i in 3000:
+				scene._process(1./60./speed)
+				if scene.battle.state.outcome:
+					break
+			var duration: float = (.8 if speed==2 else 1.2) if boss else (.18 if speed==2 else .35)
+			check(absf(scene.finish_left-duration)<.017 and not view.get_node("Result").visible,"impact before recap")
+			view.refresh(scene.battle.events)
+			check(heard.count("boss_hit" if boss else "finish")==1,"single finishing blow")
+			scene._process(scene.finish_left-.01)
+			check(wins.is_empty(),"reward still hidden")
+			scene._process(.011)
+			check(wins.size()==1 and view.get_node("Result").visible,"one result reveal")
+			check(is_equal_approx(wins[0],0. if boss else duration),"recap only deducts regular finish")
+	wins.clear()
+	scene.restart()
+	while not scene.battle.state.outcome:
+		scene._process(.05)
+	var skip := InputEventAction.new()
+	skip.action = "ui_accept"
+	skip.pressed = true
+	scene._input(skip)
+	scene._process(2.)
+	check(wins.size()==1 and scene.finish_left==0. and scene.stage==0,"skip reveals the result exactly once")
+	scene.result_ready.disconnect(reveal)
+	root.get_node("Feedback").played.disconnect(record)
+	scene.session.boss_finale = false
+	scene.route.clear()
+	scene.set_speed(1)
+	scene.restart()
+
 func test_route(scene,view) -> void:
 	var setup := preload("res://party/party_setup.gd").new(load("res://content/encounters/mark_and_execute.tres"))
 	scene.route = setup.route(3,true)
@@ -276,6 +321,7 @@ func run() -> void:
 	scene.set_process(false)
 	var view = scene.get_node("BattleView")
 	test_arena(view)
+	test_finish(scene,view)
 	await test_activation_rows(scene,view)
 	for tick in [30, 60, 145, 182, 280, 475, 1500]:
 		scene._process(tick/60.0)

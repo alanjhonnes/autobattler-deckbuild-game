@@ -1,7 +1,16 @@
 extends Control
 
+@onready var feedback := get_node("/root/Feedback")
+
 const Inspect = preload("res://app/inspect.gd")
 var tips := Inspect.new()
+
+signal result_ready(recap_elapsed: float)
+var finish_left := 0.
+var finish_length := 0.
+var boss_finish := false
+var auto_recap := false
+var offset := Vector2.ZERO
 
 signal edit_party
 signal battle_created(state: BattleState)
@@ -94,6 +103,8 @@ func _open_intermission() -> bool:
 	camp.connect("confirmed",_continue)
 	camp.connect("menu",open_menu.emit)
 	add_child(camp)
+	restore_ambience()
+	preload("res://app/screen.gd").enter(camp)
 	return true
 
 
@@ -114,6 +125,8 @@ func start_walk() -> void:
 
 func _request(hero: int, slot: int, target: int) -> void:
 	var reason := battle.queue_skill(hero, slot, target)
+	if reason:
+		feedback.play("reject")
 	orders.feedback(reason, not reason.is_empty())
 	$BattleView.refresh(battle.events)
 
@@ -126,6 +139,9 @@ func _cancel_order(id: int) -> void:
 func _focus(id: int) -> void:
 	if battle.set_focus(-1 if battle.state.focus_id == id else id):
 		$BattleView.refresh(battle.events)
+		if battle.state.focus_id >= 0:
+			$BattleView.cards[battle.state.focus_id].confirm_focus()
+			feedback.play("focus")
 
 
 func _button(title: String, width: int, action: Callable, primary := false) -> Button:
@@ -149,7 +165,7 @@ func _button(title: String, width: int, action: Callable, primary := false) -> B
 
 
 func can_resume() -> bool:
-	return camp != null or not battle.state.outcome or recap_left > 0.0
+	return camp != null or not battle.state.outcome or recap_left > 0.0 or (finish_left > 0. and auto_recap)
 
 
 func restart() -> void:
@@ -171,7 +187,18 @@ func _arena_for(fight: int) -> ArenaDefinition:
 	return null
 
 
+func restore_ambience() -> void:
+	var key: String = $BattleView/Arena.level.resource_path.get_file().get_basename()
+	if key == "crimson":
+		key = "ashlands"
+	feedback.ambience("night" if camp or key=="waystation" else key)
+
 func _load_stage() -> void:
+	finish_left = 0.
+	_shift_arena(Vector2.ZERO)
+	$BattleView/Result.show()
+	$BattleView/Result.modulate.a = 1.
+	feedback.stop_combat()
 	recap_left = 0.0
 	continue_button.hide()
 	walk_left = 0.0
@@ -194,6 +221,7 @@ func _load_stage() -> void:
 	$BattleView.reward_text = ""
 	$BattleView.enemy_level = encounter.enemy_level
 	$BattleView.set_stage(stage,route,_arena_for(stage+1) if route else preview_arena)
+	restore_ambience()
 	if session.display_count:
 		$BattleView.stage_index = session.display_index
 		$BattleView.stage_count = session.display_count
@@ -212,6 +240,7 @@ func _resolved(actor_id: int, id: StringName) -> void:
 	if actor_id < battle.state.party_size and knowledge and knowledge.discover(id):
 		var skill := knowledge.entries[id].skill
 		var template: CombatantDefinition = knowledge.catalog.playable().get(knowledge.group(skill))
+		feedback.play("learn")
 		$BattleView.notify_discovery(skill,template.appearance.tint if template else Color("efc37b"))
 
 
@@ -231,6 +260,12 @@ func set_speed(value: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if finish_left > 0. and not paused:
+		var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+		if event.is_action_pressed("ui_accept") or (click and $BattleView/Field.get_global_rect().has_point(event.position)):
+			get_viewport().set_input_as_handled()
+			_reveal()
+			return
 	if camp:
 		if event.is_action_pressed("ui_cancel"):
 			open_menu.emit()
@@ -275,16 +310,63 @@ func _advance_recap() -> void:
 	start_walk()
 
 
+# Move scenery and actors together. Nameplates, commands and HUD stay still.
+func _shift_arena(value: Vector2) -> void:
+	for layer in [$BattleView/Arena,$BattleView/Field]:
+		layer.position += value-offset
+	offset = value
+
+func _begin_finish() -> void:
+	boss_finish = session.boss_finale and stage == maxi(0,route.size()-1)
+	finish_length = (1.2 if speed==1 else .8) if boss_finish else (.35 if speed==1 else .18)
+	finish_left = finish_length
+	$BattleView/Result.hide()
+	var last: BattleEvent = battle.events.back()
+	if last.kind == BattleEvent.END:
+		$BattleView/Field.finishing_blow(last.target_id,boss_finish)
+	feedback.play("boss_hit" if boss_finish else "finish")
+
+func _advance_finish(seconds: float) -> float:
+	var elapsed := minf(finish_left,seconds)
+	finish_left -= elapsed
+	if finish_left <= 0.:
+		_reveal()
+	else:
+		var age := finish_length-finish_left
+		$BattleView/Field.set_finish_progress(age/finish_length)
+		var strength := (6. if boss_finish else 3.)*exp(-age*(5. if boss_finish else 14.))
+		_shift_arena((Vector2(cos(age*49.),sin(age*62.))*strength).round())
+	return elapsed
+
+func _reveal() -> void:
+	var spent := finish_length-finish_left if not boss_finish else 0.
+	finish_left = 0.
+	_shift_arena(Vector2.ZERO)
+	$BattleView/Field.set_finish_progress(1.)
+	$BattleView/Result.show()
+	preload("res://app/screen.gd").enter($BattleView/Result,"tab")
+	feedback.play("boss_win" if boss_finish else "victory")
+	if session.gain_cue:
+		feedback.play(session.gain_cue)
+	if auto_recap:
+		pause_button.disabled = false
+		continue_button.start(RECAP_SECONDS-spent*speed)
+	result_ready.emit(spent)
+
 func _process(delta: float) -> void:
 	if camp or paused or not is_finite(delta):
 		return
 	var remaining := delta * speed
 	if battle.state.outcome:
 		$BattleView.finish(remaining)
-	if not can_resume():
-		return
 	while remaining > 0.0:
-		if recap_left > 0.0:
+		if finish_left > 0.:
+			remaining -= _advance_finish(remaining/speed)*speed
+			if finish_left > 0.:
+				return
+		elif not can_resume():
+			return
+		elif recap_left > 0.0:
 			var elapsed := continue_button.advance(remaining)
 			if elapsed == 0.0:
 				return
@@ -308,14 +390,18 @@ func _process(delta: float) -> void:
 			$BattleView.finish(remaining)
 			last_results[encounter.id] = $BattleView/Performance.summary()
 			pause_button.disabled = true
-			var advance := session.finish(stage,battle.state)
+			if battle.state.outcome == "Victory":
+				_begin_finish()
+			else:
+				feedback.play("defeat")
+			auto_recap = session.finish(stage,battle.state)
 			$BattleView.progress_info = session.header()
 			$BattleView.reward_text = session.reward
 			if session.next_label:
 				$BattleView.next_title = session.next_label
 			$BattleView.queue_redraw()
 			$BattleView/Result.queue_redraw()
-			if not advance:
+			if save_error and finish_left > 0.:
+				_reveal()
+			if not finish_left:
 				return
-			pause_button.disabled = false
-			continue_button.start(RECAP_SECONDS)

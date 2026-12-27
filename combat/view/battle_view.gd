@@ -1,5 +1,7 @@
 extends "res://combat/view/ink.gd"
 
+@onready var feedback := get_node("/root/Feedback")
+
 const CARD := preload("res://combat/view/combatant_view.tscn")
 signal focus_requested(id: int)
 
@@ -182,11 +184,41 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	$Result.queue_redraw()
 
 
-func refresh(events: Array[BattleEvent]) -> void:
+func _sound(event: BattleEvent, lethal: bool) -> void:
+	match event.kind:
+		BattleEvent.INTERRUPT:
+			feedback.play("interrupt")
+		BattleEvent.HEAL:
+			if event.amount > 0:
+				feedback.play("heal")
+		BattleEvent.START:
+			if event.actor_id >= 0 and event.actor_id < state.units.size():
+				var action := state.units[event.actor_id].action
+				if action and action.started == event.tick and action.skill.timing == SkillDefinition.Timing.CAST:
+					feedback.play("cast")
+		BattleEvent.HIT:
+			if lethal:
+				return
+			if event.blocked or event.guard_used:
+				feedback.play("block")
+			elif event.actor_id >= 0 and event.amount > 0:
+				var style: SkillVisual = $Field.styles[event.actor_id].get(event.skill_id)
+				if style and style.motif == &"arrow":
+					feedback.play("bow")
+				elif event.bonus or not style or style.motif not in [&"cut",&"thrust",&"fangs"]:
+					feedback.play("heavy")
+				else:
+					feedback.play("blade")
+
+func refresh(events: Array[BattleEvent], update_orders := true) -> void:
+	var last_event: BattleEvent = events.back() if not events.is_empty() else null
 	while cursor < events.size():
 		var event := events[cursor]
 		cursor += 1
 		$Performance.metrics.record(event)
+		var lethal := (last_event.kind == BattleEvent.END and state.outcome == "Victory"
+			and event.tick == last_event.tick and event.target_id == last_event.target_id)
+		_sound(event,lethal)
 		$Field.react(event)
 		for card in cards:
 			card.react(event)
@@ -198,7 +230,9 @@ func refresh(events: Array[BattleEvent]) -> void:
 		if scroll > 0:
 			scroll += 1
 	$Performance.queue_redraw()
-	$Orders.refresh()
+	# Isolated previews have no command bar or replacement hero after defeat.
+	if update_orders:
+		$Orders.refresh()
 	for card in cards:
 		card.refresh(state)
 	$Field.refresh()
@@ -246,6 +280,8 @@ func _description(event: BattleEvent) -> String:
 			var prefix := "Manual   ·   " if event.manual else ""
 			return prefix + event.skill + " begins" + ("   ·   Spent " + " + ".join(costs) if costs else "")
 		BattleEvent.HIT:
+			if event.missed:
+				return "%s misses %s" % [event.skill,name]
 			if not event.landed and event.blocked:
 				return "%s blocks %s (%d damage)" % [name, event.skill, event.blocked]
 			var description := "%s hits %s for %d" % [event.skill,name,event.amount]

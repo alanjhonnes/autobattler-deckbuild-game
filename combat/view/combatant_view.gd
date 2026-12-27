@@ -3,6 +3,57 @@ extends "res://combat/view/ink.gd"
 var compact := false
 var grid := false
 var focused := false
+var focus_time := 0.0
+var hp_edge := 0.0
+var hp_last := 0.0
+var damage_tick := -100
+var cast_rect := Rect2()
+var cast_title := ""
+var cast_fill := 0.
+var broken_bar := Rect2()
+var break_tick := -100
+
+func confirm_focus() -> void:
+	focus_time = .22
+	set_process(true)
+	$Overlay.queue_redraw()
+
+func _process(delta: float) -> void:
+	focus_time = maxf(0.,focus_time-delta) if focused else 0.
+	set_process(focus_time > 0.)
+	$Overlay.queue_redraw()
+
+func _trail_ratio() -> float:
+	return lerpf(hp_edge,hp_last,smoothstep(0.,.4,(popup_tick-damage_tick)/BattleState.HZ))
+
+func _remember_health() -> void:
+	var ratio := unit.health_ratio()
+	if ratio <= 0. or ratio > hp_last:
+		hp_edge = ratio
+	elif ratio < hp_last:
+		hp_edge = _trail_ratio()
+		damage_tick = tick
+	hp_last = ratio
+
+func _draw_feedback() -> void:
+	if focused and focus_time > 0.:
+		var p := focus_time/.22
+		var box_rect := _plate().grow(3.+roundf(15.*p*p))
+		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2.ONE]:
+			var at: Vector2 = box_rect.get_center()+corner*box_rect.size*.5
+			var ink := Color(MINT,minf(1.,p*4.))
+			$Overlay.draw_line(at,at-Vector2(corner.x*10,0),ink,2)
+			$Overlay.draw_line(at,at-Vector2(0,corner.y*7),ink,2)
+	var age := (popup_tick-break_tick)/(.38*BattleState.HZ)
+	if age < 0. or age >= 1. or not broken_bar.has_area():
+		return
+	for i in 10:
+		var u := (i+.5)/10.
+		var point := broken_bar.position+broken_bar.size*Vector2(u,.5)
+		point += Vector2((u-.5)*38*age,(i%3-1)*29*age+25*age*age)
+		var half := Vector2(broken_bar.size.x*.045,0).rotated((i%5-2)*age)
+		$Overlay.draw_line(point-half,point+half,Color(MINT,1.-age),4*(1.-age)+1)
+
 var selected := false
 var warning := false
 var warning_progress := 0.0
@@ -55,6 +106,9 @@ var actor := preload("res://combat/view/pixel_actor.gd").new()
 
 func bind(data: CombatantState, place: Vector2) -> void:
 	unit = data
+	hp_last = unit.health_ratio()
+	hp_edge = hp_last
+	set_process(false)
 	anchor = place
 	actor.position = anchor
 	actor.light_mask = 2
@@ -132,9 +186,9 @@ func react(event: BattleEvent) -> void:
 		return
 	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE]:
 		return
-	if event.kind in [BattleEvent.HIT, BattleEvent.INTERRUPT]:
+	if not event.missed and event.kind in [BattleEvent.HIT, BattleEvent.INTERRUPT]:
 		stagger = event.tick
-	if event.kind != BattleEvent.PERIODIC_DAMAGE:
+	if not event.missed and event.kind != BattleEvent.PERIODIC_DAMAGE:
 		impact = event.tick
 	var message := ""
 	var message_color := GOLD
@@ -147,10 +201,18 @@ func react(event: BattleEvent) -> void:
 	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
 		message = "−%d" % event.amount
 		message_color = PURPLE
+	elif event.missed:
+		message = "Miss"
+		message_color = MUTED
 	elif event.kind == BattleEvent.HIT:
 		message = "◇" if not event.landed and event.blocked else "−%d" % event.amount
 		message_color = IVORY if event.bonus == 0 else GOLD
 	elif event.kind == BattleEvent.INTERRUPT:
+		if cast_title == event.detail and cast_rect.has_area():
+			broken_bar = cast_rect
+			broken_bar.size.x *= maxf(.15,cast_fill)
+			break_tick = event.tick
+			cast_rect = Rect2()
 		message = "×"
 		message_color = MINT
 
@@ -226,6 +288,9 @@ func refresh(state: BattleState) -> void:
 		instant_icon.modulate.a = 1.0-fade
 		instant_icon.position.x += roundf(-8*flash+9*fade)
 	popup_tick = maxf(popup_tick,tick)
+	_remember_health()
+	if not casting:
+		cast_rect = Rect2()
 	_expire_popups()
 	focused = unit.id == state.focus_id
 	_sync_status_icons()
@@ -276,6 +341,8 @@ func _draw_plate() -> void:
 	$Overlay.draw_rect(plate,edge,false,1)
 	var hp := width*unit.health_ratio()
 	$Overlay.box(x,y,width,plate.size.y-8,LINE)
+	if popup_tick-damage_tick < .4*BattleState.HZ:
+		$Overlay.box(x,y,width*_trail_ratio(),plate.size.y-8,IVORY)
 	$Overlay.box(x,y,hp,plate.size.y-8,tint)
 	$Overlay.box(x,y,hp,1,tint.lightened(.42))
 	var bar := plate.end.y-5
@@ -330,6 +397,10 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color) -
 	var width := _activation_width(title,side)-side-2
 	var h := side*.5-1
 	var rect := Rect2(x,y-h,width,2*h)
+	if icon == cast_icon:
+		cast_rect = rect
+		cast_title = title
+		cast_fill = progress
 	var opacity := icon.modulate.a
 	tint.a = opacity
 	$Overlay.draw_rect(rect,Color("111421",opacity))
@@ -382,6 +453,7 @@ func _overlay() -> void:
 		if instant_skill:
 			_activation(instant_icon,instant_skill.title,1.0,MINT)
 			y += 19
+		_draw_feedback()
 		top -= status_height
 	if not show_numbers:
 		for popup in popups:

@@ -1,5 +1,7 @@
 extends Control
 
+@onready var feedback := get_node("/root/Feedback")
+
 signal menu
 const Campaign = preload("res://story/campaign.gd")
 const Session = preload("res://app/story/session.gd")
@@ -32,6 +34,7 @@ func _show_page(walk := false) -> void:
 		if walk:
 			page.start_walk()
 		return
+	feedback.ambience("night")
 	var screen := Screen.new()
 	screen.game = game
 	screen.invalid = invalid
@@ -56,11 +59,9 @@ func _result(state: BattleState) -> void:
 	speed = page.speed
 	if state.outcome == "Victory" and not game.dirty:
 		page.get_node("BattleView/Result").hide()
-		var rewards := Victory.new()
-		rewards.setup(game)
-		rewards.continued.connect(_continue)
-		page.add_child(rewards)
+		page.result_ready.connect(_show_rewards,CONNECT_ONE_SHOT)
 		return
+	page.save_error = game.dirty
 	var panel := PanelContainer.new()
 	page.add_child(panel)
 	panel.set_anchors_preset(PRESET_CENTER)
@@ -87,6 +88,13 @@ func _result(state: BattleState) -> void:
 	next.text = "Retry save" if game.dirty else "Return to village"
 	next.pressed.connect(_continue)
 	stack.add_child(next)
+
+func _show_rewards(elapsed: float) -> void:
+	var rewards := Victory.new()
+	rewards.setup(game)
+	rewards.recap_elapsed = elapsed
+	rewards.continued.connect(_continue)
+	page.add_child(rewards)
 
 func _continue() -> void:
 	if not game.dirty or game.save():

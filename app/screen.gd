@@ -1,5 +1,30 @@
 extends "res://combat/view/ink.gd"
 
+# Keep the live panel interactive. The old panel paints below it with input disabled.
+static func retire(panel: Control) -> void:
+	panel.process_mode = Node.PROCESS_MODE_DISABLED
+	if panel.has_meta("entry_motion"):
+		panel.get_meta("entry_motion").kill()
+	panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	panel.name = "Outgoing%d" % panel.get_instance_id()
+	var fade := panel.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	fade.tween_property(panel,"modulate:a",0.,.10)
+	fade.tween_callback(panel.queue_free)
+
+static func enter(panel: Control, kind := "screen") -> void:
+	var old: Tween = panel.get_meta("entry_motion") if panel.has_meta("entry_motion") else null
+	if old and old.is_valid():
+		old.kill()
+	var motion := panel.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	panel.set_meta("entry_motion",motion)
+	var seconds := .10 if kind=="tab" else .14 if kind=="dialog" else .16
+	motion.tween_property(panel,"modulate:a",1.,seconds).from(0.)
+	if kind == "screen":
+		motion.tween_property(panel,"position:y",panel.position.y,seconds).from(panel.position.y+8.)
+	elif kind == "dialog":
+		motion.tween_property(panel,"scale",panel.scale,seconds).from(panel.scale*.97)
+
 const DEEP := Color("10192a")
 const PANEL := Color("152136")
 const EDGE := Color("344661")

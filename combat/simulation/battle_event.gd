@@ -29,6 +29,7 @@ var status_icon: StringName
 var status_tint: Color
 var source_skill_id: StringName
 var landed := true
+var missed := false
 var passive := false
 var applied := true
 var refreshed := false
@@ -62,6 +63,7 @@ func _init(time: int, actor: int, target: int, title: String, type: StringName, 
 
 func capture_hit(result: HitResult) -> void:
 	landed = result.landed
+	missed = result.missed
 	raw_damage = result.raw_damage()
 	amount = result.amount
 	bonus = result.bonus if landed else 0

@@ -1,5 +1,7 @@
 extends Control
 
+@onready var feedback := get_node("/root/Feedback")
+
 signal menu
 
 const Run = preload("res://expedition/run.gd")
@@ -89,6 +91,10 @@ func _render() -> void:
 		ui = MapScreen.new()
 	add_child(ui)
 	ui.open(self,game)
+	if previous and previous != ui.get_script():
+		Screen.enter(ui)
+	if not fight:
+		feedback.ambience("night")
 	if focus_key and previous==ui.get_script():
 		var item := ui.find_child(focus_key.get_slice("/",0),true,false)
 		if item and "/" in focus_key:
@@ -161,6 +167,7 @@ func _battle() -> void:
 	fight = BATTLE.instantiate()
 	fight.session = preload("res://app/expedition_session.gd").new(game.party)
 	fight.route = game.combat_route(game.node)
+	fight.session.boss_finale = game.world.sites[game.node].kind == "Boss"
 	fight.preview_arena = _arena(game.commitment.arena,game.world.sites[game.node].kind)
 	fight.knowledge = knowledge
 	fight.open_menu.connect(menu.emit)
@@ -180,11 +187,20 @@ func _block_battle() -> void:
 	_render()
 
 func _result(state: BattleState) -> void:
+	var previous_level: int = game.party.setup.level
 	if game.resolve(state):
 		speed = fight.speed
 		if failure or not game.save():
 			_block_battle()
 			return
+		if state.outcome == "Victory":
+			fight.session.gain_cue = "level" if game.party.setup.level > previous_level else "xp"
+			fight.result_ready.connect(_show_continue,CONNECT_ONE_SHOT)
+		else:
+			_show_continue(0.)
+
+func _show_continue(_elapsed: float) -> void:
+	if fight:
 		var next := Button.new()
 		next.name = "Continue"
 		next.text = "Choose reward" if game.phase=="reward" else "Choose legacy" if game.phase=="legacy" else "View expedition"
@@ -216,6 +232,11 @@ func _new_run() -> void:
 
 func _claim(option: String, expected := -1) -> void:
 	if game.claim(option,expected):
+		match option.get_slice(" ",0):
+			"Recruit","Unlock": feedback.play("recruit")
+			"Take","Learn","Train": feedback.play("learn")
+			"Recover": feedback.play("heal")
+			"Risk": feedback.play("xp")
 		_save()
 
 func _edit() -> void:

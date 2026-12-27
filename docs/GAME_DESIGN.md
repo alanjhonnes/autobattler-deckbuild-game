@@ -142,7 +142,7 @@ All four skills can appear as regular rewards and legacy unlocks. Starting heroe
 | Ranger | 70 | 41.2% | 3 |
 | Cleric, Sorcerer, Warlock | 50 | 33.3% | 4 |
 
-Armor reduces direct hits by `armor / (armor + 100)`. Combine base and bonus damage, subtract active flat protection and Guard, then round the damage remaining after armor to the nearest HP. Poison and Withering Hex bypass armor. Armor and energy regeneration stay fixed as heroes level up or change secondary professions.
+Armor reduces direct hits by `armor / (armor + 100)`. Combine base and bonus damage, subtract active flat protection and Guard, then round the damage remaining after armor to the nearest HP. Poison, Bleed, Burn and Withering Hex bypass armor. Armor and energy regeneration stay fixed as heroes level up or change secondary professions.
 
 ### Attribute points and ranks
 
@@ -220,6 +220,23 @@ The reference RPG uses [synergy tags](../../skill-node-roguelike-rpg/scripts/sys
 - **Ailments** are common harmful effects that can stack. Each stack has its own duration and expires independently. For example, applying Poison again adds a new stack with its own timer while existing stacks keep their timers. Each ailment cleanse specifies how many stacks it removes. It removes eligible stacks in reverse order of application, starting with the newest.
 - **Curses** are distinct, individually defined harmful effects that are generally stronger than ailments. Reapplying the same curse refreshes its duration without adding a stack unless the curse explicitly defines a different rule. Ailment removal and curse removal target their respective categories. A skill can explicitly remove effects from both categories.
 - **Stances** are limited to one per unit. A new stance replaces the current stance.
+
+### Stackable ailments
+
+A landed hit from each of the following skills applies one stack. Bleed and Burn deal damage once per second through the final second, bypassing armor and direct-hit protection. Each Blind stack multiplies direct hit chance by 0.75. Roll per target before block, including damaging spells. A miss leaves Guard and Mark intact and skips on-hit effects. Each Freeze stack multiplies attack and cast speed by 0.8 when starting an action. An action already underway keeps its completion time. Neither ailment affects periodic damage, recovery or cooldowns.
+
+Initial tuning values before attribute scaling
+
+| Skill | Profession | Direct damage | Ailment per stack | Duration |
+| --- | --- | --- | --- | --- |
+| Lacerate | Warrior | 100% weapon damage | Bleed deals 2 damage/s | 8 s |
+| Ignite | Sorcerer | 10 | Burn deals 7 damage/s | 2 s |
+| Blinding Shot | Ranger | 10 | Blind reduces hit chance by 25% | 5 s |
+| Frostbolt | Sorcerer | 10 | Freeze reduces attack and cast speed by 20% | 5 s |
+
+Each costs 6 energy and has a 4 s cooldown. Lacerate uses weapon timing. The other three take 0.5 s to cast with 0.35 s aftercast. Strength scales Lacerate's hit and Tactics scales its Bleed. Fire Mastery scales both parts of Ignite. Marksmanship scales Blinding Shot's hit and Channeling scales Frostbolt's hit. Blind and Freeze percentages stay fixed.
+
+One icon groups all stacks of the same ailment. Its outline tracks the next expiry. Hover to see the combined effect and the remaining time. For example, two Blind stacks leave 56.25% hit chance before block and two Freeze stacks leave 64% of the unit's previous speeds.
 
 ### Profession stances
 
@@ -351,7 +368,7 @@ The Cleric uses three support skills in this default priority order. These value
 | Skill | Automatic target and effect | Energy | Cast | Cooldown |
 | --- | --- | ---: | ---: | ---: |
 | Heal | Restore up to 30 HP to the living ally with the lowest health percentage at or below 90%, including the Cleric. | 9 | 0.65 s | 3 s |
-| Purify | Remove up to two newest Poison stacks from the afflicted ally with the lowest health percentage. Skip clean allies before paying. | 6 | 0.35 s | 4 s |
+| Purify | Remove up to two newest ailment stacks from the afflicted ally with the lowest health percentage. Skip clean allies before paying. | 6 | 0.35 s | 4 s |
 | Aegis | Protect the first living ally in formation for 6 seconds. Block up to 6 damage per direct hit. | 10 | 0.55 s | 9 s |
 
 Each support spell has a 0.3-second aftercast. Formation order breaks ties. The Cleric falls back to a basic attack. The Warden’s practice attack, Venom Strike, deals 16 direct damage and adds a Poison stack that deals 3 damage each second for 5 seconds. Each stack expires separately and bypasses Aegis. Poison is the only removable ailment in this example.

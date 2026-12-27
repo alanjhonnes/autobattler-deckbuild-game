@@ -55,6 +55,40 @@ func _check_lights() -> void:
 			check(projection.distance_to(sprite_light.global_position)<.25, "3D and 2D spell positions match")
 
 
+func _feedback() -> void:
+	_load(Setup.new(BASE))
+	var enemy = view.cards[3]
+	scene._pause()
+	scene._focus(3)
+	check(enemy.focused and enemy.focus_time > 0.,"focus response while paused")
+	scene._focus(3)
+	check(not enemy.focused,"clear targeting brackets")
+	scene._pause()
+	var unit: CombatantState = enemy.unit
+	var initial := unit.health
+	unit.health -= 25
+	enemy.refresh(view.state)
+	check(enemy._trail_ratio() > unit.health_ratio(),"lost HP segment starts at previous value")
+	enemy.popup_tick += .2*BattleState.HZ
+	var midway: float = enemy._trail_ratio()
+	check(midway < 1. and midway > unit.health_ratio(),"lost HP segment drains")
+	unit.health -= 10
+	enemy.refresh(view.state)
+	check(enemy.hp_edge <= midway,"second hit does not restore the old trail")
+	unit.health = initial
+	enemy.refresh(view.state)
+	check(enemy._trail_ratio()==1.,"healing clears the trail")
+	enemy.cast_rect = Rect2(1,2,100,12)
+	enemy.cast_title = "Nightfall"
+	enemy.cast_fill = .5
+	var interrupt := BattleEvent.new(0,1,3,"Test",BattleEvent.INTERRUPT)
+	interrupt.detail = "Other"
+	enemy.react(interrupt)
+	check(not enemy.broken_bar.has_area(),"unrelated bar remains intact")
+	interrupt.detail = "Nightfall"
+	enemy.react(interrupt)
+	check(enemy.broken_bar.size.x==50 and not enemy.cast_rect.has_area(),"shatter visible portion once")
+
 func _interruption() -> void:
 	_load(Setup.new(BASE))
 	_advance_to(30)
@@ -275,6 +309,7 @@ func _run() -> void:
 		if file.ends_with(".tres"):
 			var skill: SkillDefinition = load("res://content/skills/"+file)
 			check(skill.visual != null,skill.title+" has a visual preset")
+	_feedback()
 	_interruption()
 	await _fireball()
 	scene.preview_arena = preload("res://content/arenas/waystation.tres")

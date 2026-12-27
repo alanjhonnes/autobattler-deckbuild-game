@@ -36,7 +36,7 @@ const ENCOUNTERS := {
 		"main":{"name":"Clear the road"},
 		"patrol":{"name":"The lost patrol","waves":[["guard","guard"]],"level":2,"power":1.0,"gold":26,"xp":48},
 		"den":{"name":"Burrower den","waves":[["burrower"],["burrower","guard"]],"level":2,"power":0.7,"gold":23,"xp":42},
-		"vault":{"name":"The Sunken Vault","kind":"Dungeon","arena":"ruins","limit":2,
+		"vault":{"name":"The Sunken Vault","boss_finale":true,"kind":"Dungeon","arena":"ruins","limit":2,
 			"titles":{"warden":"Vault Sentinel"},
 			"level":3,"power":1.25,"gold":10,"xp":22,"waves":[
 				["guard","guard"],["burrower"],["escort","guard"],
@@ -56,7 +56,7 @@ const ENCOUNTERS := {
 		"forge":{"name":"The broken forge","waves":[["escort","bombardier"],["guard","bombardier","bombardier"]],"level":4,"gold":38,"xp":68}
 	},
 	"keep":{
-		"main":{"name":"The Hollow Warden"},
+		"main":{"name":"The Hollow Warden","boss_finale":true},
 		"gate":{"name":"Storm the gate","waves":[["guard","escort","guard"],["escort","escort","bombardier"]],"level":4,"gold":33,"xp":64},
 		"tower":{"name":"Siege tower","waves":[["bombardier","bombardier"],["warden","bombardier"]],"level":6,"gold":50,"xp":95}
 	}

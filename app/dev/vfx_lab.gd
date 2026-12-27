@@ -47,6 +47,7 @@ var readout: Label
 var progress := ProgressBar.new()
 var state: BattleState
 var action: ActiveAction
+var events: Array[BattleEvent] = []
 var elapsed := 0.0
 var resolved := false
 var paused := false
@@ -292,6 +293,7 @@ func _filter(_index := 0) -> void:
 		picker.disabled = empty.visible
 	if empty.visible:
 		skill_picker.text = "No matches"
+		view.feedback.stop_combat()
 		return
 	skill_picker.select(maxi(0,skills.find(current)))
 	cycle_start = skill_picker.selected
@@ -329,7 +331,10 @@ func _play(_index := 0) -> void:
 	_preview()
 
 
-func _preview() -> void:
+func _preview(at_impact := false) -> void:
+	# A fresh preview owns its combat voices and event cursor, as on battle restart.
+	view.feedback.stop_combat()
+	events.clear()
 	var skill := skills[skill_picker.selected]
 	var encounter := EncounterDefinition.new()
 	encounter.party.append(_caster(skill))
@@ -352,13 +357,15 @@ func _preview() -> void:
 			EffectContext.new(0,actor,target,skill,[]).apply_status(preload("res://content/statuses/poison.tres"))
 	if action.due > 0:
 		actor.action = action
+		if not at_impact:
+			events.append(BattleEvent.new(action.started,actor.id,action.target_id,skill.title,BattleEvent.START,skill.id))
 	var route: Array[EncounterDefinition] = [encounter]
 	view.set_stage(0,route,levels[level_picker.selected])
 	view.bind(state)
 	field.styles[0][skill.id] = SkillVisual.for_skill(skill,actor.definition)
-	elapsed = 0
+	elapsed = action.due if at_impact else 0
 	resolved = false
-	_set_paused(false)
+	_set_paused(at_impact)
 	_refresh()
 
 
@@ -368,7 +375,6 @@ func _resolve() -> void:
 	resolved = true
 	var actor := state.units[0]
 	actor.action = null
-	var events: Array[BattleEvent] = []
 	var skill := action.skill
 	for id in action.target_ids:
 		var context := EffectContext.new(action.due,actor,state.units[id],skill,events)
@@ -381,10 +387,6 @@ func _resolve() -> void:
 		if state.units[victim].health > 0:
 			state.units[victim].health = 0
 			events.append(BattleEvent.new(action.due,0,victim,skill.title,BattleEvent.DEFEAT,skill.id))
-	for event in events:
-		field.react(event)
-		for card in view.cards:
-			card.react(event)
 
 
 func _refresh() -> void:
@@ -394,8 +396,7 @@ func _refresh() -> void:
 	for card in view.cards:
 		card.show_flash = flash.button_pressed
 		card.show_numbers = numbers.button_pressed
-		card.refresh(state)
-	field.refresh()
+	view.refresh(events,false)
 	var age := state.tick-action.due
 	var offset := Vector2.ZERO
 	if shake.button_pressed and age >= 0 and age < 14:
@@ -424,7 +425,9 @@ func _pause() -> void:
 
 func _impact() -> void:
 	if resolved:
-		_play()
+		cycle_start = skill_picker.selected
+		_preview(true)
+		return
 	_set_paused(true)
 	elapsed = action.due
 	_refresh()

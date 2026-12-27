@@ -1,5 +1,7 @@
 extends Control
 
+@onready var feedback := get_node("/root/Feedback")
+
 const Adventure = preload("res://party/adventure.gd")
 const Store = preload("res://app/save_store.gd")
 const Knowledge = preload("res://app/skill_knowledge.gd")
@@ -44,11 +46,13 @@ func _ready() -> void:
 	assert(errors.is_empty(), "\n".join(errors))
 	setup = Setup.new(encounter)
 	var migrated := []
+	var volumes: Variant = {}
 	if save_path:
 		for suffix in ["",".bak"]:
 			var data := Store.read(save_path + suffix)
 			if setup.restore(data):
 				migrated.append(setup)
+				volumes = data.get("audio",{})
 				speed = 2 if data.get("speed") == 2 else 1
 				break
 		for suffix in ["",".bak"]:
@@ -61,17 +65,24 @@ func _ready() -> void:
 					checkpoint = candidate
 					migrated.append(candidate.party)
 					break
+	feedback.restore(volumes)
+	feedback.settings_changed.connect(_save)
 	knowledge = Knowledge.new(setup.catalog)
 	knowledge.load_profile(save_path+".knowledge" if save_path else "",migrated)
 	selected = setup.formation[0]
 	show_menu()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and feedback:
+		feedback.flush_settings()
+
 func _save() -> void:
 	if save_path.is_empty():
 		return
 	var data := setup.serialize()
 	data.speed = speed
+	data.audio = feedback.levels.duplicate()
 	save_error = not Store.write(save_path,data)
 
 
@@ -83,10 +94,11 @@ func _checkpoint(run_state: Adventure) -> void:
 
 func _show(next: Control) -> void:
 	if screen:
-		remove_child(screen)
-		screen.queue_free()
+		feedback.flush_settings()
+		preload("res://app/screen.gd").retire(screen)
 	screen = next
 	add_child(screen)
+	preload("res://app/screen.gd").enter(screen)
 
 
 func _leave_battle() -> void:
@@ -107,6 +119,7 @@ func _resume() -> void:
 	suspended = null
 	screen.process_mode = Node.PROCESS_MODE_INHERIT
 	screen.show()
+	screen.restore_ambience()
 
 
 func _discard_suspended() -> void:
@@ -117,6 +130,8 @@ func _discard_suspended() -> void:
 
 
 func show_menu(active_tool := "") -> void:
+	feedback.stop_combat()
+	feedback.ambience("night")
 	var menu := MENU.instantiate()
 	menu.can_resume = suspended != null or checkpoint != null
 	menu.resume.connect(_resume)
@@ -175,6 +190,8 @@ func _expedition() -> void:
 		expedition_screen = null
 		screen.process_mode = Node.PROCESS_MODE_INHERIT
 		screen.show()
+		if screen.fight:
+			screen.fight.restore_ambience()
 		return
 	var page := preload("res://app/expedition_controller.gd").new()
 	page.game.load_slot(save_path+".expedition" if save_path else "")

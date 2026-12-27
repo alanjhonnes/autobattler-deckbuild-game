@@ -79,7 +79,7 @@ Sources: [progression resource](../content/progression.tres), [progression logic
 
 ## Complete skill inventory
 
-There are **37 skill definitions**, **31 collectible skills**, **15 status definitions**, **6 professions**, and **11 unit templates** in the current catalog. Values below are untuned, before enemy scaling or mitigation.
+There are **41 skill definitions**, **35 collectible skills**, **19 status definitions**, **6 professions**, and **11 unit templates** in the current catalog. Values below are untuned, before enemy scaling or mitigation.
 
 Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon activation takes `W / (weapon_speed × attack_speed)`; casts take `cast_time / cast_speed`. Instant activation is zero time. All times are seconds. Omitted cooldown/aftercast/cost values are zero. All single offensive targets are any living foe unless stated otherwise. Magnitude attributes use the +10%-of-base rule; timing attributes use the −1.5% rule described above.
 
@@ -90,11 +90,13 @@ Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon ac
 | Keen Strike | Shared; one foe | W / 1.3 | 8E | 5 / 0 | 100% weapon damage (Marksmanship), +115% if marked (Tactics); preserves Mark |
 | Quick Strike | Shared; one foe | W / 2 | 6E | 3 / 0 | 85% weapon damage, effective rank = 0.5 Strength + 0.5 Marksmanship |
 | Heavy Blow | Shared; one foe | W / 0.85 | 2A | 4 / 0 | 260% weapon damage (Strength) |
+| Lacerate | Warrior, one foe | W | 6E | 4 / 0 | 100% weapon damage (Strength) plus Bleed for 2/s over 8s on hit (Tactics) |
 | Execute | Warrior + sword; one foe | W / 1.28 | 1A | 1.5 / 0.4 | 130% weapon damage (Strength), +150% if marked (Tactics); consumes Mark |
 | Sweep | Warrior + sword; all foes | W | 8E | 3 / 0.25 | 120% weapon damage per foe (Strength) |
 | Brace | Warrior; self | Instant | 4E | 3 / 0 | Guard blocks up to 12 from next direct hit (Tactics) |
 | Lion's Fortitude | Warrior; self | Instant | 3A | 10 / 0 | Heal 30 (Strength) |
 | Disrupting Shot | Ranger + bow; one foe | W / 1.6 | 9E | 8 / 0.45 | Interrupt only, no damage; Wilderness Survival reduces cooldown |
+| Blinding Shot | Ranger, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage (Marksmanship) plus Blind for 5s on hit |
 | Venom Dart | Ranger; one foe | Cast 0.5 | 6E | 5 / 0.35 | 12 damage (Marksmanship); on landed hit against surviving target add Poison 3/s for 4s (Wilderness Survival) |
 | Life Flask | Ranger; self | Instant | 5E | 12 / 0 | Heal total 40 over 8 one-second ticks (Wilderness Survival) |
 | Heal | Cleric; one ally | Cast 0.65 | 9E | 3 / 0.3 | Restore 30 HP (Devotion) |
@@ -104,6 +106,8 @@ Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon ac
 | Rally | Paladin; all allies | Cast 1 | 14E | 8 / 0.35 | Heal each living ally 18 (Valor); Inspiration reduces cast time |
 | Sacred Ward | Paladin; one ally | Cast 0.8 | 10E | 8 / 0.35 | Block up to 4 per direct hit for 5s (Valor); Inspiration reduces cooldown |
 | Replenishing Strike | Paladin; one foe | W | 5E | 5 / 0 | Uses current basic attack damage; heals self 10 (Valor) if it deals positive damage, including killing blows |
+| Ignite | Sorcerer, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage plus Burn for 7/s over 2s on hit (both Fire Mastery) |
+| Frostbolt | Sorcerer, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage (Channeling) plus Freeze for 5s on hit |
 | Fireball | Sorcerer; all foes | Cast 1.25 | 12E | 6 / 0.35 | 25 damage per foe (Fire Mastery); Channeling reduces cast time |
 | Flame Lance | Sorcerer + staff; one foe | Cast 0.9 | 8E | 4 / 0.35 | 32 damage (Fire Mastery); Channeling reduces cast time |
 | Arcane Barrier | Sorcerer; all allies | Cast 1.2 | 16E | 10 / 0.35 | Block up to 3 per direct hit for 4s (Channeling) |
@@ -155,16 +159,16 @@ Speed bonuses apply when an action starts. Weapon damage and armor are evaluated
 
 | Attribute | Parameters improved |
 | --- | --- |
-| Strength | Execute base, Sweep, Heavy Blow, Lion's Fortitude, half-weight Quick Strike, Berserker's Fury duration |
-| Tactics | Execute Mark bonus, Keen Strike Mark bonus, Brace reduction |
-| Marksmanship | Keen Strike base, Venom Dart direct hit, Mark cast time, half-weight Quick Strike, Hunter's Fury duration |
+| Strength | Execute base, Lacerate direct hit, Sweep, Heavy Blow, Lion's Fortitude, half-weight Quick Strike, Berserker's Fury duration |
+| Tactics | Execute Mark bonus, Keen Strike Mark bonus, Brace reduction, Lacerate Bleed |
+| Marksmanship | Keen Strike base, Venom Dart and Blinding Shot direct hits, Mark cast time, half-weight Quick Strike, Hunter's Fury duration |
 | Wilderness Survival | Venom Dart Poison, Disrupting Shot cooldown, Life Flask total healing |
 | Devotion | Heal amount only |
 | Protection | Aegis reduction, Purify stack count, Divine Protection duration |
 | Valor | Hammerfall damage, Rally healing, Sacred Ward reduction, Replenishing Strike healing, Iron Resolve duration |
 | Inspiration | Hammerfall/Sacred Ward cooldowns, Rally cast time |
-| Fire Mastery | Fireball and Flame Lance damage |
-| Channeling | Fireball/Flame Lance cast times, Arcane Barrier reduction, Arcane Renewal healing percentage, Arcane Acceleration duration |
+| Fire Mastery | Fireball and Flame Lance damage, Ignite direct hit and Burn |
+| Channeling | Frostbolt damage, Fireball/Flame Lance cast times, Arcane Barrier reduction, Arcane Renewal healing percentage, Arcane Acceleration duration |
 | Hexes | Silence/Life Drain damage, Withering Hex periodic damage |
 | Disruption | Silence, Withering Hex, Life Drain cooldowns, Dark Focus duration |
 
@@ -206,6 +210,10 @@ Source: [AI presets](../content/ai/), [priority evaluation](../combat/ai/priorit
 | Aegis | Buff / refresh | 6s | Flat reduction on every direct hit |
 | Sacred Ward | Buff / refresh | 5s | Flat reduction on every direct hit |
 | Arcane Barrier | Buff / refresh | 4s | Flat reduction on every direct hit |
+| Bleed | Ailment / independent stacks | 8s | 2 damage each second before scaling |
+| Burn | Ailment / independent stacks | 2s | 7 damage each second before scaling |
+| Blind | Ailment / independent stacks | 5s | Multiply chance to hit by 0.75 per stack before checking block |
+| Freeze | Ailment / independent stacks | 5s | Multiply attack and cast speed by 0.8 per stack at activation |
 | Poison | Ailment / independent stacks | Effect supplies 4s or 5s | Each stack ticks independently once per second |
 | Withering Hex | Curse / refresh | 5s | One instance; repeated application replaces potency/source and refreshes remaining time |
 | Life Flask | Buff / refresh | 8s | Total healing split across one-second ticks using cumulative rounding |
@@ -216,7 +224,7 @@ Source: [AI presets](../content/ai/), [priority evaluation](../combat/ai/priorit
 - Healing cannot exceed max HP and cannot revive a defeated target in combat. Life Drain uses damage after mitigation and overkill capping.
 - On-hit child effects require a landed hit and a target still alive. Flat protection can reduce damage to zero on a landed hit and still allow Poison. A successful chance-based block prevents the hit entirely.
 - Refresh updates remaining duration, potency, and source but does not reset elapsed tick phase. For example, refreshed damage-over-time continues on its existing one-second cadence.
-- Equipment and status modifiers support attack, attack and cast speed, weapon damage multiplier, armor, block chance, cooldown recharge rate, energy regeneration and maximum health, energy and adrenaline. See [content authoring](CONTENT_AUTHORING.md) for stacking rules.
+- Equipment and status modifiers support attack, attack and cast speed, weapon damage multiplier, armor, hit chance, block chance, cooldown recharge rate, energy regeneration and maximum health, energy and adrenaline. See [content authoring](CONTENT_AUTHORING.md) for stacking rules.
 - Simulation runs at 60 ticks/second and rounds durations up to ticks. Due actions resolve in roster order before new actions are chosen; an interrupt at a tie cannot cancel an already-due activation.
 - Costs are committed at activation start. Interrupts retain costs, start the slot cooldown, and grant neither effects nor aftercast. Successful resolution starts cooldown and authored aftercast; different skill slots have independent cooldowns.
 - A completed WEAPON action dealing positive actual HP damage grants one adrenaline, capped at 3, regardless of number of targets. Cast damage and damage-free Disrupting Shot grant none. An adrenaline spender can earn one back if its damaging weapon action completes.

@@ -219,6 +219,8 @@ func run() -> void:
 			break
 		page.fight._process(0.1)
 	check(page.game.phase=="reward","opening victory")
+	check(page.fight.finish_left > 0. and not page.fight.has_node("Continue"),"save precedes reveal")
+	page.fight._process(page.fight.finish_left)
 	await capture("cleared")
 	press(page.fight,"Continue")
 	await capture("reward")
@@ -270,6 +272,7 @@ func run() -> void:
 		page._render()
 		await capture("late")
 		page._commit(page.game.world.boss)
+		check(page.fight.session.boss_finale,"Heart gets a boss finish on its last wave")
 		var boss_arena = page.fight.get_node("BattleView/Arena")
 		check(boss_arena.level == preload("res://content/arenas/ashlands.tres"),"final boss uses Cinderfall Pass")
 		check(not boss_arena.level.reflections,"dry basalt battlefield")

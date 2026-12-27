@@ -34,6 +34,19 @@ class Shot:
 	var trail: PackedVector2Array
 	var foot: Vector2
 
+var final_point := Vector2.ZERO
+var final_progress := 1.
+var final_boss := false
+
+func finishing_blow(target: int, boss: bool) -> void:
+	final_point = cards[target].actor.chest()
+	final_boss = boss
+	set_finish_progress(0.)
+
+func set_finish_progress(progress: float) -> void:
+	final_progress = progress
+	$Bursts.queue_redraw()
+
 var state: BattleState
 var cards: Array[Control]
 var arena: SubViewportContainer
@@ -67,6 +80,7 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	$Foreground.material = arena.material
 	styles.clear()
 	pulses.clear()
+	final_progress = 1.
 	reviving.clear()
 	revival_age = 0.0
 	previous_clock = clock
@@ -95,7 +109,7 @@ func revive(fallen: Array[String]) -> void:
 
 
 func react(event: BattleEvent) -> void:
-	if event.kind not in RESOLUTIONS or event.tick + MAX_TAIL <= state.tick:
+	if event.missed or event.kind not in RESOLUTIONS or event.tick + MAX_TAIL <= state.tick:
 		return
 	# Multiple poison stacks and combined interrupt + damage effects resolve
 	# together. Keep the numbers in the overlay, with one burst per contact.
@@ -293,3 +307,5 @@ func _over() -> void:
 	if effect_scale != 1.0: $Bursts.scale_artwork(Vector2.ZERO,1.0)
 	for card in reviving:
 		$Bursts.soul(card.actor.chest(),revival_age,RETURN_LIGHT,true)
+	if final_progress < 1.:
+		$Bursts.finisher(final_point,final_progress,final_boss)

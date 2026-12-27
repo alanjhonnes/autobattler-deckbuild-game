@@ -21,6 +21,7 @@ var max_adrenaline: int:
 	get: return stats.max_adrenaline
 
 var block_rng := RandomNumberGenerator.new()
+var hit_rng := RandomNumberGenerator.new()
 var pending: Pending
 var definition: CombatantDefinition
 var display_name: String

@@ -18,6 +18,10 @@ static func status_info(effect: StatusInstance, count: int, potency: int, visual
 			var interval := "second" if behavior.interval == 1 else "%s seconds" % str(behavior.interval)
 			var total := " in total" if count > 1 else ""
 			parts.append("Deals %d damage%s every %s." % [potency,total,interval])
+	var modifiers := data.multiplier_summary(count)
+	if modifiers:
+		parts.append(modifiers)
+		if count > 1: parts.append("Per stack  ·  " + data.multiplier_summary(1))
 	for stat in data.modifiers:
 		var value: float = data.modifiers[stat] * count
 		var label := String(CombatStat.Type.keys()[stat]).replace("_"," ").to_lower()

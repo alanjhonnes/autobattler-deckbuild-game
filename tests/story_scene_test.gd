@@ -25,6 +25,10 @@ func capture(id: String) -> void:
 
 func win() -> bool:
 	var arena = flow.page
+	var boss: bool = (flow.game.data.site=="keep" and flow.game.data.mission=="main") or (flow.game.data.mission=="vault" and flow.game.data.wave==9)
+	if arena.session.boss_finale != boss:
+		printerr("FAIL boss classification ",arena.encounter.title)
+		failed = true
 	arena._process(100)
 	print(arena.encounter.title," ",arena.battle.state.outcome," at tick ",arena.battle.state.tick)
 	if arena.battle.state.outcome != "Victory":
@@ -111,7 +115,7 @@ func run() -> void:
 				return
 			if key == "mine" and i == 0:
 				var next = flow.page.find_child("Continue",true,false)
-				if not next.is_processing() or next.remaining != 5.0:
+				if not next.is_processing() or not is_equal_approx(next.remaining,4.65):
 					printerr("FAIL countdown must start with the victory screen")
 					failed = true
 				next.mouse_exited.emit()
@@ -121,7 +125,7 @@ func run() -> void:
 				await capture("gains")
 				press("Skip")
 				next._process(10.0)
-				if next.remaining != 3.0:
+				if not is_equal_approx(next.remaining,2.65):
 					printerr("FAIL hover and skipping rewards must preserve countdown progress")
 					quit(1)
 					return

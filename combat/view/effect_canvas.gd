@@ -302,6 +302,20 @@ func projectile(shot, clock: float) -> void:
 			draw_line(p-axis*35,p-axis*46+normal*5*sign_y,tint,3,true)
 
 
+func finisher(point: Vector2, t: float, boss: bool) -> void:
+	var ink := Color("ffd47a") if boss else Color("ffecb8")
+	var reach := 145. if boss else 82.
+	var flash := 1.-smoothstep(0.,.32,t)
+	glow(point,reach,ink,.66*flash)
+	star(point,reach*.46*flash,Color(PEARL,flash),1.6)
+	_sparks(point,t,ink,22 if boss else 10,reach,42.)
+	if boss:
+		for i in 12:
+			var dir := Vector2.from_angle(i*TAU/12.)
+			var pos := point+dir*reach*(.32+.68*(1.-pow(1.-t,3.)))
+			pos.y -= 48.*t*t
+			star(pos,5.*(1.-t),Color(ink,1.-t),1.8)
+
 func _sparks(p: Vector2, t: float, tint: Color, count: int, reach: float, gravity := 24.0) -> void:
 	for i in count:
 		var axis := Vector2.from_angle(i*2.4+.43)
@@ -470,6 +484,8 @@ func impact(pulse, clock: float) -> void:
 		return
 	if event.kind == BattleEvent.PERIODIC_DAMAGE:
 		var tick_color: Color = pulse.style.tint if pulse.style else VENOM
+		if event.status_icon:
+			tick_color = event.status_tint
 		for i in 3:
 			var offset := Vector2(38+8*sin(i*3.9+clock),i*9-30*t)
 			draw_circle(p+offset,3+i,Color(tick_color,a),false,1.7,true)
