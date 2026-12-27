@@ -6,6 +6,8 @@ signal character_viewer
 signal vfx_lab
 signal battle_sandbox
 signal expedition
+signal story
+var story_active := false
 var expedition_active := false
 var unread := 0
 signal configure
@@ -69,10 +71,11 @@ func _buttons() -> void:
 			entries.insert(6, ["ArenaViewer", "Developer  ·  Arena Viewer", arena_viewer.emit])
 			entries.insert(7, ["CharacterViewer", "Developer  ·  Character & Animation", character_viewer.emit])
 			entries.insert(8, ["VfxLab", "Developer  ·  VFX & Game Feel", vfx_lab.emit])
+		entries.insert(2, ["Story","Continue Story" if story_active else "Story mode",story.emit])
 		var spacing := mini(60, 370 / entries.size())
 		for i in entries.size():
 			var entry: Array = entries[i]
-			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+spacing*i,400,spacing-10),entry[2],i==0)
+			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+spacing*i,400,spacing-5),entry[2],i==0)
 			item.add_theme_font_size_override("font_size",19)
 			if i == 0:
 				item.grab_focus()

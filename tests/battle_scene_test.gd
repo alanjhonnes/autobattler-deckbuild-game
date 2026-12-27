@@ -108,6 +108,11 @@ func test_route(scene,view) -> void:
 	var victory_time := opener.state.tick / float(BattleState.HZ)
 	scene._process(victory_time + 0.5)
 	check(scene.stage == 0 and scene.recap_left > 0 and scene.can_resume(),"win enters recap")
+	var countdown: float = scene.recap_left
+	scene.continue_button.mouse_entered.emit()
+	scene._process(10)
+	check(scene.stage == 0 and scene.recap_left == countdown,"hover holds the recap timer")
+	scene.continue_button.mouse_exited.emit()
 	var cleared: BattleState = view.state
 	await capture("route_clear")
 	scene.pause_button.pressed.emit()

@@ -8,7 +8,7 @@ uniform float field_height;
 uniform float field_width;
 
 void fragment(){
-	vec2 p = floor((UV-.5)*vec2(field_width,field_height)+vec2(640.,280.));
+	vec2 p = floor((UV-.5)*vec2(field_width,field_height)+vec2(640.,308.5));
 	float x = p.x+drift;
 	float y = p.y;
 	float light = exp(-abs(x-640.)*.004);

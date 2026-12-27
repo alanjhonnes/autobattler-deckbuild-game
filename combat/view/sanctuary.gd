@@ -3,8 +3,11 @@ extends "res://combat/view/arena_scenery.gd"
 
 func build() -> void:
 	var masonry := Sanctuary.new()
-	layer(masonry.shrine(),48.)
+	var shrine := masonry.shrine()
+	shrine.position.z = -95.
+	layer(shrine,48.)
 	bank = masonry.colonnade()
+	bank.position.z = -155.
 	# The colonnade stands across the water, just in front of the shrine.
 	layer(bank,96.)
 	var near := masonry.garden()
@@ -50,7 +53,9 @@ class Sanctuary extends "res://combat/view/waystation_scenery.gd":
 
 	func shrine() -> Node3D:
 		_begin(737)
-		var center := Vector3(640,70,-760)
+		# Keep the crest below the HUD when the nine-unit roster reduces the viewport.
+		placement = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.78),Vector3(640,60,-760))
+		var center := Vector3.ZERO
 		_halo(center,51,12,JADE)
 		_halo(center+Vector3.BACK,52,2,GOLD)
 		_halo(center,42,2,Color("fff296"))
@@ -63,6 +68,7 @@ class Sanctuary extends "res://combat/view/waystation_scenery.gd":
 			center+Vector3.LEFT*13,Color("fff2ac"))
 		_face(center+Vector3(0,22,1),center+Vector3(9,0,1),center+Vector3(0,-22,1),
 			center+Vector3(-9,0,1),Color("33dbcb"))
+		placement = Transform3D.IDENTITY
 		for i in 4:
 			_block(Vector3(640,i*6,-740),213-i*31,6,41-i*6,JADE.lerp(MARBLE,i*.24))
 		for x in [35,232,486,794,1048,1245]:
@@ -89,8 +95,8 @@ class Sanctuary extends "res://combat/view/waystation_scenery.gd":
 		_begin()
 		for i in 90:
 			var x := rng.randf_range(0,1280)
-			var p := Vector3(x,0,665)
-			var h := rng.randf_range(12,39)+42*pow(absf(x-640)/640.,4)
+			var p := Vector3(x,0,695)
+			var h := rng.randf_range(10,21)+9*pow(absf(x-640)/640.,4)
 			_crag(p,29,h,22,Color("143639"))
 			for j in 5:
 				var tip := p+Vector3(rng.randf_range(-43,43),h*rng.randf_range(.9,1.43),25)

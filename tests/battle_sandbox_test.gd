@@ -51,6 +51,109 @@ func _customize(lab) -> void:
 	lab.battle.edit_party.emit()
 
 
+func _improvements(lab) -> void:
+	lab._select(0,2)
+	lab.inspector.get_node("Promote1").pressed.emit()
+	check(lab.setup.teams[0][2].skills[0] == "purify","Promote skill")
+	lab.inspector.get_node("hp").value = 75
+	var party: Array = lab.setup.teams[0].duplicate(true)
+	lab.fight_picker.select(1)
+	lab.fight_picker.item_selected.emit(1)
+	check(lab.setup.teams[0] == party and lab.selected == 2,"Encounter change keeps custom party")
+	lab._select(1,0)
+	lab.inspector.get_node("Duplicate").pressed.emit()
+	var roster: Array = lab.setup.teams[1]
+	check(roster[0] == roster.back() and lab.selected == roster.size()-1,"Duplicate unit")
+	roster.back().skills[0] = "heal"
+	check(roster[0].skills[0] != "heal","Independent duplicate")
+	lab._reset(0)
+	var before: Dictionary = lab.setup.serialize()
+	lab.quick.pressed.emit()
+	while lab.report.is_processing():
+		lab.report._process(0)
+	var first: Dictionary = lab.last_test
+	check(first.outcome != "Time limit" and first.dps > 0,"Quick result")
+	check(lab.setup.serialize() == before,"Quick test isolated")
+	lab.report.closed.emit(true)
+	lab.battle.battle.advance(120)
+	check(lab.battle.battle.state.outcome == first.outcome and lab.battle.battle.state.tick == roundi(first.seconds*BattleState.HZ),"Match live outcome and tick")
+	lab.battle.edit_party.emit()
+	lab._quick_test()
+	lab._close_report()
+	check(lab.last_test == first,"Cancel preserves result")
+	lab._change_enemies(1)
+	lab._quick_test()
+	while lab.report.is_processing():
+		lab.report._process(0)
+	check(lab.report.previous == first,"Comparison")
+	check(lab.report._changes(first.configuration).contains("Enemy 1"),"Changed formation summary")
+	var alternate: Dictionary = lab.last_test.configuration.duplicate(true)
+	alternate.teams[0][0].skills[0] = ""
+	check(lab.report._changes(alternate).contains("Party 1   skill priority"),"Identify loadout changes")
+	await _capture("comparison")
+	lab._close_report()
+	lab._reset(0)
+	for team in lab.setup.teams:
+		for member in team:
+			member.invincible = true
+	lab._quick_test()
+	while lab.report.is_processing():
+		lab.report._process(0)
+	check(lab.last_test.outcome == "Time limit" and lab.last_test.seconds == 120,"Bounded stalemate")
+	lab._close_report()
+	lab._reset(0)
+
+
+func _nine_vs_nine(lab) -> void:
+	lab._reset(0)
+	lab._change_enemies(3)
+	for i in 6:
+		lab._select(0,i)
+		lab.inspector.get_node("Duplicate").pressed.emit()
+	lab._add(0)
+	check(lab.setup.teams[0].size() == 9 and lab.board.get_node("Add0").disabled,"Party cap")
+	check(lab.inspector.get_node("Duplicate").disabled,"No duplicate beyond ninth slot")
+	lab._drop(Vector2.ZERO,Vector2i(0,0),0,8)
+	check(lab.setup.teams[0][8].id == "Warrior","Move to ninth slot")
+	var saved: Dictionary = lab.setup.serialize()
+	lab._remove()
+	lab._add(0)
+	check(lab.setup.restore(JSON.parse_string(JSON.stringify(saved))),"Nine-member preset round trip")
+	saved.teams[0].append(saved.teams[0][0])
+	check(not lab.setup.restore(saved),"Reject tenth member")
+	lab._select(0,8)
+	lab.fight_picker.select(3)
+	await _capture("nine")
+	lab._quick_test()
+	while lab.report.is_processing():
+		lab.report._process(0)
+	check(lab.report.metrics.heroes.size() == 9,"Quick test reports nine heroes")
+	await _capture("nine-report")
+	lab.report.closed.emit(true)
+	var scene = lab.battle
+	var view = scene.get_node("BattleView")
+	check(view.cards.size() == 18,"Full battlefield")
+	var anchors := {}
+	for card in view.cards:
+		anchors[card.anchor] = true
+	check(anchors.size() == 18,"Distinct battlefield positions")
+	var event := InputEventKey.new()
+	event.pressed = true
+	event.keycode = KEY_F9
+	scene._input(event)
+	check(scene.orders.hero.id == 8,"Ninth hero selection")
+	scene._process(0.5)
+	await _capture("nine-battle")
+	scene._process(120)
+	check(scene.battle.state.outcome == lab.last_test.outcome,"Live and quick results agree")
+	await _capture("nine-final")
+	scene.restart()
+	check(scene.battle.state.party_size == 9,"Restart nine-member party")
+	scene.edit_party.emit()
+	lab.fight_picker.select(0)
+	lab._reset(0)
+
+
 func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
@@ -62,6 +165,8 @@ func _run() -> void:
 	lab.presets = {}
 	await process_frame
 	await _capture("setup")
+	await _improvements(lab)
+	await _nine_vs_nine(lab)
 	_customize(lab)
 	for index in lab.setup.CATALOG.encounters.size():
 		lab.fight_picker.select(index)

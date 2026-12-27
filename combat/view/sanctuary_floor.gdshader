@@ -17,7 +17,8 @@ void fragment(){
 	float ripple = fbm(ground*vec2(.031,.083)+vec2(clock*.44,-clock*.68));
 	float wave = noise_at(ground*vec2(.021,.17)+vec2(ripple*3.,clock));
 	float glitter = smoothstep(.70,.94,wave);
-	float pool = smoothstep(314.,395.,abs(z+32.)+ripple*56.);
+	// Keep the outer formation rows (-460 and 470) and their target rings on stone.
+	float pool = smoothstep(568.,596.,abs(z)+(ripple-.5)*16.);
 	vec2 tile = p/vec2(128.,96.);
 	tile.x += .5*mod(floor(tile.y),2.);
 	vec2 seams = min(fract(tile),1.-fract(tile))*vec2(128.,96.);
@@ -28,15 +29,15 @@ void fragment(){
 	rock *= .46+.54*smoothstep(-.7,2.,edge);
 	rock += .075*(1.-smoothstep(2.,5.,edge))*step(.5,fract(tile.y));
 	float radius = length(p-vec2(640.,0.));
-	float ring = min(abs(radius-222.),abs(radius-235.));
+	float ring = min(abs(radius-355.),abs(radius-370.));
 	rock = mix(rock,vec3(.68,.56,.30),.44*(1.-smoothstep(1.,3.,ring))*smoothstep(1.,3.,edge));
 	vec3 water = mix(vec3(.024,.24,.29),vec3(.14,.62,.59),ripple+shaft*.26);
 	float shine = abs(mod(ground.x+shore+wave*49.,1280.)-665.);
 	water += vec3(.64,.64,.34)*exp(-shine*.012)*wave;
 	water += vec3(.31,.38,.35)*glitter;
-	water += vec3(.12,.21,.18)*smoothstep(520.,750.,-z);
+	water += vec3(.12,.21,.18)*smoothstep(620.,845.,-z);
 	vec3 c = mix(rock+.09*glitter,water,pool);
-	c *= 1.-.5*smoothstep(240.,665.,z);
+	c *= 1.-.42*smoothstep(420.,680.,z);
 	EMISSION = pow(c,vec3(2.2));
 	ALBEDO = vec3(.21);
 }

@@ -23,7 +23,7 @@ func _resume(setup: Setup, data: Dictionary):
 	var run_state := Run.new(setup)
 	check(run_state.restore(data),"valid save")
 	var scene = Scene.instantiate()
-	scene.adventure = run_state
+	scene.session = preload("res://app/adventure_session.gd").new(run_state)
 	root.add_child(scene)
 	scene.set_process(false)
 	return scene
@@ -47,9 +47,9 @@ func _boundary() -> void:
 		if unit.hostile:
 			unit.health = 1
 	scene._process(60)
-	check(scene.camp != null and scene.adventure.completed == 10,"camp after fight 10")
+	check(scene.camp != null and scene.session.run.completed == 10,"camp after fight 10")
 	check(arena.world == trees,"recap retains outgoing scenery")
-	var saved: Dictionary = scene.adventure.serialize()
+	var saved: Dictionary = scene.session.run.serialize()
 	scene._continue()
 	check(arena.level == Station and view.walking and not trees.is_inside_tree(),"switch before walking")
 	check(is_equal_approx(arena.court.position.z-arena.court_size.size.y*.5,Station.ground_back_z),"restore river edge after leaving forest")

@@ -3,6 +3,7 @@ extends "res://app/screen.gd"
 signal closed
 
 const Setup = preload("res://app/dev/sandbox_setup.gd")
+const QuickTest = preload("res://app/dev/sandbox_quick_test.gd")
 const Actor = preload("res://combat/view/pixel_actor.gd")
 const Store = preload("res://app/save_store.gd")
 const BATTLE = preload("res://app/battle.tscn")
@@ -21,6 +22,9 @@ var arena_picker: OptionButton
 var fight_picker: OptionButton
 var feedback: Label
 var launch: Button
+var quick: Button
+var report: QuickTest
+var last_test := {}
 var battle
 
 
@@ -42,13 +46,15 @@ func _layout() -> void:
 		size = get_viewport_rect().size
 	else:
 		fit_screen(800,1280)
-		editor.position = (size-editor.size)*0.5
+	editor.position = (size-editor.size)*0.5
+	if report:
+		report.position = editor.position
 	queue_redraw()
 
 
 func _draw() -> void:
 	box(0,0,size.x,size.y,DEEP)
-	if battle: return
+	if battle or report: return
 	var origin := editor.position
 	for bounds in [Rect2(24,90,632,574),Rect2(674,90,582,574),Rect2(24,680,1232,96)]:
 		draw_style_box(frame(PANEL,EDGE,10),Rect2(origin+bounds.position,bounds.size))
@@ -76,7 +82,8 @@ func _header() -> void:
 	caption(editor,"Battle Sandbox",Rect2(138,22,260,46),GOLD,28,true)
 	var levels := setup.arenas.keys()
 	arena_picker = _picker(editor,"Arena",406,28,209,levels.map(func(id): return "Arena  ·  "+id.capitalize()),levels.find(setup.arena),func(i): setup.arena = levels[i])
-	fight_picker = _picker(editor,"Encounter",628,28,267,Setup.CATALOG.encounters.map(func(f): return f.title),0,_reset)
+	fight_picker = _picker(editor,"Encounter",628,28,267,Setup.CATALOG.encounters.map(func(f): return f.title),0,_change_enemies)
+	fight_picker.tooltip_text = "Replace enemies and keep your party. Reset teams restores both sides."
 	button(editor,"Reset","Reset teams",Rect2(908,28,135,36),_reset)
 	launch = button(editor,"Launch","Start battle   ›",Rect2(1056,24,200,44),_start,true)
 	caption(editor,"PRESETS",Rect2(44,694,100,36),GOLD)
@@ -87,7 +94,9 @@ func _header() -> void:
 	preset_name.size = Vector2(267,36)
 	editor.add_child(preset_name)
 	button(editor,"Save","Save preset",Rect2(722,694,136,36),_save_preset)
-	caption(editor,"R   Restart in battle     ·     Esc   Back to setup",Rect2(886,694,355,36),MUTED)
+	quick = button(editor,"QuickTest","Quick test   ›",Rect2(1060,694,175,36),_quick_test)
+	quick.tooltip_text = "Simulate up to 120 seconds with automatic orders and compare with the last test."
+	caption(editor,"AI simulation",Rect2(936,694,120,36),MUTED)
 	feedback = caption(editor,"",Rect2(44,735,1170,28),MINT)
 	_preset_list()
 
@@ -138,6 +147,12 @@ func _reset(index := -1) -> void:
 	_select(0,0)
 
 
+func _change_enemies(index: int) -> void:
+	setup.encounter = index
+	setup.teams[1] = Setup.CATALOG.encounters[index].enemies.map(setup.entry)
+	_select(side,selected if side == 0 else 0)
+
+
 func _select(team: int, index: int) -> void:
 	side = team
 	selected = index
@@ -156,12 +171,19 @@ func _refresh() -> void:
 	_formation()
 	_details(setup.teams[side][selected])
 	var issue := ""
-	for team in setup.teams:
-		for data in team:
+	for team in 2:
+		for index in setup.teams[team].size():
+			var data: Dictionary = setup.teams[team][index]
 			for id in data.skills:
-				if setup.restriction(data,id):
-					issue = "%s cannot use %s. %s." % [setup.units[data.id].title,setup.rules[id].skill.title,setup.restriction(data,id)]
+				var reason := setup.restriction(data,id)
+				if reason:
+					var card := board.get_node("Unit%d_%d" % [team,index]) as Button
+					card.get_theme_stylebox("normal").border_color = ROSE
+					if not issue:
+						issue = "%s slot %d   ·   %s cannot use %s. %s." % ["Enemy" if team else "Party",index+1,setup.units[data.id].title,setup.rules[id].skill.title,reason]
+					break
 	launch.disabled = not issue.is_empty()
+	quick.disabled = launch.disabled
 	feedback.text = issue if issue else "Sandbox battles use isolated units. Saving under an existing name replaces that preset."
 	feedback.add_theme_color_override("font_color",ROSE if issue else MUTED)
 
@@ -169,13 +191,13 @@ func _refresh() -> void:
 func _formation() -> void:
 	for team in 2:
 		var roster: Array = setup.teams[team]
-		var y := 103 if team == 0 else 272
+		var y := 103+team*266
 		var title := "PARTY" if team == 0 else "ENEMIES"
 		caption(board,"%s     %d / %d" % [title,roster.size(),Setup.CAPACITY[team]],Rect2(44,y,175,32),MINT if team == 0 else ROSE)
 		var add := button(board,"Add%d" % team,"+ Add unit",Rect2(513,y,123,32),_add.bind(team))
 		add.disabled = roster.size() >= Setup.CAPACITY[team]
 		for i in Setup.CAPACITY[team]:
-			var rect := Rect2(44+(i%3)*200,y+43+floori(i/3.0)*107,192,99)
+			var rect := Rect2(44+(i%3)*200,y+40+floori(i/3.0)*74,192,68)
 			if i >= roster.size():
 				var blank := button(board,"Empty%d_%d" % [team,i],"+",rect,_add.bind(team))
 				blank.tooltip_text = "Append to the formation"
@@ -191,13 +213,13 @@ func _formation() -> void:
 			actor.enemy = team == 1
 			actor.profile = unit.appearance
 			actor.weapon = setup.weapons[data.weapon]
-			actor.position = Vector2(37,84)
-			actor.scale = Vector2.ONE*(0.37 if unit.primary else 0.27)
+			actor.position = Vector2(30,59)
+			actor.scale = Vector2.ONE*(0.30 if unit.primary else 0.23)
 			card.add_child(actor)
-			caption(card,"%02d   ·   Lv %d" % [i+1,data.level],Rect2(71,9,114,23),GOLD,13)
-			var name_label := caption(card,unit.title,Rect2(71,32,116,26),IVORY,14)
+			caption(card,"%02d   ·   Lv %d" % [i+1,data.level],Rect2(57,3,127,20),GOLD,13)
+			var name_label := caption(card,unit.title,Rect2(57,22,127,23),IVORY,14)
 			name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			caption(card,"%d%% HP" % data.hp,Rect2(71,60,113,23),MINT,14)
+			caption(card,"%d%% HP" % data.hp,Rect2(57,44,126,20),MINT,13)
 	caption(board,"Drag to swap slots. Slot 1 leads each side.",Rect2(44,635,570,22),MUTED,14)
 
 
@@ -235,6 +257,24 @@ func _remove() -> void:
 		_select(side,mini(selected,roster.size()-1))
 
 
+func _duplicate_unit() -> void:
+	var roster: Array = setup.teams[side]
+	if roster.size() >= Setup.CAPACITY[side]: return
+	roster.append(roster[selected].duplicate(true))
+	_select(side,roster.size()-1)
+
+
+func _promote(slot: int) -> void:
+	var order: Array = setup.teams[side][selected].skills
+	var previous := slot-1
+	while previous > 0 and not order[previous]:
+		previous -= 1
+	var skill = order[slot]
+	order[slot] = order[previous]
+	order[previous] = skill
+	_refresh()
+
+
 func _number(data: Dictionary, key: String, title: String, x: int, y: int, width: int, minimum: int, maximum: int) -> void:
 	caption(inspector,title,Rect2(x,y,width,23),MUTED,14)
 	var box_input := SpinBox.new()
@@ -269,6 +309,9 @@ func _details(data: Dictionary) -> void:
 	var unit: CombatantDefinition = setup.units[data.id]
 	var title := "Party" if side == 0 else "Enemy"
 	caption(inspector,"%s   /   Slot %d" % [title,selected+1],Rect2(694,103,330,34),GOLD,21,true)
+	var copy := button(inspector,"Duplicate","Duplicate",Rect2(990,104,125,32),_duplicate_unit)
+	copy.disabled = setup.teams[side].size() >= Setup.CAPACITY[side]
+	copy.tooltip_text = "Copy this unit, including skills, ranks and overrides, to the next open slot."
 	var remove := button(inspector,"Remove","Remove",Rect2(1125,104,110,32),_remove)
 	remove.disabled = setup.teams[side].size() == 1
 	var ids := setup.units.keys()
@@ -314,16 +357,40 @@ func _details(data: Dictionary) -> void:
 		var x := 694+floori(slot/4.0)*275
 		var y := 417+(slot%4)*44
 		caption(inspector,str(slot+1),Rect2(x,y,22,36),MUTED)
-		var picker := _picker(inspector,"Skill%d" % slot,x+23,y,240,names,choices.find(id)+1,func(i):
+		var picker := _picker(inspector,"Skill%d" % slot,x+23,y,203,names,choices.find(id)+1,func(i):
 			data.skills[slot] = choices[i-1] if i else ""
 			_refresh()
 		)
 		picker.tooltip_text = setup.restriction(data,id)
 		if picker.tooltip_text:
 			picker.add_theme_color_override("font_color",ROSE)
+		var up := button(inspector,"Promote%d" % slot,"↑",Rect2(x+231,y,32,36),_promote.bind(slot))
+		up.disabled = slot == 0 or id.is_empty()
+		up.tooltip_text = "Move this skill ahead of the previous priority."
 	_flag(data,"invincible","Invincible",694,145)
 	_flag(data,"unlimited","Infinite resources",849,196)
 	_flag(data,"instant","No cooldowns",1055,180)
+
+
+func _quick_test() -> void:
+	if battle or report or quick.disabled: return
+	editor.hide()
+	report = QuickTest.new()
+	report.position = editor.position
+	report.finished.connect(func(result): last_test = result)
+	report.closed.connect(_close_report)
+	add_child(report)
+	report.run(setup,last_test)
+	queue_redraw()
+
+
+func _close_report(watch := false) -> void:
+	remove_child(report)
+	report.queue_free()
+	report = null
+	editor.show()
+	queue_redraw()
+	if watch: _start()
 
 
 func _start() -> void:
@@ -353,4 +420,7 @@ func _return_to_setup() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not battle and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		closed.emit()
+		if report:
+			_close_report()
+		else:
+			closed.emit()

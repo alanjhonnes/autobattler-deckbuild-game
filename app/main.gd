@@ -121,6 +121,10 @@ func show_menu() -> void:
 	menu.can_resume = suspended != null or checkpoint != null
 	menu.resume.connect(_resume)
 	menu.expedition.connect(_expedition)
+	menu.story.connect(_story)
+	menu.story_active = story != null and not story.data.is_empty()
+	if not story and save_path:
+		menu.story_active = FileAccess.file_exists(save_path+".story") or FileAccess.file_exists(save_path+".story.bak")
 	menu.expedition_active = expedition_screen != null
 	if save_path and not expedition_screen:
 		for suffix in [".expedition",".expedition.bak"]:
@@ -165,6 +169,22 @@ func _show_arena_viewer() -> void:
 	var viewer = load("res://app/dev/arena_viewer.gd").new()
 	viewer.closed.connect(show_menu)
 	_show(viewer)
+
+
+const Campaign = preload("res://story/campaign.gd")
+var story: Campaign
+
+func _story() -> void:
+	var page := preload("res://app/story/controller.gd").new()
+	if not story:
+		story = Campaign.new()
+		if not story.load_slot(save_path+".story" if save_path else ""):
+			page.invalid = true
+			story = null
+	page.game = story
+	page.speed = speed
+	page.menu.connect(show_menu)
+	_show(page)
 
 
 func _expedition() -> void:
@@ -230,15 +250,16 @@ func _select(hero: String) -> void:
 
 func start_battle() -> void:
 	_open_run(Adventure.new(setup))
-	_checkpoint(screen.adventure)
+	_checkpoint(screen.session.run)
 
 
 func _open_run(run_state: Adventure) -> void:
 	_discard_suspended()
 	var arena := BATTLE.instantiate()
-	arena.adventure = run_state
+	var session := preload("res://app/adventure_session.gd").new(run_state)
+	arena.session = session
 	arena.knowledge = knowledge
-	arena.checkpoint.connect(_checkpoint)
+	session.checkpoint.connect(_checkpoint)
 	arena.last_results = last_results
 	arena.edit_party.connect(_leave_battle)
 	arena.edit_party.connect(show_party)

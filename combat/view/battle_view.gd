@@ -11,9 +11,9 @@ var cursor := 0
 var state: BattleState
 var scroll := 0
 var previous: Dictionary
-const Adventure = preload("res://party/adventure.gd")
-var adventure: Adventure
-var expedition := false
+var enemy_level := 1
+var progress_info := {}
+var banner := ""
 var reward_text := ""
 var save_error := false
 var stage_index := 0
@@ -60,8 +60,9 @@ func _layout() -> void:
 	header_zoom = header/76.
 	notice_icon.scale = Vector2.ONE*.73*header_zoom
 	notice_icon.position = Vector2(381+(size.x/header_zoom-1280)*.46,21)*header_zoom
-	var ui := minf((size.y-header)/660.,size.x/1280.)
-	var height := size.y-header-roundf(100*ui)
+	var meter: int = $Performance.meter_height()
+	var ui := minf((size.y-header)/(560.+meter),size.x/1280.)
+	var height := size.y-header-roundf(meter*ui)
 	var field := Rect2(0,header,size.x,height)
 	$Arena.fit(field)
 	var zoom: float = $Arena.zoom
@@ -159,8 +160,8 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	for unit in state.units:
 		var card := CARD.instantiate()
 		$Units.add_child(card)
-		card.grid = unit.hostile and enemies > 3
-		card.compact = unit.hostile and enemies > 1
+		card.grid = enemies > 3 if unit.hostile else state.party_size > 3
+		card.compact = (unit.hostile and enemies > 1) or card.grid
 		var color: Color = unit.definition.appearance.tint if unit.definition.appearance else (PURPLE if unit.hostile else GOLD)
 		tints.append(color)
 		$Field/Actors.add_child(card.actor)
@@ -222,7 +223,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _rows() -> int:
-	return 3 if not state.outcome else 4
+	return (3 if not state.outcome else 4) + floori(($Performance.meter_height()-100)/22.0)
 
 
 func _description(event: BattleEvent) -> String:
@@ -299,14 +300,17 @@ func _result() -> void:
 			else:
 				title = "Route complete"
 				note = "%d victories   ·   R to restart" % stage_count
-		if expedition:
+		if banner:
 			if state.outcome == "Defeat":
-				note = "Expedition ended"
+				note = banner.capitalize() + " ended"
 			elif next_title:
 				title = "Fight cleared"
 			else:
 				title = "Location cleared"
 				note = "%d fights won" % stage_count
+		if banner and reward_text:
+			title = state.outcome
+			note = reward_text
 		$Result.label(422,126,title,32,GOLD,true,436,HORIZONTAL_ALIGNMENT_CENTER)
 		$Result.label(422,155,note,15,IVORY,false,436,HORIZONTAL_ALIGNMENT_CENTER)
 		if previous:
@@ -349,22 +353,20 @@ func _draw() -> void:
 	label(86,35,state.title,24,IVORY,true)
 	var phase := "APPROACHING" if walking else "ENCOUNTER"
 	var caption := "%s   %d / %d" % [phase,stage_index+1,stage_count] if stage_count else "P R A C T I C E"
-	if expedition:
-		caption = "EXPEDITION   ·   %s   %d / %d" % ["APPROACHING" if walking else "FIGHT",stage_index+1,stage_count]
+	if banner:
+		caption = "%s   ·   %s   %d / %d" % [banner,"APPROACHING" if walking else "FIGHT",stage_index+1,stage_count]
 	label(87,57,caption,12,GOLD)
 	var hint := "Click an enemy to focus"
 	if state.focus_id >= 0:
 		hint = "Focus  ·  " + state.units[state.focus_id].display_name + "   ×"
 	var info_x := roundf(365+(head_width-1280)*.46)
-	focus_bounds = Rect2(info_x-4,38 if adventure else 14,270,36)
-	if adventure:
-		var level := adventure.party.level
-		var base: int = Adventure.TABLE.thresholds[level-1]
-		var goal: int = Adventure.TABLE.thresholds[level] - base if level < Adventure.TABLE.max_level else 0
-		var progress := "%d / %d XP" % [adventure.xp - base,goal] if goal else "MAX"
-		var points := 0
-		for build in adventure.party.builds.values():
-			points += build.remaining()
+	focus_bounds = Rect2(info_x-4,38 if progress_info else 14,270,36)
+	if progress_info:
+		var level: int = progress_info.level
+		var goal: int = progress_info.goal
+		var earned: int = progress_info.progress
+		var points: int = progress_info.points
+		var progress := "%d / %d XP" % [earned,goal] if goal else "MAX"
 		if discoveries:
 			var skill := discoveries[0]
 			var color := discovery_tints[0]
@@ -373,11 +375,11 @@ func _draw() -> void:
 		else:
 			label(info_x,23,"Lv %d    %s    ·    %d pts" % [level,progress,points],14,GOLD)
 			box(info_x,31,239,4,LINE)
-			box(info_x,31,239 * (float(adventure.xp-base)/goal if goal else 1.0),4,MINT)
+			box(info_x,31,239 * (float(earned)/goal if goal else 1.0),4,MINT)
 		var message := reward_text if reward_text else hint
 		label(info_x,58,"Save failed" if save_error else message,14,ROSE if save_error else MINT)
-		label(235,57,"ENEMY LV  %d" % adventure.fights[stage_index].enemy_level,12,PURPLE)
-	elif expedition:
+		label(235,57,"ENEMY LV  %d" % enemy_level,12,PURPLE)
+	elif banner:
 		_fight_progress(head_width-568)
 		if discoveries:
 			label(info_x+38,15,"NEW SKILL DISCOVERED",11,discovery_tints[0])
@@ -389,7 +391,7 @@ func _draw() -> void:
 	elif not state.outcome:
 		label(info_x,45,hint,15,MINT if state.focus_id >= 0 else MUTED)
 	var seconds := state.tick / BattleState.HZ
-	var clock_x := head_width-(414 if expedition else 661)
+	var clock_x := head_width-(414 if banner else 661)
 	if state.outcome:
 		label(clock_x,46,"%.2f s" % (float(state.tick)/BattleState.HZ),16,IVORY)
 	else:

@@ -157,13 +157,13 @@ static func _arena(key: String, kind: String) -> Resource:
 func _battle() -> void:
 	ui.hide()
 	fight = BATTLE.instantiate()
-	fight.expedition_party = game.party
+	fight.session = preload("res://app/expedition_session.gd").new(game.party)
 	fight.route = game.combat_route(game.node)
 	fight.preview_arena = _arena(game.commitment.arena,game.world.sites[game.node].kind)
 	fight.knowledge = knowledge
 	fight.open_menu.connect(menu.emit)
-	fight.expedition_discovery.connect(_discover)
-	fight.expedition_result.connect(_result)
+	fight.session.discovered.connect(_discover)
+	fight.session.completed.connect(_result)
 	add_child(fight)
 	fight.set_speed(speed)
 

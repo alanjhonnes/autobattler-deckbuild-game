@@ -13,6 +13,12 @@ var panel_width := 1280.
 var showing_log := false
 
 
+func meter_height() -> int:
+	if not state or state.party_size <= 4:
+		return 100
+	return 100+19*(state.party_size-3)
+
+
 func _right(index: int) -> float:
 	return RIGHT[index]+(panel_width-1280)*(index+1)/HEADERS.size()
 var toggle: Button
@@ -65,14 +71,18 @@ func _draw() -> void:
 	UnitStats.draw(self,"DPS",_right(0)-52,header-15,18)
 	for i in HEADERS.size():
 		label(_right(i)-94,header,HEADERS[i],14,MUTED,false,94,HORIZONTAL_ALIGNMENT_RIGHT)
+	var spacing := mini(19,(meter_height()-40)/metrics.heroes.size())
 	for i in metrics.heroes.size():
-		var baseline := header + (i+1)*19
+		var baseline := header + (i+1)*spacing
 		if i%2 == 0:
-			box(182,baseline-16,panel_width-207,19,PANEL)
-		_row(state.units[i].display_name,metrics.heroes[i],colors[i],baseline)
+			box(182,baseline-spacing+3,panel_width-207,spacing,PANEL)
+		var title := state.units[i].display_name
+		if state.party_size > 4:
+			title = "%d  %s" % [i+1,title]
+		_row(title,metrics.heroes[i],colors[i],baseline)
 	if final:
-		box(182,78,panel_width-207,1,LINE)
-		_row("Team",metrics.team,GOLD,94)
+		box(182,meter_height()-22,panel_width-207,1,LINE)
+		_row("Team",metrics.team,GOLD,meter_height()-6)
 
 
 func _row(title: String, totals: Metrics.Totals, tint: Color, y: int) -> void:

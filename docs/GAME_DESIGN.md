@@ -8,6 +8,20 @@ Create one starting unit, then build a party of up to three units whose skills c
 
 The core is a multi-member party autobattler against enemies, presented on a 2.5D stage with the party on the left and enemies on the right. The systems, counts, and names below are working proposals for the first playable version.
 
+## Story mode · confirmed decisions
+
+Each mode chooses its own progression, encounters and rewards. In Story mode, start in a village with one character. Accept a quest to clear the road, win a solo fight in the grasslands, then return for a companion and buy a skill. Field two heroes in the next mission.
+
+Travel on a world map and revisit earlier areas. Locations can offer repeatable fights, consecutive dungeon encounters or a scripted boss. A mission sets the active party limit directly. A larger mission can field everyone recruited so far. The three-person limit in the older proposals below does not apply to Story.
+
+Recruit through quests, exploration, village opportunities and milestones. Each companion starts at a level suited to their region. All deployed heroes earn XP on victory, including fallen heroes. Reserves earn none. The catch-up bonus uses both roster and enemy levels. A trainer purchase permanently unlocks a skill for every eligible party member, including future recruits.
+
+Award battle rewards immediately and quest rewards once on completion. On defeat, keep previous rewards, reset the dungeon and return to the village. Village recovery is free and complete. An interruption restarts the unfinished battle from its starting state.
+
+### Greenvale playtest settings
+
+The first region tests a village, two hunting areas, a five-fight mine and a keep. The current prices, XP rates, automatic attribute spending, between-fight health floor and party limits are tuning choices for playtesting. Compare the first meaningful upgrade in each mode, then check whether a dungeon defeat encourages a new formation or repeated easy fights.
+
 ## Expedition · confirmed prototype decisions
 
 Expedition is a separate mode. Adventure keeps its 80-fight route. These decisions govern Expedition where older proposals below differ.

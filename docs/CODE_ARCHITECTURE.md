@@ -96,9 +96,21 @@ BattleView manages cards, log scrolling, telegraphs, selection, results and scen
 
 The [shared arena](../combat/view/arena.gd) owns the camera, formation projection, ground plane and spell lights. Battle selects a presentation resource using the one-based fight number. The mounted scene stays in place across matching fights. Switching levels replaces its geometry and ambient settings before the walk begins. The saved completed count determines the destination on resume. See [arena authoring](CONTENT_AUTHORING.md#arenas).
 
+## Mode integration
+
+[BattleSession](../app/battle_session.gd) supplies an ordered route, initial stage, header and supported controls. The default session runs practice battles. A mode can override `current` to refresh a fight, `prepare` to apply resources and `finish` to resolve an outcome. Returning true advances within the shared battle screen. Returning false stops playback so the controller can present its own next action. The simulation receives a normal EncounterDefinition throughout.
+
+[Adventure](../app/adventure_session.gd) checkpoints each result and supplies a camp intermission. [Expedition](../app/expedition_session.gd) keeps the sequence in one session and reports defeat or the final victory to the controller. [Story](../app/story/session.gd) runs one fight per session so each win can commit rewards and the next fight together.
+
+### Story
+
+Choose **Story mode** from the main menu. [Campaign](../story/campaign.gd) owns a separate versioned `.story` file and backup. It keeps stable character IDs, ordered deployment, personal XP and skill bars, shared learned skills, gold, quest claims and completed locations. The encounter builder uses PartySetup.combatant and creates distinct bindings for each equipped skill. Equipment and attribute ranks are derived from profession and level in this prototype.
+
+[Greenvale](../content/story/greenvale.gd) defines locations, enemies, levels, mission limits, recruits and rewards. Set a mission limit to override the regional default. The [controller](../app/story/controller.gd) hosts the village, map, deployment, party and trainer screens. Committing a fight saves the generated enemies and attempt number. On resume, the same attempt starts from its original resources. Only the current attempt can grant rewards. Failed writes block advancement until retry.
+
 ## Adventure and persistence
 
-Main injects Adventure into Battle. Adventure owns the starting setup, current builds, completed count, XP, camps and carried resources. Routes fix enemy levels at departure. Each finished stage is accepted once. Ordinary victories preserve HP, energy, adrenaline and cooldowns by instance/binding identity. Level gains preserve missing HP on living heroes; fallen heroes stay down until camp.
+Main supplies an Adventure session to Battle. Adventure owns the starting setup, current builds, completed count, XP, camps and carried resources. Routes fix enemy levels at departure. Each finished stage is accepted once. Ordinary victories preserve HP, energy, adrenaline and cooldowns by instance/binding identity. Level gains preserve missing HP on living heroes. Fallen heroes stay down until camp.
 
 Camp restores resources through fresh combat-state initialization. Temporary effects and enemy state remain local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
 
@@ -132,6 +144,8 @@ Run from the project root with Godot 4.8's console executable.
 $godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe'
 & $godot --path . --headless --editor --import --quit
 & $godot --path . --headless --script tests/run_tests.gd
+& $godot --path . --headless --script tests/run_tests.gd -- --suite=story
+& $godot --path . --headless --script tests/story_scene_test.gd
 & $godot --path . --headless --script tests/battle_scene_test.gd
 & $godot --path . --headless --script tests/menu_test.gd
 & $godot --path . --headless --script tests/inspection_test.gd

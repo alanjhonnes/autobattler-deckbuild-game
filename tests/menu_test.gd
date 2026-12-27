@@ -256,17 +256,17 @@ func run() -> void:
 	fresh.screen.get_node("Buttons/Resume").pressed.emit()
 	var restored = fresh.screen
 	restored.set_process(false)
-	check(restored.stage == 1 and restored.adventure.xp == 500,"resume after closing")
+	check(restored.stage == 1 and restored.session.run.xp == 500,"resume after closing")
 	restored._process(800)
-	print("Default wins ",restored.adventure.completed, " result ",restored.battle.state.outcome)
-	check(restored.camp != null and restored.adventure.completed == 10,"default party reaches camp")
+	print("Default wins ",restored.session.run.completed, " result ",restored.battle.state.outcome)
+	check(restored.camp != null and restored.session.run.completed == 10,"default party reaches camp")
 	if restored.camp:
 		var pending = load("res://app/main.tscn").instantiate()
 		pending.save_path = main.save_path
 		fresh.hide()
 		root.add_child(pending)
 		pending.screen.get_node("Buttons/Resume").pressed.emit()
-		check(pending.screen.camp != null and pending.screen.adventure.completed == 10, "reopen pending camp")
+		check(pending.screen.camp != null and pending.screen.session.run.completed == 10, "reopen pending camp")
 		fresh.queue_free()
 		fresh = pending
 		restored = fresh.screen
@@ -274,7 +274,7 @@ func run() -> void:
 		restored.camp.content.get_node("Raise0").pressed.emit()
 		await capture("camp")
 		restored.camp.get_node("Continue").pressed.emit()
-		check(restored.stage == 10 and restored.adventure.party.builds.Warrior.remaining() == 24,"spend and continue")
+		check(restored.stage == 10 and restored.session.run.party.builds.Warrior.remaining() == 24,"spend and continue")
 		await capture("after_camp")
 	var store = preload("res://app/save_store.gd")
 	var saved_run: Dictionary = store.read(main.run_path)

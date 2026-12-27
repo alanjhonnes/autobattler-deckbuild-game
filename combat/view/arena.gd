@@ -152,6 +152,8 @@ func present(clock: float, count: int) -> void:
 
 func formation(state: BattleState) -> Array[Vector2]:
 	var party := Array(layout.party_ranks).slice(0, state.party_size)
+	while party.size() < state.party_size:
+		party.append(Rank.MIDDLE)
 	var result := side(party, false)
 	var ranks := []
 	for i in range(state.party_size, state.units.size()):

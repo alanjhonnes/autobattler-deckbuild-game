@@ -84,8 +84,12 @@ func attributes() -> PackedStringArray:
 
 
 func remaining() -> int:
+	return _remaining(ranks)
+
+
+func _remaining(allocation: Dictionary) -> int:
 	var points: int = TABLE.budgets[level - 1]
-	for rank in ranks.values():
+	for rank in allocation.values():
 		for i in int(rank):
 			points -= TABLE.prices[i]
 	return points
@@ -121,14 +125,21 @@ func restore(data: Variant) -> bool:
 	var weapon = data.get("weapon")
 	if not weapon is String or not equip_weapon(weapon):
 		return false
-	var saved = data.get("attributes", {})
+	return restore_ranks(data.attributes)
+
+
+func restore_ranks(saved: Variant) -> bool:
 	if not saved is Dictionary:
 		return false
+	var restored := {}
 	for key in saved:
 		var value = saved[key]
 		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value < 0 or value > MAX_RANK or int(value) != value:
 			return false
 		if key not in attributes():
 			return false
-		ranks[key] = int(value)
-	return remaining() >= 0
+		restored[key] = int(value)
+	if _remaining(restored) < 0:
+		return false
+	ranks = restored
+	return true

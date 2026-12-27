@@ -219,8 +219,11 @@ func _draw() -> void:
 	if hint:
 		label(182,17,hint,14,tint,false,720)
 		return
-	var energy_x := 192 + ThemeDB.fallback_font.get_string_size(hero.display_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-	label(182,17,hero.display_name,14,MUTED)
+	var selected_name := hero.display_name
+	if state.party_size > 4:
+		selected_name = "%d  %s" % [hero.id+1,selected_name]
+	var energy_x := 192 + ThemeDB.fallback_font.get_string_size(selected_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	label(182,17,selected_name,14,MUTED)
 	UnitStats.draw(self,"Energy",energy_x,1,20)
-	hint = "%d/%d EN      Click a hero for skills   ·   F1–F3 select   ·   1–9 activate" % [floori(hero.energy),hero.max_energy]
+	hint = "%d/%d EN      Click a hero for skills   ·   %s select   ·   1–9 activate" % [floori(hero.energy),hero.max_energy,"F1" if state.party_size==1 else "F1–F%d" % mini(9,state.party_size)]
 	label(energy_x+22,17,hint,14,MUTED,false,880-energy_x)

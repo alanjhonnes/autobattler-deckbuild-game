@@ -252,7 +252,7 @@ func _revival() -> void:
 	check(field.lit == 1 and field.lights[0].color == field.SOUL,"fallen hero emits soul light")
 	await process_frame
 	state.outcome = "Victory"
-	scene.expedition_party = preload("res://expedition/party.gd").new()
+	scene.session = preload("res://app/expedition_session.gd").new(preload("res://expedition/party.gd").new())
 	scene.route.assign([scene.encounter,scene.encounter])
 	scene.stage = 1
 	scene._load_stage()

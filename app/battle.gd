@@ -6,16 +6,11 @@ var tips := Inspect.new()
 signal edit_party
 signal battle_created(state: BattleState)
 signal open_menu
-signal checkpoint(run_state)
-signal expedition_result(state: BattleState)
-signal expedition_discovery(id: StringName)
-var expedition_party: RefCounted
-const Adventure = preload("res://party/adventure.gd")
-const Camp = preload("res://app/camp.gd")
+const Session = preload("res://app/battle_session.gd")
+var session: Session = Session.new()
 const Knowledge = preload("res://app/skill_knowledge.gd")
 var knowledge: Knowledge
-var adventure: Adventure
-var camp: Camp
+var camp: Control
 var save_error := false:
 	set(value):
 		save_error = value
@@ -29,10 +24,14 @@ const ArenaDefinition = preload("res://combat/view/arena_definition.gd")
 const ArenaRange = preload("res://combat/view/arena_range.gd")
 @export var arena_ranges: Array[ArenaRange] = [preload("res://content/arenas/opening.tres")]
 const RECAP_SECONDS := 1.5
+const ContinueButton = preload("res://app/continue_button.gd")
+var continue_button := ContinueButton.new()
 const WALK_SECONDS := 3.0
 var route: Array[EncounterDefinition] = []
 var stage := 0
-var recap_left := 0.0
+var recap_left: float:
+	get: return continue_button.remaining
+	set(value): continue_button.remaining = value
 var walk_left := 0.0
 var last_results := {}
 var battle: BattleSimulation
@@ -47,44 +46,51 @@ func _ready() -> void:
 	resized.connect(_layout_header)
 	_layout_header()
 	add_child(tips)
+	continue_button.name = "RecapContinue"
+	add_child(continue_button)
+	continue_button.set_anchors_preset(PRESET_CENTER)
+	continue_button.offset_left = -135
+	continue_button.offset_right = 135
+	continue_button.offset_top = 85
+	continue_button.offset_bottom = 131
+	continue_button.text = "Continue"
+	continue_button.pressed.connect(_advance_recap)
 	_button("Menu", 87, open_menu.emit)
-	if not expedition_party:
+	if session.allow_party:
 		_button("Party", 94, edit_party.emit)
 	pause_button = _button("Pause", 109, _pause)
 	speed_button = _button("1×", 73, _speed)
-	if not expedition_party:
+	if session.allow_restart:
 		_button("Restart", 125, restart, true)
-	else:
-		$BattleView.expedition = true
+	$BattleView.banner = session.banner
 	$BattleView.focus_requested.connect(_focus)
 	orders.requested.connect(_request)
 	orders.cancelled.connect(_cancel_order)
-	if adventure:
-		route = adventure.fights
-		stage = adventure.completed
-		_load_stage()
-		if adventure.at_camp:
-			_open_camp()
-	else:
-		restart()
+	if session.route:
+		route = session.route
+	stage = session.start
+	_load_stage()
+	_open_intermission()
 
 
 func _layout_header() -> void:
 	var zoom: float = $BattleView.header_zoom
 	$Controls.scale = Vector2.ONE*zoom
-	var width := 293.0 if expedition_party else 540.0
+	var width := 293.0 + (104 if session.allow_party else 0) + (143 if session.allow_restart else 0)
 	$Controls.size.x = width
 	$Controls.position = Vector2(size.x-(width+25)*zoom,17*zoom)
 
 
-func _open_camp() -> void:
+func _open_intermission() -> bool:
+	camp = session.intermission()
+	if not camp:
+		return false
 	tips.reset()
 	tips.process_mode = Node.PROCESS_MODE_DISABLED
-	camp = Camp.new()
-	camp.run_state = adventure
-	camp.confirmed.connect(_continue)
-	camp.menu.connect(open_menu.emit)
+	camp.connect("confirmed",_continue)
+	camp.connect("menu",open_menu.emit)
 	add_child(camp)
+	return true
 
 
 func _continue() -> void:
@@ -92,9 +98,7 @@ func _continue() -> void:
 	camp.queue_free()
 	camp = null
 	tips.process_mode = Node.PROCESS_MODE_INHERIT
-	adventure.at_camp = false
-	checkpoint.emit(adventure)
-	stage = adventure.completed
+	stage = session.resume()
 	_load_stage()
 	walk_left = WALK_SECONDS
 	$BattleView.travel(0.0)
@@ -141,12 +145,11 @@ func can_resume() -> bool:
 
 
 func restart() -> void:
-	if expedition_party and battle:
+	if not session.allow_restart and battle:
 		return
-	if adventure:
-		adventure.restart()
-		route = adventure.fights
-		checkpoint.emit(adventure)
+	session.route = route
+	session.restart()
+	route = session.route
 	stage = 0
 	_load_stage()
 
@@ -162,38 +165,33 @@ func _arena_for(fight: int) -> ArenaDefinition:
 
 func _load_stage() -> void:
 	recap_left = 0.0
+	continue_button.hide()
 	walk_left = 0.0
-	if adventure:
-		encounter = adventure.current()
-	elif route:
-		encounter = route[stage]
+	session.route = route
+	session.reward = ""
+	session.next_label = ""
+	if route:
+		encounter = session.current(stage)
 	var selection: int = orders.hero.id if stage > 0 and orders.hero else 0
 	var keep_log: bool = stage > 0 and $BattleView/Performance.showing_log
 	paused = false
 	pause_button.text = "Pause"
 	pause_button.disabled = false
-	var previous := battle.state if stage > 0 and not adventure else null
+	var previous := battle.state if stage > 0 and battle else null
 	battle = BattleSimulation.new(encounter,PriorityAI.new())
 	battle_created.emit(battle.state)
-	if expedition_party:
-		if previous:
-			expedition_party.carry_between_fights(battle.state,previous)
-		else:
-			expedition_party.apply(battle.state)
-	if knowledge:
-		battle.skill_resolved.connect(_resolved)
-	if adventure:
-		adventure.apply_resources(battle.state)
-		$BattleView.adventure = adventure
-		$BattleView.reward_text = ""
-	elif previous and not expedition_party:
-		battle.state.carry_party_from(previous)
+	session.prepare(battle.state,previous)
+	battle.skill_resolved.connect(_resolved)
+	$BattleView.progress_info = session.header()
+	$BattleView.reward_text = ""
+	$BattleView.enemy_level = encounter.enemy_level
 	$BattleView.set_stage(stage,route,_arena_for(stage+1) if route else preview_arena)
+	if session.display_count:
+		$BattleView.stage_index = session.display_index
+		$BattleView.stage_count = session.display_count
 	$BattleView.bind(battle.state, last_results.get(encounter.id, {}))
-	if expedition_party:
-		$BattleView/Field.revive(previous.fallen_heroes() if previous else expedition_party.fallen)
-	elif adventure and not adventure.at_camp:
-		$BattleView/Field.revive(adventure.fallen)
+	if session.fallen:
+		$BattleView/Field.revive(session.fallen)
 	orders.select_hero(selection)
 	if keep_log:
 		$BattleView/Performance.switch_mode()
@@ -201,9 +199,9 @@ func _load_stage() -> void:
 
 
 func _resolved(actor_id: int, id: StringName) -> void:
-	if expedition_party and actor_id < battle.state.party_size:
-		expedition_discovery.emit(id)
-	if actor_id < battle.state.party_size and knowledge.discover(id):
+	if actor_id < battle.state.party_size:
+		session.discovered.emit(id)
+	if actor_id < battle.state.party_size and knowledge and knowledge.discover(id):
 		var skill := knowledge.entries[id].skill
 		var template: CombatantDefinition = knowledge.catalog.playable().get(knowledge.group(skill))
 		$BattleView.notify_discovery(skill,template.appearance.tint if template else Color("efc37b"))
@@ -244,7 +242,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		match event.keycode:
-			KEY_F1, KEY_F2, KEY_F3:
+			KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9:
+				if event.keycode - KEY_F1 >= battle.state.party_size:
+					return
 				orders.select_hero(event.keycode - KEY_F1)
 			KEY_M:
 				$BattleView/Performance.switch_mode()
@@ -257,6 +257,17 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _advance_recap() -> void:
+	continue_button.hide()
+	recap_left = 0.0
+	if _open_intermission():
+		return
+	stage += 1
+	_load_stage()
+	walk_left = WALK_SECONDS
+	$BattleView.travel(0.0)
+
+
 func _process(delta: float) -> void:
 	if camp or paused or not is_finite(delta):
 		return
@@ -267,17 +278,14 @@ func _process(delta: float) -> void:
 		return
 	while remaining > 0.0:
 		if recap_left > 0.0:
-			var elapsed := minf(recap_left,remaining)
-			recap_left -= elapsed
+			var elapsed := continue_button.advance(remaining)
+			if elapsed == 0.0:
+				return
 			remaining -= elapsed
 			if recap_left == 0.0:
-				if adventure and adventure.at_camp:
-					_open_camp()
+				_advance_recap()
+				if camp:
 					return
-				stage += 1
-				_load_stage()
-				walk_left = WALK_SECONDS
-				$BattleView.travel(0.0)
 		elif walk_left > 0.0:
 			var elapsed := minf(walk_left,remaining)
 			walk_left -= elapsed
@@ -292,23 +300,15 @@ func _process(delta: float) -> void:
 				return
 			$BattleView.finish(remaining)
 			last_results[encounter.id] = $BattleView/Performance.summary()
-			if expedition_party and (battle.state.outcome != "Victory" or stage + 1 >= route.size()):
-				pause_button.disabled = true
-				expedition_result.emit(battle.state)
+			pause_button.disabled = true
+			var advance := session.finish(stage,battle.state)
+			$BattleView.progress_info = session.header()
+			$BattleView.reward_text = session.reward
+			if session.next_label:
+				$BattleView.next_title = session.next_label
+			$BattleView.queue_redraw()
+			$BattleView/Result.queue_redraw()
+			if not advance:
 				return
-			if adventure:
-				var old := adventure.party.level
-				adventure.resolve(stage,battle.state)
-				checkpoint.emit(adventure)
-				if battle.state.outcome == "Victory":
-					$BattleView.reward_text = "+%d XP" % adventure.reward if adventure.reward else "Max level"
-					if adventure.party.level > old:
-						$BattleView.reward_text += "   ·   Level %d" % adventure.party.level
-					if adventure.at_camp:
-						$BattleView.next_title = "Party camp"
-					$BattleView.queue_redraw()
-					$BattleView/Result.queue_redraw()
-			if battle.state.outcome != "Victory" or stage + 1 >= route.size():
-				pause_button.disabled = true
-				return
-			recap_left = RECAP_SECONDS
+			pause_button.disabled = false
+			continue_button.start(RECAP_SECONDS)

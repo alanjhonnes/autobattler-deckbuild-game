@@ -1,0 +1,317 @@
+extends RefCounted
+
+const Region = preload("res://content/story/greenvale.gd")
+const Setup = preload("res://party/party_setup.gd")
+const Store = preload("res://app/save_store.gd")
+const HERO := "Hero"
+var path := ""
+var data := {}
+var rules := {}
+var templates := Setup.CATALOG.playable()
+var dirty := false
+var recovered := false
+
+func _init() -> void:
+	for rule in Setup.CATALOG.collectibles:
+		rules[String(rule.skill.id)] = rule
+	for unit in templates.values():
+		for rule in unit.priorities:
+			rules.get_or_add(String(rule.skill.id),rule)
+
+func save() -> bool:
+	dirty = not Store.write(path,data,not recovered)
+	if not dirty:
+		recovered = false
+	return not dirty
+
+func load_slot(file: String) -> bool:
+	path = file
+	if file.is_empty():
+		return true
+	for suffix in ["",".bak"]:
+		var candidate := Store.read(file+suffix)
+		if valid(candidate):
+			data = candidate
+			recovered = not suffix.is_empty()
+			return true
+	return not FileAccess.file_exists(file) and not FileAccess.file_exists(file+".bak")
+
+func start(job: String) -> void:
+	if data or job not in Region.STARTERS:
+		return
+	data = {"version":1,"heroes":{},"roster":[],"learned":[],"gold":0,"active":[],"site":"",
+		"attempt":0,"wave":0,"group":[],"vitals":{},"quests":[],"cleared":[],
+		"message":"Speak to the road warden before leaving Greenvale."}
+	_join(HERO,job,1)
+	save()
+
+func _join(id: String, job: String, initial: int) -> void:
+	data.roster.append(id)
+	var bar := []
+	for rule in templates[job].priorities:
+		var key := String(rule.skill.id)
+		if key not in data.learned:
+			data.learned.append(key)
+		bar.append(key)
+	data.heroes[id] = {"job":job,"xp":(initial-1)*Region.LEVEL_XP,"bar":bar,"manual":[],"attributes":{}}
+
+func level(id: String) -> int:
+	return _level_for(data.heroes[id].xp)
+
+func _level_for(xp: int) -> int:
+	return mini(Setup.TABLE.max_level,1+floori(float(xp)/Region.LEVEL_XP))
+
+func _build_for(hero: Dictionary) -> Setup.Build:
+	var build := Setup.Build.new(templates[hero.job].primary)
+	build.level = _level_for(hero.xp)
+	# Older Story saves never stored ranks. Their full level budget is available.
+	if not build.restore_ranks(hero.get("attributes",{})):
+		return null
+	return build
+
+func build_for(id: String) -> Setup.Build:
+	return _build_for(data.heroes[id])
+
+func adjust_attribute(id: String, key: String, step: int) -> bool:
+	if dirty or data.site or id not in data.heroes:
+		return false
+	var build := build_for(id)
+	if not build.adjust(key,step):
+		return false
+	data.heroes[id].attributes = build.ranks
+	save()
+	return true
+
+func eligible(job: String, key: String) -> bool:
+	var unit: CombatantDefinition = templates[job]
+	return rules.has(key) and rules[key].skill.requirement(unit.primary,null,unit.primary.default_weapon).is_empty()
+
+func available(site: String) -> bool:
+	match site:
+		"road": return "accepted" in data.quests
+		"wood": return "returned" in data.quests
+		"mine": return "wood" in data.cleared
+		"keep": return "mine" in data.cleared
+	return false
+
+func quest() -> void:
+	if dirty or data.site:
+		return
+	if "accepted" not in data.quests:
+		data.quests.append("accepted")
+		data.message = "Clear the road in Windward Grasslands, then return to the village."
+	elif "road" in data.cleared and "returned" not in data.quests:
+		data.quests.append("returned")
+		data.gold += Region.QUEST_GOLD
+		_recruit("Mira")
+		data.message = "Road cleared   ·   +%d gold   ·   Mira joined. Train a skill before Alderwood." % Region.QUEST_GOLD
+	elif "wood" in data.cleared and "Rowan" not in data.heroes:
+		_recruit("Rowan")
+	else:
+		return
+	save()
+
+func _recruit(id: String) -> void:
+	var info: Array = Region.COMPANIONS[id]
+	_join(id,info[0],info[1])
+	data.message = id + " joined the party."
+
+func buy(key: String) -> bool:
+	if dirty or data.site or not rules.has(key) or key in data.learned or data.gold < Region.PRICE:
+		return false
+	data.gold -= Region.PRICE
+	data.learned.append(key)
+	data.message = "Learned %s. Equip it in Party." % rules[key].skill.title
+	save()
+	return true
+
+func toggle(id: String, key: String, manual := false) -> void:
+	if dirty or data.site or id not in data.heroes or key not in data.learned:
+		return
+	var hero: Dictionary = data.heroes[id]
+	if not eligible(hero.job,key):
+		return
+	if manual and key in hero.bar:
+		if key in hero.manual:
+			hero.manual.erase(key)
+		else:
+			hero.manual.append(key)
+	elif key in hero.bar:
+		hero.bar.erase(key)
+		hero.manual.erase(key)
+	elif hero.bar.size() < Setup.CATALOG.loadout.active_slots:
+		hero.bar.push_front(key)
+	save()
+
+func deploy(site: String, ids: Array) -> bool:
+	if dirty or data.site or not available(site) or ids.is_empty() or ids.size() > Region.capacity(site):
+		return false
+	for id in ids:
+		if not data.heroes.has(id) or ids.count(id) != 1:
+			return false
+	data.active = ids.duplicate()
+	data.site = site
+	data.wave = 0
+	_lock()
+	save()
+	return true
+
+func _lock() -> void:
+	data.attempt += 1
+	data.group = Region.lineup(data.site,data.wave,randi())
+
+func encounter() -> EncounterDefinition:
+	var site: Dictionary = Region.SITES[data.site]
+	var fight := EncounterDefinition.new()
+	fight.id = StringName("story/%s/%d" % [data.site,data.attempt])
+	fight.block_seed = String(fight.id)
+	fight.title = site.title
+	fight.enemy_level = site.level
+	for id in data.active:
+		fight.party.append(templates[data.heroes[id].job])
+	var setup := Setup.new(fight)
+	fight.party.clear()
+	fight.loadout = setup.policy
+	for i in data.active.size():
+		var id: String = data.active[i]
+		var hero: Dictionary = data.heroes[id]
+		var key := setup.formation[i]
+		setup.builds[key] = build_for(id)
+		setup.bars[key].clear()
+		for skill in hero.bar:
+			var binding := setup.acquire(rules[skill])
+			setup.bars[key].append(binding)
+			if skill in hero.manual:
+				setup.reserved.append(binding)
+		var unit := setup.combatant(key)
+		unit.instance_id = StringName(id)
+		unit.title = hero.job if id == HERO else id
+		fight.party.append(unit)
+	for kind in data.group:
+		var enemy := Region.ENEMIES[kind].duplicate() as CombatantDefinition
+		enemy.max_health = maxi(1,roundi(enemy.max_health*site.power))
+		fight.enemies.append(enemy)
+	return fight
+
+func prepare(state: BattleState) -> void:
+	for i in data.active.size():
+		var saved: Dictionary = data.vitals.get(data.active[i],{})
+		if saved.is_empty():
+			continue
+		var unit := state.units[i]
+		unit.health = int(saved.hp)
+		unit.energy = saved.energy
+		unit.adrenaline = int(saved.adrenaline)
+		for slot in unit.loadout.slots:
+			slot.work_remaining = saved.timers.get(String(slot.binding_id),0)
+
+func _carry(state: BattleState) -> void:
+	for i in data.active.size():
+		var unit := state.units[i]
+		var timers := {}
+		for slot in unit.loadout.slots:
+			timers[String(slot.binding_id)] = slot.work_remaining
+		data.vitals[data.active[i]] = {"hp":maxi(unit.health,ceili(unit.max_health*0.2)),
+			"energy":unit.energy,"adrenaline":unit.adrenaline,"timers":timers}
+
+func resolve(attempt: int, state: BattleState) -> bool:
+	if dirty or not data.site or attempt != data.attempt or not state.outcome:
+		return false
+	if String(state.encounter_id) != "story/%s/%d" % [data.site,attempt]:
+		return false
+	var site: Dictionary = Region.SITES[data.site]
+	if state.outcome == "Victory":
+		var highest := 1
+		for id in data.heroes:
+			highest = maxi(highest,level(id))
+		var gains := []
+		for id in data.active:
+			var xp := Region.gain(site.xp,level(id),highest,site.level)
+			var before := level(id)
+			data.heroes[id].xp += xp
+			gains.append("%s +%d XP%s" % [id,xp," (Lv %d)" % level(id) if level(id)>before else ""])
+		data.gold += site.gold
+		data.message = "+%d gold   ·   " % site.gold + "   ·   ".join(gains)
+		data.wave += 1
+		if data.wave < site.waves.size():
+			_carry(state)
+			_lock()
+			save()
+			return true
+		if data.site not in data.cleared:
+			data.cleared.append(data.site)
+			if data.site == "mine":
+				var report: String = data.message
+				_recruit("Garrick")
+				data.message += "   " + report
+	else:
+		data.message = "Defeat   ·   Back in Greenvale, fully recovered. Earlier rewards kept."
+	data.merge({"site":"","wave":0,"vitals":{},"group":[],"active":[]},true)
+	save()
+	return true
+
+static func _count(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and value >= 0 and value == int(value)
+
+func valid(d: Dictionary) -> bool:
+	if d.get("version") != 1 or not d.get("heroes") is Dictionary or not d.heroes.has(HERO):
+		return false
+	for key in ["wave","attempt","gold"]:
+		if not _count(d.get(key)):
+			return false
+	for key in ["active","learned","group","quests","cleared","roster"]:
+		if not d.get(key) is Array:
+			return false
+	if not d.get("vitals") is Dictionary or not d.get("message") is String or not d.get("site") is String:
+		return false
+	if d.roster.size() != d.heroes.size():
+		return false
+	for key in d.cleared:
+		if not Region.SITES.has(key):
+			return false
+	for key in d.quests:
+		if key not in ["accepted","returned"]:
+			return false
+	for skill in d.learned:
+		if skill not in rules or d.learned.count(skill) != 1:
+			return false
+	for id in d.heroes:
+		if d.roster.count(id) != 1:
+			return false
+		var h = d.heroes[id]
+		if not h is Dictionary or not _count(h.get("xp")) or h.get("job") not in Region.STARTERS:
+			return false
+		if not _build_for(h):
+			return false
+		if id != HERO and (id not in Region.COMPANIONS or Region.COMPANIONS[id][0] != h.job):
+			return false
+		if not h.get("bar") is Array or not h.get("manual") is Array or h.bar.size() > Setup.CATALOG.loadout.active_slots:
+			return false
+		for skill in h.bar:
+			if skill not in d.learned or not eligible(h.job,skill) or h.bar.count(skill) != 1:
+				return false
+		for skill in h.manual:
+			if skill not in h.bar:
+				return false
+	if d.site.is_empty():
+		return d.active.is_empty() and d.vitals.is_empty() and d.group.is_empty() and d.wave == 0
+	if not Region.SITES.has(d.site) or d.active.is_empty():
+		return false
+	var site: Dictionary = Region.SITES[d.site]
+	if d.active.size() > Region.capacity(d.site) or d.wave >= site.waves.size():
+		return false
+	if d.group != Region.lineup(d.site,d.wave,0) and d.group != Region.lineup(d.site,d.wave,1):
+		return false
+	for id in d.active:
+		if not d.heroes.has(id) or d.active.count(id) != 1:
+			return false
+		if d.wave > 0:
+			var vitals = d.vitals.get(id)
+			if not vitals is Dictionary or not vitals.get("timers") is Dictionary:
+				return false
+			if not _count(vitals.get("hp")) or not _count(vitals.get("adrenaline")) or typeof(vitals.get("energy")) not in [TYPE_INT,TYPE_FLOAT]:
+				return false
+			for time in vitals.timers.values():
+				if typeof(time) not in [TYPE_INT,TYPE_FLOAT]:
+					return false
+	return true

@@ -4,7 +4,7 @@ const CATALOG = preload("res://content/catalog.tres")
 const TABLE = preload("res://content/progression.tres")
 const Build = preload("res://party/profession_build.gd")
 const Arena = preload("res://combat/view/arena_definition.gd")
-const CAPACITY := [3,9]
+const CAPACITY := [9,9]
 const SLOTS := 8
 
 var units := {}

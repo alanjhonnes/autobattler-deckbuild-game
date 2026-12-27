@@ -259,6 +259,23 @@ func unequip(id: StringName) -> void:
 		reserved.erase(id)
 
 
+func combatant(hero: String) -> CombatantDefinition:
+	var build := builds[hero]
+	var unit := build.configure(roster[hero])
+	unit.instance_id = StringName(hero)
+	unit.title = hero_name(hero)
+	unit.copy_ids.assign(bars[hero])
+	unit.passive = equipped_passive(hero)
+	var order: Array[SkillRule] = []
+	for id in bars[hero]:
+		var rule := rules[id].duplicate() as SkillRule
+		rule.skill = build.tuned(rule.skill)
+		rule.manual_only = id in reserved
+		order.append(rule)
+	unit.priorities = order
+	return unit
+
+
 func snapshot() -> EncounterDefinition:
 	var result := EncounterDefinition.new()
 	var fight := encounters[encounter_index]
@@ -270,20 +287,7 @@ func snapshot() -> EncounterDefinition:
 	result.scouting_parameters = fight.scouting_parameters
 	result.enemies.assign(fight.enemies)
 	for hero in formation:
-		var build := builds[hero]
-		var unit := build.configure(roster[hero])
-		unit.instance_id = StringName(hero)
-		unit.title = hero_name(hero)
-		unit.copy_ids.assign(bars[hero])
-		unit.passive = equipped_passive(hero)
-		var order: Array[SkillRule] = []
-		for id in bars[hero]:
-			var rule := rules[id].duplicate() as SkillRule
-			rule.skill = build.tuned(rule.skill)
-			rule.manual_only = id in reserved
-			order.append(rule)
-		unit.priorities = order
-		result.party.append(unit)
+		result.party.append(combatant(hero))
 	return result
 
 

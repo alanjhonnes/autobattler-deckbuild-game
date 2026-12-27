@@ -2,6 +2,7 @@ extends RefCounted
 
 const Setup = preload("res://party/party_setup.gd")
 const CATALOG = Setup.CATALOG
+const ACTIVE_LIMIT := 3
 var setup: Setup
 var active: Array[String] = []
 var vitals := {}
@@ -50,7 +51,7 @@ func recruit(id: String) -> void:
 			setup.bars[key].append(setup.acquire(rule))
 	else:
 		setup = next
-	if active.size() < 3:
+	if active.size() < ACTIVE_LIMIT:
 		active.append(key)
 	setup.set_level(1 + xp/100)
 
@@ -81,7 +82,7 @@ func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 		setup.add_starting_passive(school)
 	for i in setup.formation.size():
 		if i > 0 or starter_reward: setup.grant_passive(setup.formation[i])
-	if not setup.restore(data.get("setup"), false) or data.active.size() != mini(3,professions.size()):
+	if not setup.restore(data.get("setup"), false) or data.active.size() != mini(ACTIVE_LIMIT,professions.size()):
 		return false
 	active.clear()
 	for key in data.active:
@@ -125,10 +126,9 @@ func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 	return xp >= 0 and setup.level == mini(20,1 + xp/100)
 
 func deploy(fight: EncounterDefinition) -> void:
-	var snapshot := setup.snapshot()
 	fight.loadout = setup.policy
 	for hero in active:
-		fight.party.append(snapshot.party[setup.formation.find(hero)])
+		fight.party.append(setup.combatant(hero))
 
 func _timer(hero: String, binding: StringName) -> String:
 	return "basic/"+hero if binding == &"basic" else String(binding)
