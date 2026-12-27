@@ -61,6 +61,7 @@ func run() -> void:
 	main.screen.get_node("Buttons/Speed").pressed.emit()
 	var combat_slider = main.screen.find_child("Combat",true,false)
 	combat_slider.value = 42
+	main.screen.find_child("Music",true,false).value = 35
 	check(root.get_node("Feedback").levels.Combat == 42,"live combat slider")
 	root.get_node("Feedback").save_timer.timeout.emit()
 	await capture("options")
@@ -271,6 +272,7 @@ func run() -> void:
 	root.add_child(fresh)
 	fresh.screen.get_node("Buttons/Resume").pressed.emit()
 	check(root.get_node("Feedback").levels.Combat == 42,"volume survives a reload")
+	check(root.get_node("Feedback").levels.Music == 35,"score volume survives a reload")
 	var restored = fresh.screen
 	restored.set_process(false)
 	check(restored.stage == 1 and restored.session.run.xp == 500,"resume after closing")

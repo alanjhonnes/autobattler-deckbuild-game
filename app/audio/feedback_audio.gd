@@ -3,7 +3,7 @@ extends Node
 signal played(cue: StringName)
 signal settings_changed
 
-const DEFAULTS := {"Master":85,"Combat":85,"Interface":80,"Ambience":55,"Rewards":80}
+const DEFAULTS := {"Master":85,"Music":65,"Combat":85,"Interface":80,"Ambience":55,"Rewards":80}
 const LABELS := {"Rewards":"Rewards & Results"}
 const ATTACK_PITCH := {"pitch_variance":.05, "minimum_delta":.02}
 const ACCENT_PITCH := {"pitch_variance":.03, "minimum_delta":.015}
@@ -12,7 +12,7 @@ const GAIN_PITCH := {"pitch_variance":.04, "minimum_delta":.015}
 # Unlisted cues retain their original tuning, even when reusing a player.
 const PITCH_PROFILES := {
 	"blade":ATTACK_PITCH, "bow":ATTACK_PITCH, "heavy":ATTACK_PITCH,
-	"block":ATTACK_PITCH, "cast":ATTACK_PITCH, "heal":ATTACK_PITCH,
+	"block":ATTACK_PITCH, "cast":ATTACK_PITCH, "heal":ATTACK_PITCH, "bolt":ATTACK_PITCH,
 	"interrupt":ACCENT_PITCH, "focus":ACCENT_PITCH, "finish":ACCENT_PITCH,
 	"boss_hit":ACCENT_PITCH, "hover":UI_PITCH, "confirm":UI_PITCH,
 	"back":UI_PITCH, "reject":UI_PITCH, "panel":UI_PITCH,
@@ -20,17 +20,18 @@ const PITCH_PROFILES := {
 }
 # Bus, relative gain in dB. Priority effects have their own playback pool.
 const CUES := {
-	"hover":["Interface",-19], "confirm":["Interface",-12], "back":["Interface",-10],
-	"reject":["Interface",-10], "panel":["Interface",-19],
-	"bow":["Combat",-21], "blade":["Combat",-15], "heavy":["Combat",-17],
-	"block":["Combat",-16], "cast":["Combat",-18], "heal":["Combat",-20],
-	"interrupt":["Combat",-10], "focus":["Combat",-11], "finish":["Combat",-8],
-	"boss_hit":["Combat",-6], "gold":["Rewards",-14], "xp":["Rewards",-21],
-	"level":["Rewards",-15], "learn":["Rewards",-14], "recruit":["Rewards",-16],
-	"victory":["Rewards",-17], "boss_win":["Rewards",-18], "defeat":["Rewards",-17]
+	"hover":["Interface",-23], "confirm":["Interface",-14], "back":["Interface",-15],
+	"reject":["Interface",-14], "panel":["Interface",-23],
+	"bow":["Combat",-14], "blade":["Combat",-15], "heavy":["Combat",-16],
+	"block":["Combat",-17], "cast":["Combat",-16], "heal":["Combat",-20], "bolt":["Combat",-21],
+	"interrupt":["Combat",-9], "focus":["Combat",-13], "finish":["Combat",-9],
+	"boss_hit":["Combat",-7], "gold":["Rewards",-14], "xp":["Rewards",-21],
+	"level":["Rewards",-16], "learn":["Rewards",-15], "recruit":["Rewards",-14],
+	"victory":["Rewards",-18], "boss_win":["Rewards",-13], "defeat":["Rewards",-15]
 }
 const IMPORTANT := ["interrupt","focus","finish","boss_hit","victory","boss_win","defeat"]
 const ENVIRONMENTS := ["night","forest","ashlands","steppe","ruins"]
+const SCORES := ["crossing","siege"]
 # Headless scene tests observe the same requests without starting audio threads.
 var silent := DisplayServer.get_name() == "headless"
 var levels := DEFAULTS.duplicate()
@@ -38,25 +39,30 @@ var streams := {}
 var ordinary: Array[AudioStreamPlayer] = []
 var priority: Array[AudioStreamPlayer] = []
 var loops: Array[AudioStreamPlayer] = []
+var music: Array[AudioStreamPlayer] = []
 var environment := ""
+var score := ""
 var last := {}
 var last_pitch: Dictionary[String, float] = {}
 var rng := RandomNumberGenerator.new()
 var fade: Tween
+var music_fade: Tween
 var save_timer := Timer.new()
 var hover_id := 0
 var specific_frame := -1
 
 func _ready() -> void:
-	for key in CUES.keys()+ENVIRONMENTS:
+	for key in CUES.keys()+ENVIRONMENTS+SCORES+["charge"]:
 		var clip := load("res://assets/audio/%s.wav" % key) as AudioStreamWAV
-		if clip and key in ENVIRONMENTS:
+		if clip and (key in ENVIRONMENTS or key in SCORES or key=="charge"):
 			clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			clip.loop_end = clip.data.size()/2
+			# Loop points are sample frames, independent of channels and compression.
+			clip.loop_end = roundi(clip.get_length()*clip.mix_rate)
 		streams[key] = clip
 	_allocate(ordinary,8)
 	_allocate(priority,2)
 	_allocate(loops,2)
+	_allocate(music,2)
 	save_timer.one_shot = true
 	save_timer.wait_time = .25
 	add_child(save_timer)
@@ -71,7 +77,7 @@ func _allocate(pool: Array[AudioStreamPlayer], count: int) -> void:
 		pool.append(player)
 
 func _exit_tree() -> void:
-	for player in ordinary+priority+loops:
+	for player in ordinary+priority+loops+music:
 		player.stop()
 
 func restore(data: Variant) -> void:
@@ -154,26 +160,36 @@ func stop_combat() -> void:
 			last.erase(key)
 			last_pitch.erase(key)
 
-func ambience(key: String) -> void:
+func ambience(key: String, battle := false) -> void:
 	if key not in ENVIRONMENTS:
 		key = "steppe"
+	var next_score := "siege" if battle else "crossing"
+	if score != next_score:
+		score = next_score
+		music_fade = _crossfade(music,music_fade,score,&"Music",-10. if battle else -12.,1.4)
 	if key == environment:
 		return
 	environment = key
-	if fade:
-		fade.kill()
-	loops.reverse()
-	var incoming := loops[0]
-	var outgoing := loops[1]
-	incoming.bus = &"Ambience"
-	incoming.stream = streams[key]
-	incoming.volume_db = -60
-	if not silent:
-		incoming.play()
-	fade = create_tween().set_parallel()
-	fade.tween_property(incoming,"volume_db",-21.,.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	fade.tween_property(outgoing,"volume_db",-60.,.65)
-	fade.chain().tween_callback(outgoing.stop)
+	fade = _crossfade(loops,fade,key,&"Ambience",-20.,.9)
+
+func _crossfade(pair: Array[AudioStreamPlayer], previous: Tween, key: String,
+		bus: StringName, gain: float, duration: float) -> Tween:
+	if previous:
+		previous.kill()
+	pair.reverse()
+	var incoming := pair[0]
+	var outgoing := pair[1]
+	if not incoming.playing or incoming.stream != streams[key]:
+		incoming.bus = bus
+		incoming.stream = streams[key]
+		incoming.volume_linear = 0.
+		if not silent:
+			incoming.play()
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(incoming,"volume_linear",db_to_linear(gain),duration).set_ease(Tween.EASE_OUT)
+	tween.tween_property(outgoing,"volume_linear",0.,duration).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(outgoing.stop)
+	return tween
 
 # GUI input excludes automatic Continue signals and keyboard focus restoration.
 func _watch(node: Node) -> void:

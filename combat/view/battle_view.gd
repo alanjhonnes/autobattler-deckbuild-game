@@ -1,6 +1,9 @@
 extends "res://combat/view/ink.gd"
 
 @onready var feedback := get_node("/root/Feedback")
+const MAGIC := [&"eclipse",&"flame",&"bolt",&"ward",&"barrier",&"bloom",&"spiral",&"sunrise",&"seal",&"drain",&"sight"]
+var charge_player := AudioStreamPlayer.new()
+var charge_progress := -1.
 
 const CARD := preload("res://combat/view/combatant_view.tscn")
 signal focus_requested(id: int)
@@ -97,6 +100,9 @@ func _layout() -> void:
 
 
 func _ready() -> void:
+	charge_player.bus = &"Combat"
+	charge_player.stream = feedback.streams.charge
+	add_child(charge_player)
 	add_child(notice_icon)
 	notice_icon.mouse_filter = MOUSE_FILTER_IGNORE
 	notice_icon.hide()
@@ -143,6 +149,8 @@ func finish(delta: float) -> void:
 
 
 func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
+	charge_player.stop()
+	charge_progress = -1.
 	previous = last_result
 	for card in cards:
 		$Field/Actors.remove_child(card.actor)
@@ -184,28 +192,46 @@ func bind(battle: BattleState, last_result: Dictionary = {}) -> void:
 	$Result.queue_redraw()
 
 
+# Share one rising hum between simultaneous casters. The visual charges already
+# exclude cancelled, interrupted and completed actions.
+func _sync_charge() -> void:
+	charge_progress = -1.
+	if not state.outcome:
+		for charge in $Field.charges:
+			if charge.casting and charge.style.motif in MAGIC:
+				charge_progress = maxf(charge_progress,charge.progress)
+	if charge_progress < 0.:
+		if charge_player.playing:
+			charge_player.stop()
+		return
+	charge_player.volume_db = lerpf(-23.,-12.,charge_progress)
+	charge_player.pitch_scale = lerpf(.86,1.24,charge_progress)
+	if not feedback.silent and not charge_player.playing:
+		charge_player.play()
+
 func _sound(event: BattleEvent, lethal: bool) -> void:
+	var style: SkillVisual
+	if event.actor_id >= 0 and event.actor_id < $Field.styles.size():
+		style = $Field.styles[event.actor_id].get(event.skill_id)
+	var magic := style != null and style.motif in MAGIC
+	if magic and event.kind in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.PROTECT,BattleEvent.STATUS,BattleEvent.CLEANSE]:
+		var basic := state.units[event.actor_id].definition.basic_attack
+		feedback.play("bolt" if basic and basic.id == event.skill_id else "cast")
 	match event.kind:
 		BattleEvent.INTERRUPT:
 			feedback.play("interrupt")
 		BattleEvent.HEAL:
 			if event.amount > 0:
 				feedback.play("heal")
-		BattleEvent.START:
-			if event.actor_id >= 0 and event.actor_id < state.units.size():
-				var action := state.units[event.actor_id].action
-				if action and action.started == event.tick and action.skill.timing == SkillDefinition.Timing.CAST:
-					feedback.play("cast")
 		BattleEvent.HIT:
 			if lethal:
 				return
 			if event.blocked or event.guard_used:
 				feedback.play("block")
-			elif event.actor_id >= 0 and event.amount > 0:
-				var style: SkillVisual = $Field.styles[event.actor_id].get(event.skill_id)
-				if style and style.motif == &"arrow":
+			elif not magic and event.actor_id >= 0 and event.amount > 0:
+				if style and style.motif in [&"arrow",&"dart",&"mortar"]:
 					feedback.play("bow")
-				elif event.bonus or not style or style.motif not in [&"cut",&"thrust",&"fangs"]:
+				elif event.bonus or (style and (style.motif == &"quake" or style.icon == &"hammer")):
 					feedback.play("heavy")
 				else:
 					feedback.play("blade")
@@ -236,6 +262,7 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 	for card in cards:
 		card.refresh(state)
 	$Field.refresh()
+	_sync_charge()
 	queue_redraw()
 	$Result.queue_redraw()
 

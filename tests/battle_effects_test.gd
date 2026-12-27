@@ -93,6 +93,7 @@ func _interruption() -> void:
 	_load(Setup.new(BASE))
 	_advance_to(30)
 	check(_count(field.charges,&"eclipse") == 1 and field.lit >= 2,"night and protection cast")
+	check(view.charge_progress > 0. and view.charge_player.bus == &"Combat","live spells build a charge")
 	check(_count(field.shots,&"sight") == 1,"mark flies during cast")
 	_check_lights()
 	var clock: float = field.clock
@@ -107,6 +108,7 @@ func _interruption() -> void:
 	check(_count(field.shots,&"shatter") == 1,"interrupt travels at 2x")
 	_advance_to(128)
 	check(_count(field.charges,&"eclipse") == 0 and _count(field.shots,&"shatter") == 0,"interrupted charge and spent shot removed")
+	check(view.charge_progress < 0.,"interrupt ends the spell hum")
 	check(_count(field.pulses,&"shatter") == 1 and _count(field.pulses,&"eclipse") == 0,"no phantom Nightfall")
 	view.refresh(scene.battle.events)
 	check(_count(field.pulses,&"shatter") == 1,"redraw does not replay impact")
@@ -226,9 +228,17 @@ func _fireball() -> void:
 		if c.warning:
 			check(c.targets == [view.cards[1].anchor,view.cards[2].anchor],"markers match both recipients")
 	_advance_to(due-10)
+	check(view.charge_progress > .5,"charge builds before fireball")
+	var audio = root.get_node("Feedback")
+	audio.last.erase("cast")
+	var heard := []
+	var listen := func(key): heard.append(key)
+	audio.played.connect(listen)
 	check(_count(field.shots,&"flame") == 3 and field.lit >= 3,"one light per fireball in flight")
 	_check_lights()
 	_advance_to(due+2)
+	audio.played.disconnect(listen)
+	check(heard.count("cast")==1 and not heard.has("heavy"),"one spell release across three targets")
 	check(_count(field.shots,&"flame") == 0 and _count(field.pulses,&"flame") == 3,"three impacts after the flight")
 	_check_lights()
 	if DisplayServer.get_name() != "headless":

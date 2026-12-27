@@ -191,7 +191,7 @@ func restore_ambience() -> void:
 	var key: String = $BattleView/Arena.level.resource_path.get_file().get_basename()
 	if key == "crimson":
 		key = "ashlands"
-	feedback.ambience("night" if camp or key=="waystation" else key)
+	feedback.ambience("night" if camp or key=="waystation" else key, camp == null)
 
 func _load_stage() -> void:
 	finish_left = 0.
@@ -210,6 +210,7 @@ func _load_stage() -> void:
 	var selection: int = orders.hero.id if stage > 0 and orders.hero else 0
 	var keep_log: bool = stage > 0 and $BattleView/Performance.showing_log
 	paused = false
+	$BattleView.charge_player.stream_paused = false
 	pause_button.text = "Pause"
 	pause_button.disabled = false
 	var previous := battle.state if stage > 0 and battle else null
@@ -247,6 +248,7 @@ func _resolved(actor_id: int, id: StringName) -> void:
 func _pause() -> void:
 	if can_resume():
 		paused = not paused
+		$BattleView.charge_player.stream_paused = paused
 		pause_button.text = "Resume" if paused else "Pause"
 
 

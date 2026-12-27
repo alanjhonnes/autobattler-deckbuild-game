@@ -413,6 +413,7 @@ func _refresh() -> void:
 
 func _set_paused(value: bool) -> void:
 	paused = value
+	view.charge_player.stream_paused = paused
 	pause.text = "Resume" if paused else "Pause"
 
 

@@ -6,9 +6,9 @@ Help players see when their orders take effect, follow damage and interrupts, an
 
 Implemented in Godot 4.8. The Story boss finish applies to the Hollow Warden at Hollow Keep and the Vault Sentinel on the last Sunken Vault wave. Other appearances of the Warden use regular timing. Expedition applies the boss finish to the final wave of a guardian or Heart site.
 
-The [sound library](../assets/audio/) contains 23 short cues and five looping environments. The [audio manager](../app/audio/feedback_audio.gd) sets gains and playback limits. Settings default to 85% Master, 85% Combat, 80% Interface, 55% Ambience and 80% Rewards & Results.
+The [sound library](../assets/audio/) contains 24 short cues, one sustained spell charge, five stereo environments and two original orchestral loops. The [audio manager](../app/audio/feedback_audio.gd) sets gains and playback limits. Settings default to 85% Master, 65% Music, 85% Combat, 80% Interface, 55% Ambience and 80% Rewards & Results.
 
-All 17 Godot test scripts passed, including 4,597 simulation checks, 598 battle effect checks and the [audio tests](../tests/feedback_audio_test.gd). The 80-fight simulation results matched the baseline. A 1280 × 800 windowed check covered the settings screen, paused focus, an interrupt, both finish types at both speeds and a crowded battle. A 46.6-second game recording peaked at −7.6 dBFS with no clipped samples. Listening fatigue over a full run still needs a player session.
+Before the dark fantasy audio pass, all 17 Godot test scripts passed, including 4,597 simulation checks, 598 battle effect checks and the [audio tests](../tests/feedback_audio_test.gd). The 80-fight simulation results matched the baseline. A 1280 × 800 windowed check covered the settings screen, paused focus, an interrupt, both finish types at both speeds and a crowded battle. A 46.6-second game recording peaked at −7.6 dBFS with no clipped samples. Listening fatigue over a full run still needs a player session.
 
 ## In scope
 
@@ -48,17 +48,19 @@ These are real seconds without pauses or skips. The route timer follows battle s
 
 ## Sound direction
 
-**Use hybrid fantasy sound.** Give weapons weight and environments a natural sound. Use stylized cues for interface actions and magic.
+**Use cinematic dark fantasy sound.** Keep steel, wood and leather distinct in combat. Reserve the deepest impact for a boss kill. Use quieter physical sounds in the menus.
 
-| Category | Proposed examples |
+[Crossing](../assets/audio/crossing.wav) plays during exploration, menus and camp. [Siege](../assets/audio/siege.wav) plays during battles. Crossfade scores over 1.4 seconds and environments over 0.9 seconds. Changing arenas during battle keeps the score in time. Existing profiles get the new Music default and retain their other levels.
+
+| Category | Sound palette |
 | --- | --- |
 | Interface | Soft clicks, paper movement, metallic taps |
-| Combat | Bowstrings, steel impacts, a sharp break when a cast is interrupted |
-| Progression | Coin sounds for gold and crystalline chimes for level gains |
-| Results | A bright flourish for victory and a low, fading tone for defeat |
+| Combat | Slicing blades, arrows in flight, a rising hum during casting and a rush of air on release |
+| Progression | Silver coins for gold, a bell and strings for level gains |
+| Results | Drums and rising strings for victory, a funeral bell and low brass for defeat |
 | Ambience | Wind and birds on the steppe, water in the forest, fire in the mines |
 
-**Provide five persistent sliders in Settings & controls.** Master adjusts the entire mix. Combat, Interface, Ambience, and Rewards & Results adjust their own groups. Progression and victory or defeat cues share Rewards & Results.
+**Provide six persistent sliders in Settings & controls.** Master adjusts the entire mix. Music, Combat, Interface, Ambience, and Rewards & Results adjust their own groups. Progression and victory or defeat cues share Rewards & Results.
 
 ## Panel transitions
 
@@ -75,7 +77,7 @@ Keep feedback in the presentation layer. The [battle view](../combat/view/battle
 | A focus order succeeds | Close brackets around the target and settle into the existing indicator. Use real time so it works while paused. |
 | The party wins | Use the victory event to accent the final target once, including a kill from periodic damage. Play the result sound when the panel appears. |
 
-Use one audio manager across screens. Route original effects and ambience through the five volume controls. Limit overlapping attacks so interrupts and results stay audible at 2×. Crossfade ambience when the environment changes. Trigger navigation sounds and motion from player actions so rebuilding a panel stays silent.
+Use one audio manager across screens. Route original music, effects and ambience through the six volume controls. Limit overlapping attacks so interrupts and results stay audible at 2×. Crossfade ambience when the environment changes. Trigger navigation sounds and motion from player actions so rebuilding a panel stays silent.
 
 ### Example of a boss victory at 2×
 
@@ -91,12 +93,12 @@ Keep combat rules, event order, reward amounts and saved run data unchanged. Bef
 
 Start with one original confirmation sound. Prove that it plays once, responds to the sliders and survives a screen change before producing the full library.
 
-- Add a persistent Godot audio manager in `app/audio/feedback_audio.gd`, registered in `project.godot`. Define four child buses under Master in `default_bus_layout.tres`. Keep a single manager alive across menu changes and suspended battles.
+- Add a persistent Godot audio manager in `app/audio/feedback_audio.gd`, registered in `project.godot`. Define five child buses under Master in `default_bus_layout.tres`. Keep a single manager alive across menu changes and suspended battles.
 - Expose three operations to the presentation layer. Play a named cue, select an environment, or change a volume. Allow tests to record cue requests without speakers. Simulations and balance tools should never request audio.
-- Add five labeled 0–100 sliders to [Settings & controls](../app/main_menu.gd). Apply changes live, mute at zero and convert positive values to decibels. Save on release or after keyboard input settles.
+- Add six labeled 0–100 sliders to [Settings & controls](../app/main_menu.gd). Apply changes live, mute at zero and convert positive values to decibels. Save on release or after keyboard input settles.
 - Extend [the existing profile](../app/main.gd) beside starting speed. Load validated values before opening the menu. Default missing values, clamp outliers and preserve backup recovery. Keep slider changes separate from run saves.
 
-**Pass when** an old profile loads, each slider controls the intended bus, Master affects all four groups, zero is silent and settings survive relaunch. Check keyboard access and layout at the smallest supported window.
+**Pass when** an old profile loads, each slider controls the intended bus, Master affects all five groups, zero is silent and settings survive relaunch. Check keyboard access and layout at the smallest supported window.
 
 ### 2. Produce and mix the sound library
 
@@ -105,12 +107,12 @@ Use phase 1 to audition original effects and seamless ambience from the Sound pl
 | Group | First set | Trigger and playback rule |
 | --- | --- | --- |
 | Interface | Hover, confirm, back, reject, panel open | One response per user action. Suppress hover noise when controls rebuild. |
-| Combat | Bow, blade, heavy hit, block, cast, heal, interrupt, focus, finishing blow | Vary common hits. Keep interrupts, focus and finishing blows audible above attacks. |
+| Combat | Bow, blade, heavy hit, block, cast, heal, interrupt, focus, finishing blow | Share one charge sound across simultaneous spells, following the most advanced cast. Use a quieter rush for basic magical attacks. |
 | Progression | Gold, XP, level up, learned skill, discovery, recruit | Play on confirmed gains or the corresponding reveal. Group simultaneous gains and skip missed ticks when fast-forwarding. |
 | Results | Regular victory, boss victory, defeat | Play once as the result becomes visible. A boss cue replaces the regular win cue. |
 | Ambience | Moonlit menu and village, steppe, forest, ruins, ashlands | Select by screen or arena. Reuse matching environments and crossfade only on change. |
 
-Start with eight ordinary effect voices, two reserved for priority cues and two loop players for crossfades. Collapse repeated identical hits within 60 ms. Tune by ear at both speeds. Keep audio pitch independent of battle speed. Stop stale battle cues on restart or exit.
+Start with eight ordinary effect voices, two reserved for priority cues and two pairs of loop players for independent score and ambience crossfades. Collapse repeated identical hits within 60 ms. Tune by ear at both speeds. Keep audio pitch independent of battle speed. Stop stale battle cues on restart or exit.
 
 Connect environment changes through [main navigation](../app/main.gd) and [the arena](../combat/view/arena.gd). Hook progression into [Story rewards](../app/story/victory.gd), [the trainer](../app/story/screen.gd), [Expedition rewards](../app/expedition/rewards.gd), [camp](../app/camp.gd) and the existing discovery notification. Give each gain a single playback owner.
 

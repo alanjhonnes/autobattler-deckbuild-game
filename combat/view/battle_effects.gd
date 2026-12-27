@@ -21,6 +21,7 @@ class Pulse:
 	var source: Vector2
 
 class Charge:
+	var casting := false
 	var style: Visual
 	var tip: Vector2
 	var foot: Vector2
@@ -211,6 +212,7 @@ func _charge(unit: CombatantState) -> void:
 	c.progress = clampf(1.0-float(left)/duration,0,1)
 	c.warning = unit.hostile and action.skill.timing == SkillDefinition.Timing.CAST
 	var cast := action.skill.timing == SkillDefinition.Timing.CAST
+	c.casting = cast
 	var travel_ticks := mini(style.flight, maxi(1,roundi(duration*.64)))
 	var flying := travel_ticks > 0 and left <= travel_ticks
 	c.strength = smoothstep(0,.33,c.progress) * (.65+.35*c.progress) if cast else 1.0-smoothstep(0,17,left-travel_ticks)

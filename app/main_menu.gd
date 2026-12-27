@@ -130,8 +130,8 @@ func _close_tools() -> void:
 
 func _audio_controls() -> void:
 	var panel := Panel.new()
-	panel.position = Vector2(545,81)
-	panel.size = Vector2(585,348)
+	panel.position = Vector2(545,65)
+	panel.size = Vector2(585,358)
 	panel.add_theme_stylebox_override("panel",frame(Color("0c172bf5"),EDGE))
 	$Buttons.add_child(panel)
 	caption(panel,"Audio",Rect2(26,11,510,49),GOLD,28,true)
@@ -151,7 +151,7 @@ func _audio_controls() -> void:
 		slider.value_changed.connect(func(level):
 			feedback.set_level(bus,level)
 			value.text = "%d%%" % level)
-		y += 53
+		y += 46
 
 func _toggle_settings() -> void:
 	if settings:

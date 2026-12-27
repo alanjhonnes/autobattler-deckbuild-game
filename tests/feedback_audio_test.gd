@@ -58,6 +58,9 @@ func run() -> void:
 	check(sound.levels.Master==100 and sound.levels.Interface==80,"clamp and default profile levels")
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Combat")),"zero mutes combat")
 	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Rewards")),"independent mute")
+	check(sound.levels.Music==65,"existing profiles get the score default")
+	sound.set_level("Music",0,false)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambience")),"mute only the score")
 	sound.restore({})
 	check(sound.ordinary.size()==8 and sound.priority.size()==2 and sound.loops.size()==2,"fixed pools")
 	for bus in sound.DEFAULTS:
@@ -77,6 +80,18 @@ func run() -> void:
 		check(loop==sound.loops[0] and loop.stream==sound.streams[key],"stable loop "+key)
 		check(loop.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD and loop.stream.loop_end>0,"loop points")
 		check(loop.pitch_scale == 1.,"stable ambience pitch "+key)
+		check(loop.stream.loop_end==16*loop.stream.mix_rate,"full stereo ambience "+key)
+	var quiet = sound.music[0]
+	check(quiet.bus==&"Music" and quiet.stream==sound.streams.crossing,"exploration music")
+	check(quiet.stream.loop_end==roundi(56.25*quiet.stream.mix_rate),"full exploration loop")
+	sound.ambience("ruins",true)
+	var battle = sound.music[0]
+	check(battle!=quiet and battle.stream==sound.streams.siege,"switch score in the same environment")
+	check(battle.stream.loop_end==55*battle.stream.mix_rate,"full battle loop")
+	sound.ambience("forest",true)
+	check(battle==sound.music[0] and battle.pitch_scale==1.,"arena change keeps battle music")
+	sound.ambience("night")
+	check(sound.music[0]==quiet,"return to exploration")
 	sound.stop_combat()
 	check(not sound.last.has("finish"),"restart clears suppression")
 	check_pitch(sound)
