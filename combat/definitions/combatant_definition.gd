@@ -32,3 +32,13 @@ const ARMOR_K := 100.0
 
 static func damage_after_armor(incoming: int, effective_armor: float) -> int:
 	return roundi(incoming * ARMOR_K / (ARMOR_K + maxf(0.0, effective_armor)))
+
+
+## Call on a private graph. An external payload may be shared by several slots.
+func scale_enemy_effects(multiplier: float) -> void:
+	var skills: Array[SkillDefinition] = [basic_attack]
+	for rule in priorities:
+		if rule.skill not in skills: skills.append(rule.skill)
+	var scaled := {}
+	for skill in skills:
+		skill.scale_enemy(multiplier,scaled)

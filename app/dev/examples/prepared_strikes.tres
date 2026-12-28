@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/grant_empowerment_effect.gd" id="grant"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="definition"]
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="bonus"]
+
+[sub_resource type="Resource" id="Damage"]
+script = ExtResource("bonus")
+value = 0.25
+
+[sub_resource type="Resource" id="Status"]
+script = ExtResource("definition")
+id = &"demo_prepared_strikes"
+title = "Prepared Strikes"
+description = "Your next three basic attacks deal 25% more damage."
+duration = 0.0
+icon = &"sight"
+scope = 1
+uses = 3
+bonuses = Array[ExtResource("bonus")]([SubResource("Damage")])
+
+[sub_resource type="Resource" id="Grant"]
+script = ExtResource("grant")
+status = SubResource("Status")
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[resource]
+script = ExtResource("skill")
+id = &"sandbox_prepared_strikes"
+title = "Prepared Strikes"
+timing = 2
+cooldown = 25.0
+targets_ally = true
+targeting = SubResource("Self")
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Grant")])

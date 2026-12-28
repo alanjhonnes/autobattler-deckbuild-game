@@ -16,7 +16,8 @@ func choose(actor: CombatantState, state: BattleState) -> Choice:
 	var rules := actor.definition.priorities
 	for i in actor.loadout.slots.size():
 		var slot := actor.loadout.get_slot(i)
-		if actor.action and slot.definition.timing != SkillDefinition.Timing.INSTANT:
+		if not slot.is_ready(): continue
+		if (actor.action or actor.delays) and slot.definition.timing != SkillDefinition.Timing.INSTANT:
 			continue
 		var rule := rules[i] if i < rules.size() else null
 		if rule and rule.manual_only:
@@ -31,7 +32,9 @@ func _select(actor: CombatantState, state: BattleState, slot: SkillSlotState, ru
 	var preferences := rule if rule else _fallback
 	var best: CombatantState
 	for candidate in state.units:
-		if not ActionRules.allowed(actor, slot, candidate) or not preferences.matches(actor, candidate, state):
+		if candidate.health <= 0 or slot.definition.targeting.rejection(actor,candidate,slot.definition.targets_ally):
+			continue
+		if not preferences.matches(actor,candidate,state) or not ActionRules.allowed(actor,slot,candidate):
 			continue
 		if preferences.prefers(actor, candidate, best, state):
 			best = candidate

@@ -189,9 +189,10 @@ func _arena_for(fight: int) -> ArenaDefinition:
 
 func restore_ambience() -> void:
 	var key: String = $BattleView/Arena.level.resource_path.get_file().get_basename()
+	var arena := key
 	if key == "crimson":
 		key = "ashlands"
-	feedback.ambience("night" if camp or key=="waystation" else key, camp == null)
+	feedback.ambience("night" if camp or key=="waystation" else key, camp == null, arena)
 
 func _load_stage() -> void:
 	finish_left = 0.

@@ -22,7 +22,6 @@ integer = false
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("effect")
 status = ExtResource("status")
-bonus_text = "35% chance to block a direct hit and its on-hit effects"
 duration_scaling = SubResource("Duration")
 
 [resource]

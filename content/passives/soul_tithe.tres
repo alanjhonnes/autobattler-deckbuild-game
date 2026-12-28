@@ -2,9 +2,25 @@
 
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount = 4
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 2
+recipient = 0
+conditions = Array[int]([1, 12])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
 [resource]
 script = ExtResource("script")
 id = &"soul_tithe"
 title = "Soul Tithe"
-mechanic = 5
-amount = 4
+description = "Your damaging direct hits against cursed enemies restore {amount} HP to you."
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

@@ -9,3 +9,4 @@ tint = Color(1,0.38,0.1,1)
 power = 1.45
 flight = 19
 icon = &"lance"
+audio_family = &"fire"

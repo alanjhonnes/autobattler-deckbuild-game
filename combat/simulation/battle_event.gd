@@ -9,8 +9,12 @@ const PASSIVE := &"passive"
 const HEAL := &"heal"
 const STATUS := &"status"
 const PROTECT := &"protect"
-const APPLY_STACK := &"poison"
-const PERIODIC_DAMAGE := &"poison_tick"
+const APPLY_STACK := &"stack_applied"
+const PERIODIC_DAMAGE := &"periodic_damage"
+const GRANT := &"empowerment_granted"
+const REFRESH := &"empowerment_refreshed"
+const CONSUME := &"empowerment_consumed"
+const GRANT_EXPIRED := &"empowerment_expired"
 const CLEANSE := &"cleanse"
 const INTERRUPT := &"interrupt"
 const EXPIRE := &"expire"
@@ -19,6 +23,12 @@ const CANCEL := &"cancel"
 const END := &"end"
 
 ## Values only. Views never need to retain the originating battle.
+var activation_id := 0
+var interrupted_id := 0
+var binding_id: StringName
+var origin_id := -1
+var category := -1
+var lethal := false
 var tick: int
 var actor_id: int
 var target_id: int
@@ -62,6 +72,7 @@ func _init(time: int, actor: int, target: int, title: String, type: StringName, 
 
 
 func capture_hit(result: HitResult) -> void:
+	lethal = result.lethal
 	landed = result.landed
 	missed = result.missed
 	raw_damage = result.raw_damage()
@@ -77,4 +88,4 @@ func capture_hit(result: HitResult) -> void:
 
 
 func values() -> Array:
-	return [tick, actor_id, target_id, skill, kind, amount, bonus, blocked, armor_prevented, protection_source, guard_blocked, manual, guard_used, detail, energy, adrenaline, landed]
+	return [tick, actor_id, target_id, skill, kind, amount, bonus, blocked, armor_prevented, protection_source, guard_blocked, manual, guard_used, detail, energy, adrenaline, landed, activation_id, interrupted_id, binding_id, status_id, applied, refreshed, lethal, origin_id]

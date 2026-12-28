@@ -1,0 +1,78 @@
+class_name ReactionDispatcher
+extends RefCounted
+
+## One synchronous chain, shared by every child context. Scheduled ticks start fresh.
+const MAX_DEPTH := 32
+const MAX_EXECUTIONS := 256
+var _depth := 0
+var _count := 0
+var _active: Array = []
+var _stopped := false
+
+class Listener:
+	var owner: CombatantState
+	var status: StatusInstance
+	var version := 0
+	var callback: RefCounted
+
+	func _init(unit: CombatantState, effect: RefCounted, stack: StatusInstance = null) -> void:
+		owner = unit
+		status = stack
+		if stack: version = stack.version
+		callback = effect
+
+	func current() -> bool:
+		if status: return status in owner.statuses and version == status.version
+		if callback is ReactionState: return callback in owner.passive_states
+		return callback in owner.reactions
+
+func _capture(unit: CombatantState, hook: CombatReaction.Hook, listeners: Array[Listener]) -> void:
+	for status in unit.ordered_statuses():
+		for behavior in status.definition.behaviors:
+			listeners.append(Listener.new(unit,behavior,status))
+		for state in status.triggers:
+			if state.rule.trigger == hook: listeners.append(Listener.new(unit,state,status))
+	for state in unit.passive_states:
+		if state.rule.trigger == hook: listeners.append(Listener.new(unit,state))
+	for reaction in unit.reactions:
+		listeners.append(Listener.new(unit,reaction))
+
+func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant, first: CombatantState, second: CombatantState = null) -> void:
+	if _depth == 0:
+		_count = 0
+		_stopped = false
+	if _stopped: return
+	var listeners: Array[Listener] = []
+	_capture(first,hook,listeners)
+	if second and second != first: _capture(second,hook,listeners)
+	if listeners.is_empty(): return
+	_depth += 1
+	for listener in listeners:
+		if _stopped: break
+		if not listener.current(): continue
+		var cb := listener.callback
+		var stack := listener.status
+		var owner := listener.owner
+		# A refresh replaces ReactionState but must not re-enter an active rule.
+		var token := [owner.id,stack,cb.rule.key if cb is ReactionState else cb]
+		if token in _active: continue
+		if cb is ReactionState and (not cb.ready() or not cb.rule.accepts(context,owner,stack,result)): continue
+		if _depth > MAX_DEPTH or _count >= MAX_EXECUTIONS:
+			_stopped = true
+			push_warning("Combat reaction budget exhausted")
+			break
+		_count += 1
+		_active.append(token)
+		if cb is ReactionState:
+			cb.commit()
+			for effect in cb.rule.effects:
+				if not listener.current(): break
+				var child := context.payload(cb.rule,owner,stack,result)
+				if not child: break
+				if effect.can_target(child.target()): effect.resolve(child)
+		elif cb is StatusBehavior:
+			cb.react(hook,context.reaction_child(result),stack,owner.id,result)
+		else:
+			cb.react(hook,context.reaction_child(result),result)
+		_active.pop_back()
+	_depth -= 1

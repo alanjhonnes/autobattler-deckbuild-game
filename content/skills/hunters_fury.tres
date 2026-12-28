@@ -22,7 +22,6 @@ integer = false
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("effect")
 status = ExtResource("status")
-bonus_text = "+33% attack speed"
 duration_scaling = SubResource("Duration")
 
 [resource]

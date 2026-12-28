@@ -8,7 +8,7 @@ var hp_edge := 0.0
 var hp_last := 0.0
 var damage_tick := -100
 var cast_rect := Rect2()
-var cast_title := ""
+var cast_activation_id := -1
 var cast_fill := 0.
 var broken_bar := Rect2()
 var break_tick := -100
@@ -170,6 +170,7 @@ func is_unit_at(point: Vector2) -> bool:
 
 
 func react(event: BattleEvent) -> void:
+	if not event.applied: return
 	# Instants have already resolved by the time the view reads unit.action.
 	if event.kind == BattleEvent.START and event.actor_id == unit.id:
 		for slot in unit.loadout.slots:
@@ -208,7 +209,7 @@ func react(event: BattleEvent) -> void:
 		message = "◇" if not event.landed and event.blocked else "−%d" % event.amount
 		message_color = IVORY if event.bonus == 0 else GOLD
 	elif event.kind == BattleEvent.INTERRUPT:
-		if cast_title == event.detail and cast_rect.has_area():
+		if cast_activation_id == event.interrupted_id and cast_rect.has_area():
 			broken_bar = cast_rect
 			broken_bar.size.x *= maxf(.15,cast_fill)
 			break_tick = event.tick
@@ -399,7 +400,7 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color) -
 	var rect := Rect2(x,y-h,width,2*h)
 	if icon == cast_icon:
 		cast_rect = rect
-		cast_title = title
+		cast_activation_id = unit.action.activation_id if unit.action else -1
 		cast_fill = progress
 	var opacity := icon.modulate.a
 	tint.a = opacity

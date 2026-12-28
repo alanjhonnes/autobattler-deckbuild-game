@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="grant"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="definition"]
+[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount = 4
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"recovery"
+trigger = 2
+recipient = 0
+conditions = Array[int]([1])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+activation_limit = 2
+cooldown = 2
+
+[sub_resource type="Resource" id="Status"]
+script = ExtResource("definition")
+id = &"demo_measured_recovery"
+title = "Measured Recovery"
+description = "Damaging direct hits restore 4 HP for 20 seconds. Up to twice, with a 2 second cooldown."
+duration = 20.0
+icon = &"cross"
+category = 1
+stacking = 1
+prominent = true
+report_expiry = true
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])
+
+[sub_resource type="Resource" id="Grant"]
+script = ExtResource("grant")
+status = SubResource("Status")
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[resource]
+script = ExtResource("skill")
+id = &"sandbox_measured_recovery"
+title = "Measured Recovery"
+timing = 2
+cooldown = 25.0
+targets_ally = true
+targeting = SubResource("Self")
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Grant")])

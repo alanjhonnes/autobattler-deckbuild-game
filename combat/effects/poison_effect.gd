@@ -1,23 +1,25 @@
 class_name PoisonEffect
-extends SkillEffect
+extends ApplyStatusEffect
 
-@export var status: StatusDefinition = preload("res://content/statuses/poison.tres")
+func _init() -> void:
+	status = preload("res://content/statuses/poison.tres")
 
 @export_range(1, 100) var damage_per_second := 3
 @export_range(1, 60) var seconds := 5
 @export var damage_per_second_scaling: AttributeScaling
 
 
-func resolve(context: EffectContext) -> void:
-	context.apply_status(status, damage_per_second, seconds)
+func set_strength(value: int) -> void:
+	damage_per_second = value
 
+func strength() -> int:
+	return damage_per_second
 
-func relationships() -> Dictionary:
-	return {&"produces": status.id}
-
+func lifetime() -> float:
+	return seconds
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(damage_per_second, damage_per_second_scaling, func(v: float): damage_per_second = roundi(v))]
+	return [Value.new(damage_per_second, damage_per_second_scaling, func(v: float): damage_per_second = roundi(v),Value.Unit.COUNT,Value.Role.RATE)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
@@ -41,7 +43,3 @@ func glossary() -> String:
 
 func parameters() -> Dictionary:
 	return {Parameter.DAMAGE_PER_SECOND: damage_per_second, Parameter.SECONDS: seconds}
-
-
-func referenced_statuses() -> Array[StatusDefinition]:
-	return [status]

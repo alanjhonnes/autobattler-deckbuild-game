@@ -26,5 +26,6 @@ func validate() -> PackedStringArray:
 	if attack_damage <= 0: errors.append("attack_damage must be positive")
 	if not is_finite(attack_time) or attack_time <= 0: errors.append("attack_time must be positive")
 	if not visual: errors.append("missing visual profile")
+	else: errors.append_array(visual.validate())
 	if shape < 0 or shape >= Shape.size(): errors.append("unknown weapon shape")
 	return errors

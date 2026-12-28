@@ -154,6 +154,42 @@ func _nine_vs_nine(lab) -> void:
 	lab._reset(0)
 
 
+func _history(setup, fps: int) -> Array:
+	var sim := BattleSimulation.new(setup.snapshot(), PriorityAI.new())
+	setup.apply(sim.state)
+	for frame in fps * 120:
+		sim.advance(1.0 / fps)
+		if sim.state.outcome: break
+	var rows := [sim.state.tick,sim.state.outcome]
+	for event in sim.events:
+		rows.append([event.values(),event.skill_id,event.source_skill_id,event.mitigations,event.missed,event.overkill])
+	for unit in sim.state.units:
+		rows.append([unit.health,unit.energy,unit.adrenaline,unit.block_rng.state,unit.hit_rng.state])
+		for slot in unit.loadout.slots: rows.append(slot.work_remaining)
+		for status in unit.statuses: rows.append(status.snapshot(str(status.source_id)))
+	return rows
+
+func _examples(lab) -> void:
+	lab._preset_list()
+	for i in lab.setup.DEMOS.size():
+		lab._load_preset(i+1)
+		check(not lab.launch.disabled and lab.setup.teams[0][0].skills[0].begins_with("sandbox_"),"Built-in example loaded")
+		check(_history(lab.setup,24) == _history(lab.setup,144),"Example events, timers and final state agree at 24 and 144 FPS")
+		lab._quick_test()
+		while lab.report.is_processing(): lab.report._process(0)
+		var result: Dictionary = lab.last_test
+		lab.report.closed.emit(true)
+		var sim: BattleSimulation = lab.battle.battle
+		sim.advance(120)
+		check(result.outcome == sim.state.outcome and roundi(result.seconds*60) == sim.state.tick,"Example quick and live outcomes agree")
+		if i == 0:
+			check(sim.events.filter(func(e): return e.kind == BattleEvent.HIT and e.skill_id == &"fireball" and e.amount == 30).size() >= 3,"Live empowered Fireball")
+		else:
+			check(sim.events.filter(func(e): return e.kind == BattleEvent.CONSUME).size() >= 3,"Live prepared attacks")
+		lab.battle.edit_party.emit()
+	lab._reset(0)
+
+
 func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
@@ -166,6 +202,7 @@ func _run() -> void:
 	lab.presets = {}
 	await process_frame
 	await _capture("setup")
+	_examples(lab)
 	await _improvements(lab)
 	await _nine_vs_nine(lab)
 	_customize(lab)
@@ -217,7 +254,7 @@ func _run() -> void:
 	context.periodic_hit(StatusInstance.new(preload("res://content/statuses/poison.tres"),foe.id,999,5,1))
 	check(hero.health == hp,"Immune to a lethal hit")
 	var slot := hero.loadout.slots[0]
-	check(hero.pay(slot.definition) and hero.adrenaline == 2,"Free activation")
+	check(hero.commit(ActionRules.preview(hero,slot)) and hero.adrenaline == 2,"Free activation")
 	hero.end_action(true,ActiveAction.new(slot,3,0,1.0))
 	check(slot.remaining == 0,"No cooldown")
 	scene._process(2)

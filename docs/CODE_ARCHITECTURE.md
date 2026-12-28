@@ -28,9 +28,11 @@ Main -> menu / party editor -> PartySetup.snapshot()
 Battle -> BattleSimulation
   BattleState -> CombatantState -> UnitSkillLoadout -> SkillSlotState
   SkillRule conditions/rankings + TargetSelector -> ActionRules
-  ActiveAction -> SkillEffect -> EffectContext -> typed outcomes
+  ActionEligibility -> ActiveAction + ActionExecutionModifiers -> ActionResult
+  BattleContext -> EffectContext -> SkillEffect / HitResult
+  EmpowermentRuntime -> EmpowermentState
   StatusInstance -> StatusBehavior -> controlled context operations
-  synchronous CombatReaction hooks
+  ReactionDispatcher -> ReactionState / synchronous CombatReaction hooks
   value-only BattleEvents -> view / metrics
 ~~~
 
@@ -60,15 +62,21 @@ PriorityAI scans equipped rules in priority order, skipping manual-only entries,
 
 TargetSelector owns anchor legality, default/manual anchor selection, recipient collection, and preview labels. SINGLE, SELF, REAR and ALL are current implementations. Rear membership uses original slots even after the front falls. Capture living group recipients in formation order at acceptance, then skip dead recipients without retargeting.
 
-ActionRules is a pure rejection query. It checks ownership-independent timing/readiness, requirements, legal target, effect eligibility and costs without mutating state. Queueing ignores waits managed by the simulator. Pending commands are per combatant; they replace valid previous orders without paying. When a unit becomes available, try its pending command before AI and revalidate. Invalidated orders emit a dropped event and release the AI on that tick.
+[ActionRules](../combat/simulation/action_rules.gd) returns an ActionEligibility. The command bar uses `command()` to find a legal anchor while allowing queued orders during a cast. AI, manual orders, inspection and start use `check()` for full eligibility. Both paths use `preview()` for costs, tags and timing. A group cleanse requires at least one eligible recipient. Effects skip individual recipients that fail their requirements at impact. It checks ownership-independent timing/readiness, requirements, legal target, effect eligibility and costs without mutating state. Queueing ignores waits managed by the simulator. Pending commands are per combatant; they replace valid previous orders without paying. When a unit becomes available, try its pending command before AI and revalidate. Invalidated orders emit a dropped event and release the AI on that tick.
 
 Starting rechecks roster and equipped-slot ownership, pays once, and captures activation time from current derived stats. Weapon duration uses the equipped weapon and attack speed; cast duration uses cast speed. Positive durations round up to whole ticks. Instant actions resolve immediately. Effects run in order while each recipient lives.
 
 A completed damaging weapon action earns one adrenaline for the entire action. Successful completion starts its slot cooldown and user aftercast. Timed actions wait for all aftercast delays; eligible instant skills can overlap them. An interruption retains costs, starts cooldown, and skips effects, adrenaline, completion reactions and aftercast. If every locked recipient has died, the action cancels.
 
+### One activation, many outcomes
+
+BattleSimulation assigns an increasing activation ID on acceptance. ActiveAction records the originating binding, anchor, locked recipients, effective costs and modifier snapshot. HitResult belongs to one hit. ActionResult accumulates direct HP loss and healing for the complete activation and for each recipient. Follow-up reactions have separate contexts and neutral modifiers. They keep attribution and the shared reaction dispatcher. The slot stays reserved through completion hooks, allowing an unrelated instant skill to coexist with a timed cast.
+
+BattleContext exposes a battle-local unit lookup and ordered living IDs. Take a snapshot of a group before applying effects and check survival on each visit. TargetSelector owns the locked membership for ordinary actions.
+
 ## Effects, statuses and reactions
 
-SkillEffect is the execution/description/validation/scaling extension contract. Modules mutate state through EffectContext. HitEffect groups a hit with linked on-hit children. HitResult distinguishes a landed hit from a prevented hit, so the latter cannot apply linked poison or caster healing. Fully blocked, undodged hits retain current behavior.
+SkillEffect is the execution/description/validation/scaling extension contract. Modules mutate state through EffectContext. HitEffect accepts a SkillEffect that declares `produces_hit()` and returns its own HitResult from `resolve_hit()`. It passes that result to linked on-hit children and to caster recovery on positive damage. HitResult distinguishes a landed hit from a prevented hit, so the latter cannot apply linked poison or caster healing. Flat absorption can reduce damage to zero while the hit still lands. A chance block prevents the hit and all linked consequences.
 
 StatusDefinition describes category, stacking/refresh, duration, behaviors, priority, presentation and typed stat modifiers. StatusInstance stores source, potency, remaining ticks and application sequence. Mark, Guard, Aegis and Poison use this same lifecycle. The previous flag/Guard/Aegis/poison-only stores are gone.
 
@@ -82,13 +90,21 @@ Direct hits use `hit_resolver.gd`. Attempt reactions see the base and conditiona
 
 Aegis mitigation precedes Guard, which is consumed on the next damaging direct hit. Periodic damage bypasses that mitigation as before. Poison stacks tick independently and cleanse removes the newest eligible stacks. Death clears effects. Battle end clears actions and pending orders. BattleState transfers independent status instances across fights, preserving elapsed ticks, remaining duration and application order. Checkpoints use catalog IDs and stable hero IDs. Effects from departed enemies have no actor in the new fight. Restoring a status updates stats without firing application hooks. Modifiers are derived from active instances, so expiry/removal cannot leave a stale contribution.
 
-CombatReaction hooks execute synchronously inside simulation: hit attempt, hit resolution, successful buff application, and completed action. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. Stance exclusivity is enforced when CombatantState applies a status.
+[ReactionDispatcher](../combat/simulation/reaction_dispatcher.gd) captures listeners for both participants before the first callback of each phase. Removal and refresh invalidate pending listeners. Status priority and application order precede equipped passive rules and registered callbacks. A synchronous chain skips its active ancestors and stops dispatch at depth 32 or 256 executions. Scheduled ticks start new chains. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. Stance exclusivity is enforced when CombatantState applies a status.
+
+### Empowerment and reaction state
+
+[EmpowermentDefinition](../combat/definitions/empowerment_definition.gd) specializes StatusDefinition with a distinct category and refresh stacking. [EmpowermentRuntime](../combat/simulation/empowerment_runtime.gd) matches scope and tags, previews all matching bonuses, then spends one use of each matched version after payment. A grant refreshed by another callback cannot lose a use to an older snapshot. A cast keeps its captured modifiers through expiry. Triggered effects and periodic ticks run independently of the next-action bonuses.
+
+ActionExecutionModifiers applies flat adjustments, summed increases and multiplied factors in that order. General output precedes the relevant magnitude modifier. Energy and adrenaline are rounded to nonnegative integer costs. Activation speed changes duration before conversion to ticks. Armor penetration is a fraction clamped to 0–1 at impact.
+
+Status snapshots include source binding and trigger counters keyed by stable rule keys. Empowerments also persist remaining uses and numeric modifier values. Register production grants in the catalog's statuses. Restore accepts legacy snapshots without the new fields, clears battle-local activation IDs and recreates independent runtime state without dispatching triggers. Passive counters belong to the equipped battle instance. Status counters travel with the stack.
 
 ## Presentation and historical events
 
 BattleEvent captures IDs, display text and resolved values. Views consume new entries once in order. Their cursor never controls combat reactions. BattleMetrics folds the same results before log filtering, attributing mitigation through the event's captured mitigation entries.
 
-SkillVisual supplies motif, palette, light/flight settings and icon shape. ActorProfile supplies a finite silhouette and its anchors/tint/rank. WeaponDefinition supplies equipment rendering data. Basic attacks can follow weapon visuals, and a unit can explicitly override its basic visual. No actor title, weapon title, or individual skill ID selects behavior.
+SkillVisual supplies motif, palette, light/flight settings, icon shape and optional audio family. Presentation cues select an event, anchor and visual or sound override. Rejected applications appear as unchanged in the log and skip metrics, audio and impact cues. Interrupts identify the captured activation ID. ActorProfile supplies a finite silhouette and its anchors/tint/rank. WeaponDefinition supplies equipment rendering data. Basic attacks can follow weapon visuals, and a unit can explicitly override its basic visual. No actor title, weapon title, or individual skill ID selects behavior.
 
 Tooltips ask modules for descriptions, glossary and scaling text. Pinned inspection cards retain a value snapshot and a copied visual profile, not a live hero reference. ScoutingParameter refers to a stable effect key and typed parameter. It evaluates the same enemy scaling operation on a private copy.
 
@@ -116,7 +132,7 @@ Greenvale defines ordered routes. Deployment accepts only the first stage of a r
 
 Main supplies an Adventure session to Battle. Adventure owns the starting setup, current builds, completed count, XP, camps and carried resources. Routes fix enemy levels at departure. Each finished stage is accepted once. Ordinary victories preserve HP, energy, adrenaline and cooldowns by instance/binding identity. Level gains preserve missing HP on living heroes. Fallen heroes stay down until camp.
 
-Camp restores resources through fresh combat-state initialization. Temporary effects and enemy state remain local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
+Camp restores resources through fresh combat-state initialization. Party effects follow the saved status lifecycle. Enemy state is local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
 
 Party setup uses schema version 3. Each profession selection stores a primary ID independently of the original hero key. Version 2 parties derive primaries from their original hero definitions and gain the new reserve skills. Run envelopes remain version 2 and accept either nested party version. Restore rejects any change of primary between departure and checkpoint. The default path is user://practice_party_v2.json and its .run companion. Version 1 is unsupported, and old files remain outside the new loading/writing paths. Restore validates candidates before replacing live state. SaveStore writes a temporary file, verifies it, backs up a valid previous file and renames. Menu tests use isolated paths.
 
@@ -163,6 +179,8 @@ $godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_
 ~~~
 
 The Expedition suite covers all size, difficulty and modifier combinations and checks route guarantees, rewards, restore and party state. The menu scene test uses an isolated save. The atlas test covers fog, bridges, keyboard navigation and pointer input. For screenshots omit `--headless` and append `-- --capture` to the menu test. The balance script compares direct, exploratory and guardian-seeking policies on three fixed seeds with each starting profession. Its timer covers simulated combat only. Measure decision time separately during playtests.
+
+For action and reaction regressions, use `-- --suite=combat_architecture` and `-- --suite=reaction_chain`. Run `tests/battle_sandbox_test.gd` for both playable examples and `tests/vfx_lab_test.gd` for both catalog preview paths.
 
 Use -- --suite=extensibility for focused extension checks. An unknown suite or zero checks fails. Append -- --fail-check to verify the runner's nonzero failure path.
 

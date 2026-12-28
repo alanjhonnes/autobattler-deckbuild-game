@@ -2,34 +2,49 @@ class_name HitEffect
 extends SkillEffect
 
 @export var hit: SkillEffect
+@export var on_damage_self: Array[SkillEffect] = []
 @export var on_hit: Array[SkillEffect] = []
 
 func resolve(context: EffectContext) -> void:
-	context.last_hit = null
-	hit.resolve(context)
-	if context.last_hit and context.last_hit.landed and context.target_alive():
-		for effect in on_hit:
-			if not context.target_alive(): break
-			effect.resolve(context)
-
-func relationships() -> Dictionary:
-	var result := hit.relationships().duplicate()
-	for effect in on_hit: result.merge(effect.relationships())
-	return result
+	var result := hit.resolve_hit(context)
+	if not result or not result.landed: return
+	var child := context.linked(result)
+	for effect in on_hit:
+		if not context.target_alive(): break
+		if effect.can_target(child.target()): effect.resolve(child)
+	if result.amount > 0:
+		var recovery := context.linked(result,true)
+		for effect in on_damage_self:
+			if recovery.target_alive() and effect.can_target(recovery.target()): effect.resolve(recovery)
 
 func scaling_description() -> PackedStringArray:
 	var parts := hit.scaling_description()
-	for effect in on_hit: parts.append_array(effect.scaling_description())
+	for effect in on_hit + on_damage_self: parts.append_array(effect.scaling_description())
 	return parts
 
 func describe() -> String:
 	var parts := PackedStringArray([hit.describe()])
 	for effect in on_hit: parts.append(effect.describe())
+	_append_heals(parts)
 	return " · ".join(parts)
+
+func _append_heals(parts: PackedStringArray) -> void:
+	for effect in on_damage_self:
+		if effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT:
+			parts.append("Heal self for %d HP on a damaging hit" % effect.amount)
+		else:
+			parts.append(effect.describe())
 
 func describe_for(attack: float) -> String:
 	var parts := PackedStringArray([hit.describe_for(attack)])
 	for effect in on_hit: parts.append(effect.describe_for(attack))
+	_append_heals(parts)
+	return " · ".join(parts)
+
+func preview_text(attack: float, modifiers: ActionExecutionModifiers) -> String:
+	var parts := PackedStringArray([hit.preview_text(attack,modifiers)])
+	for effect in on_hit: parts.append(effect.preview_text(attack,modifiers))
+	for effect in on_damage_self: parts.append("On damage · " + effect.preview_text(attack,modifiers))
 	return " · ".join(parts)
 
 func glossary() -> String:
@@ -39,9 +54,9 @@ func glossary() -> String:
 
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
-	if not hit: errors.append("hit effect requires a hit")
-	
-	for effect in on_hit:
+	if not hit or not hit.produces_hit(): errors.append("hit effect requires a damage producer")
+
+	for effect in on_hit + on_damage_self:
 		if not effect: errors.append("null on_hit effect")
 	return errors
 
@@ -50,4 +65,5 @@ func children() -> Array[SkillEffect]:
 	var result: Array[SkillEffect] = []
 	if hit: result.append(hit)
 	result.append_array(on_hit)
+	result.append_array(on_damage_self)
 	return result

@@ -15,7 +15,7 @@ func resolve(context: EffectContext) -> void:
 
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(stacks, stacks_scaling, func(v: float): stacks = roundi(v))]
+	return [Value.new(stacks, stacks_scaling, func(v: float): stacks = roundi(v),Value.Unit.COUNT,Value.Role.STACKS)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
@@ -24,11 +24,11 @@ func validate() -> PackedStringArray:
 
 
 func describe() -> String:
-	return "Remove up to %d newest ailment stacks" % stacks
+	return "Remove up to %d newest %s stacks" % [stacks,category_name(category)]
 
 
 func glossary() -> String:
-	return "Each ailment stack has its own potency and duration."
+	return "Each %s stack has its own potency and duration." % category_name(category)
 
 
 func parameters() -> Dictionary:
@@ -36,4 +36,7 @@ func parameters() -> Dictionary:
 
 
 func target_rejection(target: CombatantState) -> String:
-	return "" if can_target(target) else "No ailments to cleanse"
+	return "" if can_target(target) else "No %ss to cleanse" % category_name(category)
+
+static func category_name(type: StatusDefinition.Category) -> String:
+	return String(StatusDefinition.Category.keys()[type]).to_lower()

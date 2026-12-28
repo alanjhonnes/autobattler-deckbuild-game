@@ -21,7 +21,7 @@ static func resolve(context: EffectContext, target: CombatantState, result: HitR
 
 	var incoming := maxi(0, result.raw_damage() - result.blocked)
 	var armor := target.stats.get_value(CombatStat.Type.ARMOR)
-	var after_armor := CombatantDefinition.damage_after_armor(incoming, armor)
+	var after_armor := CombatantDefinition.damage_after_armor(incoming, armor * (1.0 - context.penetration()))
 	result.armor_prevented = incoming - after_armor
 	result.amount = 0 if target.invincible else mini(after_armor, target.health)
 	result.overkill = after_armor - result.amount

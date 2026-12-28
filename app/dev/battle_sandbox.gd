@@ -110,7 +110,10 @@ func _preset_list() -> void:
 	names.sort()
 	for title in names:
 		preset_picker.add_item(title)
-	preset_picker.disabled = names.is_empty()
+	for i in Setup.DEMOS.size():
+		preset_picker.add_item(Setup.DEMOS[i])
+		preset_picker.set_item_metadata(preset_picker.item_count-1,i)
+	preset_picker.disabled = false
 	preset_picker.select(0)
 
 
@@ -133,7 +136,9 @@ func _load_preset(index: int) -> void:
 	if index == 0: return
 	var title := preset_picker.get_item_text(index)
 	preset_picker.select(0)
-	if not setup.restore(presets[title]):
+	var demo = preset_picker.get_item_metadata(index)
+	var data: Dictionary = setup.demonstration(demo) if demo != null else presets[title]
+	if not setup.restore(data):
 		feedback.text = "Cannot load this preset. Check its units, arena and skills."
 		return
 	preset_name.text = title

@@ -17,6 +17,6 @@ category = 1
 stacking = 1
 duration = 0
 priority = 10
-apply_event = &"status"
+application = 0
 report_expiry = false
 behaviors = Array[ExtResource("behavior_type")]([SubResource("Behavior")])

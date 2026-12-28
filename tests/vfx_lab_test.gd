@@ -222,7 +222,24 @@ func _run() -> void:
 	lab._play()
 	lab._process(10)
 	check(lab.state.tick == 0 and not lab.paused,"Loop")
-	print("Previewed ",lab.skills.size()," skills")
+	lab.mode.select(lab.Mode.SIMULATION)
+	lab.loop.button_pressed = false
+	for i in lab.skills.size():
+		lab.skill_picker.select(i)
+		lab._play()
+		lab._impact()
+		var skill: SkillDefinition = lab.skills[i]
+		check(lab.resolved and lab.events.any(func(e): return e.kind == BattleEvent.START and e.activation_id > 0),"Real activation " + skill.title)
+		check(lab.events.any(func(e): return e.kind != BattleEvent.START and e.applied),"Real outcome " + skill.title)
+		if skill.id == &"hammerfall": check(lab.events.any(func(e): return e.kind == BattleEvent.INTERRUPT),"Hammerfall interrupt")
+		if skill.id == &"iron_resolve": check(lab.state.units[0].has_status(&"iron_resolve"),"Self stance")
+		if skill.id == &"replenishing_strike":
+			check(lab.field.pulses.any(func(p): return p.event.kind == BattleEvent.HEAL and p.event.target_id == 0 and p.style.motif == &"spiral"),"Dedicated recovery cue")
+		if skill.id == &"life_flask":
+			lab.elapsed += 60
+			lab._refresh()
+			check(lab.events.any(func(e): return e.kind == BattleEvent.HEAL and e.amount > 0),"Real status clock")
+	print("Previewed ",lab.skills.size()," skills in both modes")
 	lab.closed.emit()
 	check(main.screen.has_node("Buttons/ToolScroll/List/VfxLab") and main.setup.serialize() == original,"Safe return to menu")
 	await process_frame

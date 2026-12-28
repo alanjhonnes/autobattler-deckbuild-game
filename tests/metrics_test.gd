@@ -22,7 +22,7 @@ func run(t) -> bool:
 	t.check(metrics.team.damage == 460 and metrics.heroes[1].damage == 460,"exclude overkill and bonus double counting")
 	t.check(metrics.team.blocked == 21 and metrics.heroes[0].blocked == 9 and metrics.heroes[2].blocked == 12,"attribute combined mitigation")
 	t.check(metrics.heroes[0].taken == 2 and metrics.heroes[2].healing == 2,"effective healing and damage")
-	var poison := BattleEvent.new(60,3,0,"Poison",&"poison_tick")
+	var poison := BattleEvent.new(60,3,0,"Poison",BattleEvent.PERIODIC_DAMAGE)
 	poison.amount = 3
 	metrics.record(poison)
 	t.check(metrics.team.taken == 5 and metrics.team.damage == 460,"enemy poison is incoming")

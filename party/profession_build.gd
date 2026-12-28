@@ -106,11 +106,7 @@ func adjust(key: String, step: int) -> bool:
 
 
 func tuned(skill: SkillDefinition) -> SkillDefinition:
-	if ranks.is_empty():
-		return skill
-	var copy := skill.duplicate(true) as SkillDefinition
-	copy.tune(ranks)
-	return copy
+	return skill.prepared(ranks)
 
 
 func serialize() -> Dictionary:

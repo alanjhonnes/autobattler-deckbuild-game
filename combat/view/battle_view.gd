@@ -209,14 +209,32 @@ func _sync_charge() -> void:
 	if not feedback.silent and not charge_player.playing:
 		charge_player.play()
 
+func _spell_family(style: SkillVisual) -> String:
+	if style.audio_family: return String(style.audio_family)
+	if style.motif == &"flame": return "fire"
+	if style.motif in [&"drain",&"eclipse",&"seal"]: return "shadow"
+	if style.motif in [&"ward",&"barrier",&"bloom",&"sunrise",&"spiral"]:
+		return "ward"
+	return "cast"
+
 func _sound(event: BattleEvent, lethal: bool) -> void:
 	var style: SkillVisual
 	if event.actor_id >= 0 and event.actor_id < $Field.styles.size():
 		style = $Field.styles[event.actor_id].get(event.skill_id)
+	var cue: SkillVisual.Cue = $Field.cue_for(event)
+	if cue and cue.audio_family:
+		if cue.audio_family in [&"fire",&"frost",&"shadow",&"ward",&"cast"]: feedback.play("cast",String(cue.audio_family))
+		elif cue.audio_family == &"claw": feedback.play("blade","claw")
+		elif cue.audio_family != &"heal" or event.amount > 0: feedback.play(String(cue.audio_family))
+		return
 	var magic := style != null and style.motif in MAGIC
 	if magic and event.kind in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.PROTECT,BattleEvent.STATUS,BattleEvent.CLEANSE]:
 		var basic := state.units[event.actor_id].definition.basic_attack
-		feedback.play("bolt" if basic and basic.id == event.skill_id else "cast")
+		if basic and basic.id == event.skill_id:
+			var weapon := state.units[event.actor_id].definition.equipment
+			feedback.play("bolt",str(WeaponDefinition.Shape.find_key(weapon.shape)).to_lower())
+		else:
+			feedback.play("cast",_spell_family(style))
 	match event.kind:
 		BattleEvent.INTERRUPT:
 			feedback.play("interrupt")
@@ -231,7 +249,9 @@ func _sound(event: BattleEvent, lethal: bool) -> void:
 			elif not magic and event.actor_id >= 0 and event.amount > 0:
 				if style and style.motif in [&"arrow",&"dart",&"mortar"]:
 					feedback.play("bow")
-				elif event.bonus or (style and (style.motif == &"quake" or style.icon == &"hammer")):
+				elif style and style.motif in [&"claw",&"fangs"]:
+					feedback.play("blade","claw")
+				elif event.bonus or (style and (style.motif == &"quake" or style.audio_family == &"heavy")):
 					feedback.play("heavy")
 				else:
 					feedback.play("blade")
@@ -241,6 +261,11 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 	while cursor < events.size():
 		var event := events[cursor]
 		cursor += 1
+		if not event.applied:
+			# Rejections belong in the log without success cues, popups or metrics.
+			history.append(event)
+			if scroll > 0: scroll += 1
+			continue
 		$Performance.metrics.record(event)
 		var lethal := (last_event.kind == BattleEvent.END and state.outcome == "Victory"
 			and event.tick == last_event.tick and event.target_id == last_event.target_id)
@@ -289,7 +314,15 @@ func _rows() -> int:
 
 func _description(event: BattleEvent) -> String:
 	var name := state.units[event.target_id].display_name
+	if not event.applied: return "%s unchanged on %s" % [event.status_title,name]
+	if event.refreshed and event.kind != BattleEvent.REFRESH: return "%s refreshed on %s" % [event.status_title,name]
 	match event.kind:
+		BattleEvent.GRANT,BattleEvent.REFRESH:
+			return "%s %s on %s · %d uses" % [event.status_title,"refreshed" if event.refreshed else "granted",name,event.amount]
+		BattleEvent.CONSUME:
+			return "%s used %s · %d left" % [event.skill,event.status_title,event.amount]
+		BattleEvent.GRANT_EXPIRED:
+			return "%s expires on %s" % [event.status_title,name]
 		BattleEvent.PASSIVE:
 			return event.skill + "   ·   " + event.detail
 		BattleEvent.QUEUED:
@@ -332,7 +365,7 @@ func _description(event: BattleEvent) -> String:
 		BattleEvent.PERIODIC_DAMAGE:
 			return "%s deals %d damage to %s" % [event.status_title,event.amount,name]
 		BattleEvent.CLEANSE:
-			return "%s removes %d ailment stacks from %s" % [event.skill,event.amount,name]
+			return "%s removes %d %s stacks from %s" % [event.skill,event.amount,CleanseEffect.category_name(event.category if event.category >= 0 else StatusDefinition.Category.AILMENT),name]
 		BattleEvent.INTERRUPT:
 			return "%s interrupts %s’s %s" % [event.skill,name,event.detail]
 		BattleEvent.STATUS:

@@ -1,21 +1,21 @@
 extends Resource
 
-enum Mechanic { ENDURANCE, OPENING_SHOT, BLESSING, HOLD_THE_LINE, AFTERGLOW, SOUL_TITHE }
-
 @export var id: StringName
 @export var title: String
-@export var mechanic := Mechanic.ENDURANCE
-@export var amount := 0
+@export_multiline var description: String
+@export var reactions: Array[TriggeredReaction] = []
 
 func describe() -> String:
-	match mechanic:
-		Mechanic.ENDURANCE: return "Restore %d energy per adrenaline spent when a skill resolves. Interrupted skills give nothing." % amount
-		Mechanic.OPENING_SHOT: return "Successfully interrupting an enemy applies Mark for your party to exploit."
-		Mechanic.BLESSING: return "Each buff you apply or refresh heals its recipient for %d HP." % amount
-		Mechanic.HOLD_THE_LINE: return "Entering a stance grants Guard against %d damage on the next hit. Keeps stronger Guard." % amount
-		Mechanic.AFTERGLOW: return "When your stance expires naturally, advance all other cooldowns by %d seconds." % amount
-		Mechanic.SOUL_TITHE: return "Your damaging direct hits against cursed enemies restore %d HP to you." % amount
-	return ""
+	var values := {}
+	for rule in reactions:
+		if rule and not rule.effects.is_empty() and rule.effects[0]:
+			values[rule.key] = rule.effects[0].display_amount()
+	return description.format(values)
 
 func valid() -> bool:
-	return not id.is_empty() and not title.is_empty() and not describe().is_empty() and (mechanic == Mechanic.OPENING_SHOT or amount > 0)
+	if id.is_empty() or title.is_empty() or description.is_empty() or reactions.is_empty(): return false
+	var keys := {}
+	for rule in reactions:
+		if not rule or keys.has(rule.key) or not rule.validate().is_empty(): return false
+		keys[rule.key] = true
+	return true

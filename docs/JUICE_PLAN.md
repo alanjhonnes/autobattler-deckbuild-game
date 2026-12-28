@@ -6,7 +6,7 @@ Help players see when their orders take effect, follow damage and interrupts, an
 
 Implemented in Godot 4.8. The Story boss finish applies to the Hollow Warden at Hollow Keep and the Vault Sentinel on the last Sunken Vault wave. Other appearances of the Warden use regular timing. Expedition applies the boss finish to the final wave of a guardian or Heart site.
 
-The [sound library](../assets/audio/) contains 24 short cues, one sustained spell charge, five stereo environments and two original orchestral loops. The [audio manager](../app/audio/feedback_audio.gd) sets gains and playback limits. Settings default to 85% Master, 65% Music, 85% Combat, 80% Interface, 55% Ambience and 80% Rewards & Results.
+The [sound library](../assets/audio/) contains 24 logical cues, one sustained spell charge, five stereo environments and eight original music loops. The [audio manager](../app/audio/feedback_audio.gd) sets gains and playback limits. Settings default to 85% Master, 65% Music, 85% Combat, 80% Interface, 55% Ambience and 80% Rewards & Results.
 
 Before the dark fantasy audio pass, all 17 Godot test scripts passed, including 4,597 simulation checks, 598 battle effect checks and the [audio tests](../tests/feedback_audio_test.gd). The 80-fight simulation results matched the baseline. A 1280 × 800 windowed check covered the settings screen, paused focus, an interrupt, both finish types at both speeds and a crowded battle. A 46.6-second game recording peaked at −7.6 dBFS with no clipped samples. Listening fatigue over a full run still needs a player session.
 
@@ -50,7 +50,9 @@ These are real seconds without pauses or skips. The route timer follows battle s
 
 **Use cinematic dark fantasy sound.** Keep steel, wood and leather distinct in combat. Reserve the deepest impact for a boss kill. Use quieter physical sounds in the menus.
 
-[Crossing](../assets/audio/crossing.wav) plays during exploration, menus and camp. [Siege](../assets/audio/siege.wav) plays during battles. Crossfade scores over 1.4 seconds and environments over 0.9 seconds. Changing arenas during battle keeps the score in time. Existing profiles get the new Music default and retain their other levels.
+[Crossing](../assets/audio/crossing.wav) plays during exploration, menus and camp. Forest uses Briar, Emerald Steppe uses Gale, Ashlands uses Cinders, Ruins uses Vault, Waystation uses Lantern and Crimson uses Blood. [Siege](../assets/audio/siege.wav) covers unmapped arenas. Scores crossfade over 1.4 seconds and environments over 0.9 seconds. Consecutive battles in the same arena keep the music playing.
+
+Each of 16 combat sound families cycles through three shuffled recordings. The last take cannot start the next cycle. Only accepted triggers consume takes. Wand, staff and scepter have distinct releases. Spells share takes by effect and retain the sustained charge. Existing profiles get the new Music default and retain their other levels.
 
 | Category | Sound palette |
 | --- | --- |

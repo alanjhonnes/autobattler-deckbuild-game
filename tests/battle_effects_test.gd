@@ -79,15 +79,35 @@ func _feedback() -> void:
 	enemy.refresh(view.state)
 	check(enemy._trail_ratio()==1.,"healing clears the trail")
 	enemy.cast_rect = Rect2(1,2,100,12)
-	enemy.cast_title = "Nightfall"
+	enemy.cast_activation_id = 17
 	enemy.cast_fill = .5
 	var interrupt := BattleEvent.new(0,1,3,"Test",BattleEvent.INTERRUPT)
-	interrupt.detail = "Other"
+	interrupt.detail = "Nightfall"
+	interrupt.interrupted_id = 16
 	enemy.react(interrupt)
 	check(not enemy.broken_bar.has_area(),"unrelated bar remains intact")
-	interrupt.detail = "Nightfall"
+	interrupt.interrupted_id = 17
+	interrupt.detail = "Renamed"
 	enemy.react(interrupt)
 	check(enemy.broken_bar.size.x==50 and not enemy.cast_rect.has_area(),"shatter visible portion once")
+
+func _status_feedback() -> void:
+	_load(Setup.new(BASE))
+	var ctx := EffectContext.new(0, view.state.units[0], view.state.units[3], null, scene.battle.events)
+	var mark := preload("res://content/statuses/mark.tres")
+	ctx.apply_status(mark)
+	view.refresh(scene.battle.events)
+	var pulses: int = field.pulses.size()
+	ctx.apply_status(mark)
+	view.refresh(scene.battle.events)
+	var rejected: BattleEvent = view.history.back()
+	check(not rejected.applied and view._description(rejected).contains("unchanged"), "duplicate Mark is logged as unchanged")
+	check(field.pulses.size() == pulses and pulses == 1, "no success pulse for a rejected application")
+	ctx.guard(2)
+	ctx.guard(4)
+	view.refresh(scene.battle.events)
+	var refresh: BattleEvent = view.history.back()
+	check(refresh.applied and refresh.refreshed and view._description(refresh).contains("refreshed"), "Guard refresh is distinct from application")
 
 func _interruption() -> void:
 	_load(Setup.new(BASE))
@@ -320,6 +340,7 @@ func _run() -> void:
 			var skill: SkillDefinition = load("res://content/skills/"+file)
 			check(skill.visual != null,skill.title+" has a visual preset")
 	_feedback()
+	_status_feedback()
 	_interruption()
 	await _fireball()
 	scene.preview_arena = preload("res://content/arenas/waystation.tres")

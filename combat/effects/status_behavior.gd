@@ -16,5 +16,8 @@ func mitigate(_context: EffectContext, _status: StatusInstance, _result: HitResu
 	return 0
 
 
+func gameplay_tags() -> Array[StringName]:
+	return []
+
 func validate() -> PackedStringArray:
 	return PackedStringArray()

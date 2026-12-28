@@ -2,6 +2,12 @@ class_name EffectContext
 extends RefCounted
 
 var _passive: ProfessionDefinition.Passive
+var action: ActiveAction
+var battle: BattleContext
+var dispatcher := ReactionDispatcher.new()
+var trigger_result: Variant
+var trigger_status: StatusInstance
+var _direct := false
 var damage := 0
 var last_hit: HitResult
 var _tick: int
@@ -10,7 +16,10 @@ var _target: CombatantState
 var _skill: SkillDefinition
 var _events: Array[BattleEvent]
 
-func _init(tick: int, actor: CombatantState, target: CombatantState, skill: SkillDefinition, events: Array[BattleEvent]) -> void:
+func _init(tick: int, actor: CombatantState, target: CombatantState, skill: SkillDefinition, events: Array[BattleEvent], activation: ActiveAction = null) -> void:
+	action = activation
+	battle = actor.battle
+	_direct = activation != null
 	_tick = tick
 	_actor = actor
 	_target = target
@@ -19,6 +28,15 @@ func _init(tick: int, actor: CombatantState, target: CombatantState, skill: Skil
 
 func _record(kind: StringName) -> BattleEvent:
 	var event := BattleEvent.new(_tick, _actor.id, _target.id, _skill.title if _skill else "", kind, _skill.id if _skill else &"")
+	if action:
+		event.activation_id = action.activation_id
+		event.binding_id = action.binding_id
+	if trigger_status:
+		event.status_id = trigger_status.definition.id
+		event.status_title = trigger_status.definition.title
+		event.skill = trigger_status.definition.title
+		event.skill_id = trigger_status.definition.id
+		event.source_skill_id = trigger_status.skill_id
 	if _passive:
 		event.passive = true
 		event.skill = _passive.title
@@ -26,10 +44,74 @@ func _record(kind: StringName) -> BattleEvent:
 	_events.append(event)
 	return event
 
-func for_passive(data: ProfessionDefinition.Passive, on_self := false) -> EffectContext:
-	var context := EffectContext.new(_tick, _actor, _actor if on_self else _target, null, _events)
-	context._passive = data
-	return context
+func target() -> CombatantState:
+	return _target
+
+func tags() -> Array[StringName]:
+	if action: return action.tags
+	if _skill: return _skill.gameplay_tags()
+	return []
+
+func modifier(stat: EmpowermentModifier.Stat, amount: float) -> int:
+	if not _direct: return roundi(amount)
+	return action.modifiers.magnitude(stat,amount)
+
+func modifies_damage() -> bool:
+	return _direct and action.modifiers.affects(EmpowermentModifier.Stat.DAMAGE)
+
+func penetration() -> float:
+	return clampf(action.modifiers.apply(EmpowermentModifier.Stat.PENETRATION,0),0,1) if _direct else 0.0
+
+func linked(result: Variant, self_target := false) -> EffectContext:
+	var child := EffectContext.new(_tick,_actor,_actor if self_target else _target,_skill,_events,action)
+	child.dispatcher = dispatcher
+	child.trigger_result = result
+	child._direct = _direct
+	child.trigger_status = trigger_status
+	child._passive = _passive
+	return child
+
+func reaction_child(result: Variant) -> EffectContext:
+	var child := linked(result)
+	child._direct = false
+	child.damage = damage
+	child.last_hit = result if result is HitResult else last_hit
+	return child
+
+func _role(role: TriggeredReaction.Role, owner: CombatantState, stack: StatusInstance) -> CombatantState:
+	match role:
+		TriggeredReaction.Role.ACTOR: return _actor
+		TriggeredReaction.Role.TARGET: return _target
+		TriggeredReaction.Role.ORIGINAL_TARGET:
+			return battle.unit(action.target_id) if battle and action else _target
+		TriggeredReaction.Role.STATUS_SOURCE:
+			if not stack: return null
+			if stack.source_id == owner.id: return owner
+			return battle.unit(stack.source_id) if battle else null
+	return owner
+
+func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstance, result: Variant) -> EffectContext:
+	var origin := stack if stack else result as StatusInstance
+	if not origin and result is StatusApplicationResult: origin = result.instance
+	var actor := _role(rule.source,owner,origin)
+	var recipient := _role(rule.recipient,owner,origin)
+	if not actor or not recipient or recipient.health <= 0: return null
+	var child := EffectContext.new(_tick,actor,recipient,null,_events,action)
+	child._direct = false
+	child.dispatcher = dispatcher
+	child.trigger_result = result
+	child.trigger_status = stack
+	if not stack: child._passive = owner.loadout.passive
+	return child
+
+func consumed(grant: EmpowermentState) -> void:
+	var event := _record(BattleEvent.CONSUME)
+	event.status_id = grant.definition.id
+	event.status_title = grant.definition.title
+	event.source_skill_id = grant.skill_id
+	event.origin_id = grant.source_id
+	event.amount = grant.uses
+	_actor.notify(CombatReaction.Hook.EMPOWERMENT_CONSUMED,self,grant)
 
 func target_status_value(identity: StringName) -> int:
 	return _target.status_value(identity)
@@ -38,15 +120,18 @@ func cursed_enemy() -> bool:
 	return _actor.hostile != _target.hostile and not _target.in_category(StatusDefinition.Category.CURSE).is_empty()
 
 func gain_energy(amount: int) -> void:
-	var before := _actor.energy
-	restore_energy(amount)
-	if _actor.energy > before:
-		_record(BattleEvent.PASSIVE).detail = "+%.1f energy" % (_actor.energy - before)
+	var before := _target.energy
+	_target.energy = clampf(before+amount,0,_target.max_energy)
+	if _target.energy > before:
+		_record(BattleEvent.PASSIVE).detail = "+%.1f energy" % (_target.energy - before)
 
-func advance_other_cooldowns(excluded: StringName, seconds: int) -> void:
+func advance_other_cooldowns(origin: StatusInstance, seconds: int) -> void:
 	var count := 0
 	for slot in _actor.loadout.slots:
-		if slot.definition.id == excluded or slot.is_ready(): continue
+		if slot.is_ready(): continue
+		if origin.binding_id:
+			if slot.binding_id == origin.binding_id: continue
+		elif slot.definition.id == (origin.skill_id if origin.skill_id else origin.definition.id): continue
 		slot.advance_cooldown(seconds * BattleState.HZ)
 		count += 1
 	if count:
@@ -65,29 +150,42 @@ func has_status(status: StringName) -> bool:
 	return _target.has_status(status)
 
 func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0) -> StatusApplicationResult:
+	amount = modifier(EmpowermentModifier.Stat.POTENCY,amount) if amount > 0 else amount
+	if not status: return StatusApplicationResult.new()
 	var result := _target.apply_status(status, _actor.id, amount, seconds)
-	if result.applied and _skill: result.instance.skill_id = _skill.id
-	var event := _record(status.apply_event)
+	var kind := status.application_kind()
+	if result.applied:
+		result.instance.skill_id = _skill.id if _skill else (_passive.id if _passive else &"")
+		if trigger_status: result.instance.skill_id = trigger_status.skill_id
+		if action:
+			result.instance.activation_id = action.activation_id
+			if _direct: result.instance.binding_id = action.binding_id
+		if result.instance is EmpowermentState:
+			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
+	var event := _record(kind)
 	event.status_id = status.id
 	event.status_title = status.title
 	event.applied = result.applied
 	event.refreshed = result.refreshed
-	if status.apply_event == BattleEvent.STATUS: event.detail = status.title
+	if kind == BattleEvent.STATUS: event.detail = status.title
 	match status.amount_mode:
 		StatusDefinition.Amount.POTENCY: event.amount = amount
 		StatusDefinition.Amount.STACK_COUNT:
 			for instance in _target.statuses:
 				if instance.definition.id == status.id: event.amount += 1
+	if result.instance is EmpowermentState: event.amount = result.instance.uses
+	if result.applied: dispatcher.dispatch(CombatReaction.Hook.STATUS_APPLIED,self,result,_actor,_target)
 	if result.applied and status.category == StatusDefinition.Category.BUFF:
 		_actor.notify(CombatReaction.Hook.BUFF_APPLIED, self, result)
 	if result.applied and not result.refreshed and status.category == StatusDefinition.Category.STANCE:
 		_actor.notify(CombatReaction.Hook.STANCE_STARTED, self, result)
 	return result
 
-func heal(amount: int, status: StatusInstance = null) -> void:
+func heal(amount: float, status: StatusInstance = null) -> void:
 	if not target_alive(): return
-	var restored := clampi(amount, 0, _target.max_health - _target.health)
+	var restored := clampi(modifier(EmpowermentModifier.Stat.HEALING,amount), 0, _target.max_health - _target.health)
 	_target.health += restored
+	if _direct: action.result.heal(_target.id,restored)
 	var event := _record(BattleEvent.HEAL)
 	event.amount = restored
 	if status:
@@ -97,14 +195,7 @@ func heal(amount: int, status: StatusInstance = null) -> void:
 		event.status_title = status.definition.title
 
 func heal_actor(amount: int, status: StatusInstance = null) -> void:
-	var context := EffectContext.new(_tick, _actor, _actor, _skill, _events)
-	context.heal(amount, status)
-
-func basic_hit() -> void:
-	for effect in _actor.definition.basic_attack.effects:
-		if effect is DamageEffect:
-			effect.resolve(self)
-			break
+	linked(trigger_result,true).heal(amount,status)
 
 func restore_energy(amount: int) -> void:
 	_actor.energy = clampf(_actor.energy + amount, 0, _actor.max_energy)
@@ -123,55 +214,65 @@ func poison(amount: int, seconds: int) -> void:
 	apply_status(preload("res://content/statuses/poison.tres"), amount, seconds)
 
 func remove_status(status: StatusInstance) -> void:
-	_target.remove_instance(status)
+	_target.remove_instance(status,StatusInstance.EndReason.CONSUMED)
 
-func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> void:
-	var removed := 0
-	for i in range(_target.statuses.size()-1, -1, -1):
-		if removed == count: break
-		if _target.statuses[i].definition.category == category:
-			_target.remove_instance(_target.statuses[i])
-			removed += 1
-	if removed > 0: _record(BattleEvent.CLEANSE).amount = removed
+func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> StatusRemovalResult:
+	var result := StatusRemovalResult.new()
+	result.category = category
+	var candidates := _target.in_category(category)
+	candidates.reverse()
+	for status in candidates:
+		if result.removed.size() == count: break
+		if status not in _target.statuses: continue
+		_target.remove_instance(status)
+		result.removed.append(status)
+		_target.notify(CombatReaction.Hook.STATUS_ENDED,self,status)
+	if not result.removed.is_empty():
+		var event := _record(BattleEvent.CLEANSE)
+		event.amount = result.removed.size()
+		event.category = category
+	return result
 
 const HitResolver = preload("res://combat/simulation/hit_resolver.gd")
 
-func hit(base: int, bonus: int, removed: StringName) -> HitResult:
+func hit(base: float, bonus: float, removed: StringName) -> HitResult:
 	var result := HitResult.new()
-	result.base = base
-	result.bonus = bonus
+	result.base = modifier(EmpowermentModifier.Stat.DAMAGE,base)
+	result.bonus = modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus) - result.base if bonus else 0
 	last_hit = result
-	_actor.notify(CombatReaction.Hook.HIT_ATTEMPT, self, result)
-	if _actor != _target: _target.notify(CombatReaction.Hook.HIT_ATTEMPT, self, result)
+	dispatcher.dispatch(CombatReaction.Hook.HIT_ATTEMPT,self,result,_actor,_target)
 	var event := _record(BattleEvent.HIT)
 	var chance := _actor.stats.get_value(CombatStat.Type.HIT_CHANCE)
 	if result.landed and chance < 1.0 and _actor.hit_rng.randf() >= chance:
 		result.landed = false
 		result.missed = true
 	HitResolver.resolve(self, _target, result)
+	result.lethal = result.amount > 0 and result.amount == _target.health
 	event.capture_hit(result)
+	if _direct: action.result.hit(_target.id,result)
 	if result.landed:
 		if not removed.is_empty():
-			_target.remove_status(removed)
+			_target.remove_status(removed,StatusInstance.EndReason.CONSUMED)
 			event.detail = removed
 		_target.health -= result.amount
 		damage += result.amount
-	_actor.notify(CombatReaction.Hook.HIT_RESOLVED, self, result)
-	if _actor != _target: _target.notify(CombatReaction.Hook.HIT_RESOLVED, self, result)
-	if _target.health == 0:
+	dispatcher.dispatch(CombatReaction.Hook.HIT_RESOLVED,self,result,_actor,_target)
+	if result.lethal:
 		_target.clear_temporary()
 		_record(BattleEvent.DEFEAT)
 	return result
 
-func periodic_hit(status: StatusInstance) -> void:
+func periodic_hit(status: StatusInstance, amount := -1) -> void:
 	var event := BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.PERIODIC_DAMAGE, status.definition.id)
 	# The last tick can remove the status before the view consumes this event.
 	event.status_icon = status.definition.icon
 	event.status_tint = status.definition.tint
 	event.source_skill_id = status.skill_id
+	event.activation_id = status.activation_id
+	event.binding_id = status.binding_id
 	event.status_id = status.definition.id
 	event.status_title = status.definition.title
-	event.amount = 0 if _target.invincible else mini(status.potency, _target.health)
+	event.amount = 0 if _target.invincible else mini(status.potency if amount < 0 else amount, _target.health)
 	_target.health -= event.amount
 	_events.append(event)
 	if _target.health == 0:
@@ -180,8 +281,12 @@ func periodic_hit(status: StatusInstance) -> void:
 
 func interrupt() -> bool:
 	if _target.action == null or _target.action.due <= _tick: return false
-	_record(BattleEvent.INTERRUPT).detail = _target.action.skill.title
+	var interrupted := _target.action
+	var event := _record(BattleEvent.INTERRUPT)
+	event.detail = interrupted.skill.title
+	event.interrupted_id = interrupted.activation_id
+	interrupted.result.phase = ActionResult.Phase.INTERRUPTED
 	_target.end_action(false)
 	if _actor.hostile != _target.hostile:
-		_actor.notify(CombatReaction.Hook.INTERRUPTED_ENEMY, self)
+		_actor.notify(CombatReaction.Hook.INTERRUPTED_ENEMY, self,interrupted)
 	return true

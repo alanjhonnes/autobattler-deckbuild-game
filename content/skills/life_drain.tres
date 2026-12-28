@@ -1,7 +1,9 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://df8xvy80kd7bw"]
 
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
-[ext_resource type="Script" uid="uid://4f11w4tut7f1" path="res://combat/effects/life_drain_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="group"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="heal"]
 [ext_resource type="Resource" uid="uid://cxfc2vls74fyo" path="res://content/professions/warlock.tres" id="profession"]
 [ext_resource type="Script" uid="uid://dnlgvg75bgr" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="script"]
@@ -22,10 +24,20 @@ weights = Dictionary[StringName, float]({
 &"Hexes": 1.0
 })
 
-[sub_resource type="Resource" id="Impact"]
-script = ExtResource("effect")
+[sub_resource type="Resource" id="Damage"]
+script = ExtResource("damage")
 amount = 24
 amount_scaling = SubResource("Magnitude")
+
+[sub_resource type="Resource" id="Heal"]
+script = ExtResource("heal")
+amount = 50
+basis = 1
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("group")
+hit = SubResource("Damage")
+on_damage_self = Array[ExtResource("base")]([SubResource("Heal")])
 
 [resource]
 script = ExtResource("script")

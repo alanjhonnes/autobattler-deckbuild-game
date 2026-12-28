@@ -1,5 +1,8 @@
 extends StatusBehavior
 
+func gameplay_tags() -> Array[StringName]:
+	return [GameplayTag.HEALING]
+
 func tick(context: EffectContext, status: StatusInstance) -> void:
 	if status.elapsed % BattleState.HZ != 0:
 		return

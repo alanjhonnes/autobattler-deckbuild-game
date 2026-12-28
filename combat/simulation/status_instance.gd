@@ -1,6 +1,18 @@
 class_name StatusInstance
 extends RefCounted
 
+enum EndReason { ACTIVE, EXPIRED, REMOVED, REPLACED, CONSUMED, DEATH, CLEANUP }
+var end_reason := EndReason.ACTIVE
+var version := 0
+var binding_id: StringName
+var activation_id := 0
+var triggers: Array[ReactionState] = []
+
+func reset_triggers() -> void:
+	triggers.clear()
+	for rule in definition.reactions:
+		triggers.append(ReactionState.new(rule))
+
 var definition: StatusDefinition
 var source_id: int
 var source_hero := ""
@@ -17,6 +29,8 @@ func _init(data: StatusDefinition, source: int, amount: int, seconds: float, seq
 	source_id = source
 	potency = amount
 	order = sequence
+	version = sequence
+	reset_triggers()
 	reset_duration(seconds)
 
 func reset_duration(seconds: float) -> void:
@@ -25,11 +39,24 @@ func reset_duration(seconds: float) -> void:
 	remaining = duration_ticks
 
 func snapshot(source: String) -> Dictionary:
-	return {"id":String(definition.id),"source":source,"skill":String(skill_id),
+	var counters := {}
+	for trigger in triggers:
+		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
+	return {"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
 		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
-	var instance := StatusInstance.new(status,source,data.potency,0,data.order)
+	var instance: StatusInstance
+	if status is EmpowermentDefinition:
+		instance = EmpowermentState.new(status,source,data.potency,0,data.order)
+		instance.load_bonuses(data)
+	else:
+		instance = StatusInstance.new(status,source,data.potency,0,data.order)
+	instance.binding_id = StringName(data.get("binding",""))
+	for trigger in instance.triggers:
+		var values: Array = data.get("triggers",{}).get(String(trigger.rule.key),[0,0])
+		trigger.activations = int(values[0])
+		trigger.remaining = int(values[1])
 	instance.source_hero = data.source
 	instance.skill_id = StringName(data.skill)
 	instance.elapsed = int(data.elapsed)

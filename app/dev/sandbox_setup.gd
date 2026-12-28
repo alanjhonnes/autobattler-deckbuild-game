@@ -4,6 +4,9 @@ const CATALOG = preload("res://content/catalog.tres")
 const TABLE = preload("res://content/progression.tres")
 const Build = preload("res://party/profession_build.gd")
 const Arena = preload("res://combat/view/arena_definition.gd")
+const EXAMPLES := [preload("res://app/dev/examples/focused_casting.tres"),
+	preload("res://app/dev/examples/prepared_strikes.tres"),preload("res://app/dev/examples/measured_recovery.tres")]
+const DEMOS := ["Example · Focused Casting", "Example · Prepared Strikes + Recovery"]
 const CAPACITY := [9,9]
 const SLOTS := 8
 
@@ -24,6 +27,10 @@ func _init() -> void:
 			rules[String(rule.skill.id)] = rule
 	for rule in CATALOG.collectibles:
 		rules[String(rule.skill.id)] = rule
+	for skill: SkillDefinition in EXAMPLES:
+		var rule := SkillRule.new()
+		rule.skill = skill
+		rules[String(skill.id)] = rule
 	for weapon in CATALOG.weapons:
 		weapons[String(weapon.id)] = weapon
 	for profession in CATALOG.professions:
@@ -57,6 +64,25 @@ func reset(index: int) -> void:
 	var source := CATALOG.encounters[index]
 	teams = [source.party.map(entry),source.enemies.map(entry)]
 
+
+func demonstration(index: int) -> Dictionary:
+	var hero := entry(units["Sorcerer" if index == 0 else "Warrior"])
+	hero.skills.fill("")
+	hero.passive = ""
+	if index == 0:
+		hero.skills[0] = String(EXAMPLES[0].id)
+		hero.skills[1] = "fireball"
+	else:
+		hero.skills[0] = String(EXAMPLES[1].id)
+		hero.skills[1] = String(EXAMPLES[2].id)
+		hero.hp = 60
+	var enemies := []
+	for i in (3 if index == 0 else 1):
+		var foe := entry(units["Hollow Warden"])
+		foe.skills.fill("")
+		foe.armor = 0
+		enemies.append(foe)
+	return {"arena":arena,"encounter":String(CATALOG.encounters[0].id),"teams":[[hero],enemies]}
 
 func serialize() -> Dictionary:
 	return {"arena":arena,"encounter":String(CATALOG.encounters[encounter].id),"teams":teams.duplicate(true)}
@@ -122,9 +148,7 @@ func _unit(data: Dictionary) -> CombatantDefinition:
 	for id in data.skills:
 		if not id: continue
 		var rule := rules[id].duplicate() as SkillRule
-		if unit.ranks:
-			rule.skill = rule.skill.duplicate(true)
-			rule.skill.tune(unit.ranks)
+		rule.skill = rule.skill.prepared(unit.ranks)
 		unit.priorities.append(rule)
 	# Level one is the authored encounter. Higher levels use progression scaling.
 	if base.primary:

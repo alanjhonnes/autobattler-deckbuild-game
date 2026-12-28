@@ -50,6 +50,23 @@ func check_pitch(sound) -> void:
 		else:
 			check(sound.last_pitch.get(key) == history[key],"preserve pitch "+key)
 
+func check_takes(sound) -> void:
+	for family in sound.FAMILIES:
+		var cue: String = sound.FAMILIES[family]
+		var player: AudioStreamPlayer = sound.priority[0] if cue in sound.IMPORTANT else sound.ordinary[0]
+		sound.remaining.erase(family)
+		var previous: AudioStream
+		for cycle in 12:
+			var heard := []
+			for i in 3:
+				sound.last.erase(cue)
+				sound.play(cue,family)
+				check(player.stream != previous,"adjacent takes "+family)
+				check(not heard.has(player.stream),"use every take before reshuffling "+family)
+				check(player.stream in sound.takes[family].map(func(k): return sound.streams[k]),"family "+family)
+				heard.append(player.stream)
+				previous = player.stream
+
 func run() -> void:
 	var sound = root.get_node("Feedback")
 	var heard := []
@@ -72,7 +89,8 @@ func run() -> void:
 		sound.play(key)
 		check(heard.count(key)==1,"collapse repeated "+key)
 		var pool = sound.priority if key in sound.IMPORTANT else sound.ordinary
-		check(pool.any(func(p): return p.stream==stream and p.bus==sound.CUES[key][0]),"routing "+key)
+		var selected = sound.streams[sound.last_take.get(key,key)]
+		check(pool.any(func(p): return p.stream==selected and p.bus==sound.CUES[key][0]),"routing "+key)
 	for key in sound.ENVIRONMENTS:
 		sound.ambience(key)
 		var loop = sound.loops[0]
@@ -94,6 +112,15 @@ func run() -> void:
 	check(sound.music[0]==quiet,"return to exploration")
 	sound.stop_combat()
 	check(not sound.last.has("finish"),"restart clears suppression")
+	for arena in sound.ARENA_SCORES:
+		sound.ambience("night",true,arena)
+		var player = sound.music[0]
+		var track = sound.streams[sound.ARENA_SCORES[arena]]
+		check(player.stream == track and player.bus == &"Music","arena score "+arena)
+		check(track.loop_end == roundi(track.get_length()*track.mix_rate) and track.get_length()>40,"complete loop "+arena)
+		sound.ambience("forest",true,arena)
+		check(sound.music[0] == player,"keep music through ambience changes")
+	check_takes(sound)
 	check_pitch(sound)
 	print("Audio feedback failures = ",failures)
 	quit(1 if failures else 0)

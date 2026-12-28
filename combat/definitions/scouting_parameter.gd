@@ -14,6 +14,7 @@ func validate() -> PackedStringArray:
 	return PackedStringArray()
 
 func evaluate(multiplier: float) -> float:
-	var effect := skill.find_effect(effect_key).duplicate(true) as SkillEffect
-	effect.scale_enemy(multiplier)
+	var copy := skill.private_copy()
+	copy.scale_enemy(multiplier,{})
+	var effect := copy.find_effect(effect_key)
 	return float(effect.parameters()[parameter])

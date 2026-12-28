@@ -11,12 +11,19 @@ var work_remaining: float:
 		remaining = ceili(value)
 		_fraction = remaining - value
 
+var resolving := false
 var binding_id: StringName
 
 
 func _init(skill: SkillDefinition) -> void:
 	definition = skill
 
+
+var _tags: Array[StringName] = []
+
+func tags() -> Array[StringName]:
+	if _tags.is_empty(): _tags = definition.gameplay_tags(binding_id == &"basic")
+	return _tags
 
 func start_cooldown() -> void:
 	_fraction = 0.0
@@ -32,4 +39,4 @@ func advance_cooldown(ticks: float) -> void:
 
 
 func is_ready() -> bool:
-	return remaining == 0
+	return remaining == 0 and not resolving

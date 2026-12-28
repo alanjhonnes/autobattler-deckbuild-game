@@ -7,7 +7,7 @@
 script = ExtResource("script")
 id = &"Mark"
 title = "Mark"
-description = "Keen Strike and Execute deal bonus damage to this target. Execute consumes the mark."
+description = "A marked target enables the following combinations."
 icon = &"sight"
 tint = Color(1, 0.82, 0.4, 1)
 category = 0
@@ -15,6 +15,7 @@ stacking = 0
 duration = 0
 priority = 0
 prominent = true
-apply_event = &"status"
+show_synergies = true
+application = 0
 report_expiry = false
 behaviors = Array[ExtResource("behavior_type")]([])

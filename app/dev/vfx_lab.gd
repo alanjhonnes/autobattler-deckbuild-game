@@ -4,16 +4,19 @@ signal closed
 
 const CATALOG = preload("res://content/catalog.tres")
 const Library = preload("res://party/skill_library.gd")
-const LifeDrain = preload("res://combat/effects/life_drain_effect.gd")
-const ReplenishingStrike = preload("res://combat/effects/replenishing_strike.gd")
 const Regeneration = preload("res://combat/effects/regeneration_behavior.gd")
-const Renewal = preload("res://combat/effects/renewal_behavior.gd")
 const EFFECTS := ["All effects","Projectile","Damage","Healing","Protection","Status","Stance","Interrupt","Cleanse"]
 const HEADER := 122
 const FOOTER := 182
 const ArenaDefinition = preload("res://combat/view/arena_definition.gd")
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0]
-enum Mode { SINGLE, TRIPLE, ENEMY_DEATH, HERO_DEATH }
+enum Mode { SINGLE, TRIPLE, ENEMY_DEATH, HERO_DEATH, SIMULATION }
+
+class PreviewPolicy extends PriorityAI:
+	func choose(_actor: CombatantState, _state: BattleState) -> Choice:
+		return null
+
+var simulation: BattleSimulation
 
 var view = preload("res://combat/view/battle_view.tscn").instantiate()
 var arena = view.get_node("Arena")
@@ -148,7 +151,7 @@ func _controls() -> void:
 	previous.tooltip_text = "Previous matching skill  ["
 	next.tooltip_text = "Next matching skill  ]"
 	skill_picker.select(skills.find(preload("res://content/skills/fireball.tres")))
-	mode = _picker(top,702,235,["Single target","Three targets","Enemy defeat","Hero defeat"])
+	mode = _picker(top,702,235,["Single target","Three targets","Enemy defeat","Hero defeat","Combat simulation"])
 	_filters()
 	for file in ResourceLoader.list_directory("res://content/arenas"):
 		if file.ends_with(".tres"):
@@ -233,9 +236,9 @@ func _has_effect(skill: SkillDefinition, visual: SkillVisual, category: String) 
 	for effect in skill.all_effects():
 		match category:
 			"Damage":
-				if effect is DamageEffect or effect is ReplenishingStrike or effect is PoisonEffect: return true
+				if GameplayTag.DAMAGE in effect.gameplay_tags(): return true
 			"Healing":
-				if effect is HealEffect or effect is LifeDrain: return true
+				if GameplayTag.HEALING in effect.gameplay_tags(): return true
 			"Protection":
 				if effect is ProtectionEffect or effect is GuardEffect: return true
 			"Interrupt":
@@ -245,7 +248,7 @@ func _has_effect(skill: SkillDefinition, visual: SkillVisual, category: String) 
 		if effect is ApplyStatusEffect:
 			if category == "Stance" and effect.status.category == StatusDefinition.Category.STANCE: return true
 			for behavior in effect.status.behaviors:
-				if category == "Healing" and (behavior is Regeneration or behavior is Renewal): return true
+				if category == "Healing" and behavior is Regeneration: return true
 				if category == "Protection" and behavior is MitigationBehavior: return true
 	return false
 
@@ -261,7 +264,7 @@ func _matches(skill: SkillDefinition) -> bool:
 		4: if pattern not in [TargetSelector.Pattern.ALL,TargetSelector.Pattern.REAR]: return false
 		5: if pattern != TargetSelector.Pattern.REAR: return false
 	var caster := _caster(skill)
-	var shared := not skill.profession and (skill.id == &"basic_attack" or CATALOG.collectibles.any(func(rule): return rule.skill == skill))
+	var shared := not skill.profession and (skill == preload("res://content/skills/basic_attack.tres") or CATALOG.collectibles.any(func(rule): return rule.skill == skill))
 	match profession_filter.selected:
 		0: pass
 		1: if not shared: return false
@@ -273,7 +276,7 @@ func _matches(skill: SkillDefinition) -> bool:
 	if search.text.strip_edges().is_empty():
 		return true
 	var summary := "%s %s %s" % [skill.id,visual.motif,Library.Content.summary(skill,null)]
-	return Library.matches(skill,summary,search.text,"All")
+	return Library.matches(skill,summary,search.text,Library.Filter.ALL)
 
 
 func _filter(_index := 0) -> void:
@@ -308,7 +311,7 @@ func _cycle(direction: int) -> void:
 
 
 func _caster(skill: SkillDefinition) -> CombatantDefinition:
-	if skill.id == &"basic_attack":
+	if skill == preload("res://content/skills/basic_attack.tres"):
 		return preload("res://content/units/warrior.tres")
 	for unit in CATALOG.units:
 		for rule in unit.priorities:
@@ -322,7 +325,7 @@ func _caster(skill: SkillDefinition) -> CombatantDefinition:
 
 func _toggle_cycle(enabled: bool) -> void:
 	cycle_start = skill_picker.selected
-	if enabled and elapsed >= action.due+70:
+	if enabled and elapsed >= _end_tick():
 		_play()
 
 
@@ -331,11 +334,70 @@ func _play(_index := 0) -> void:
 	_preview()
 
 
+func _end_tick() -> int:
+	return action.due + (10 * BattleState.HZ if simulation else 70)
+
+func _prepare(skill: SkillDefinition, actor: CombatantState, target: CombatantState, duration: float) -> void:
+	for effect in skill.occurrences():
+		if effect is InterruptActivationEffect:
+			target.action = ActiveAction.new(SkillSlotState.new(preload("res://content/skills/charged_attack.tres")),actor.id,0,duration+1)
+			target.action.activation_id = -1
+		if effect is CleanseEffect:
+			for status in CATALOG.statuses:
+				if status.category == effect.category and status.duration > duration:
+					target.apply_status(status,actor.id,1)
+					break
+		if simulation and effect is DamageEffect and effect.bonus_status:
+			target.apply_status(effect.bonus_status,actor.id)
+
+func _simulate(skill: SkillDefinition, at_impact: bool) -> void:
+	var encounter := EncounterDefinition.new()
+	var unit := _caster(skill).duplicate() as CombatantDefinition
+	if skill.weapon: unit.weapon = skill.weapon
+	var rule := SkillRule.new()
+	rule.skill = skill
+	unit.priorities = [rule]
+	unit.passive = null
+	encounter.party.append(unit)
+	var dummy := preload("res://content/units/warden.tres")
+	if skill.targets_ally: encounter.party.append(dummy)
+	for i in 3: encounter.enemies.append(dummy)
+	simulation = BattleSimulation.new(encounter,PreviewPolicy.new())
+	state = simulation.state
+	events = simulation.events
+	var actor := state.units[0]
+	actor.health = ceili(actor.max_health*0.5)
+	actor.adrenaline = actor.max_adrenaline
+	var slot := actor.loadout.slots[0]
+	var target := skill.targeting.anchor(actor,state,1 if skill.targets_ally else state.party_size+1,skill.targets_ally)
+	var duration := actor.activation_time(skill)
+	for id in skill.targeting.collect(state,actor,target,skill.targets_ally):
+		var recipient := state.units[id]
+		if skill.targets_ally: recipient.health = ceili(recipient.max_health*0.4)
+		_prepare(skill,actor,recipient,duration)
+	var route: Array[EncounterDefinition] = [encounter]
+	view.set_stage(0,route,levels[level_picker.selected])
+	view.bind(state)
+	action = ActiveAction.new(slot,target.id,0,duration)
+	if not simulation.start(actor,slot,target):
+		readout.text = ActionRules.rejection(actor,slot,target)
+		_set_paused(true)
+		resolved = false
+		return
+	if actor.action: action = actor.action
+	elapsed = action.due if at_impact else 0
+	_set_paused(at_impact)
+	_refresh()
+
 func _preview(at_impact := false) -> void:
 	# A fresh preview owns its combat voices and event cursor, as on battle restart.
 	view.feedback.stop_combat()
-	events.clear()
+	events = []
+	simulation = null
 	var skill := skills[skill_picker.selected]
+	if mode.selected == Mode.SIMULATION:
+		_simulate(skill,at_impact)
+		return
 	var encounter := EncounterDefinition.new()
 	encounter.party.append(_caster(skill))
 	for i in (3 if mode.selected == Mode.TRIPLE else 1):
@@ -351,10 +413,10 @@ func _preview(at_impact := false) -> void:
 		var target := state.units[id]
 		if skill.targets_ally:
 			target.health = ceili(target.max_health*0.4)
-		if skill.id in [&"interrupt",&"silence"]:
-			target.action = ActiveAction.new(SkillSlotState.new(preload("res://content/skills/charged_attack.tres")),0,0,duration+1)
-		if skill.id == &"purify":
-			EffectContext.new(0,actor,target,skill,[]).apply_status(preload("res://content/statuses/poison.tres"))
+		_prepare(skill,actor,target,duration)
+	if GameplayTag.STANCE in skill.gameplay_tags():
+		action.target_id = actor.id
+		action.target_ids = [actor.id]
 	if action.due > 0:
 		actor.action = action
 		if not at_impact:
@@ -363,6 +425,7 @@ func _preview(at_impact := false) -> void:
 	view.set_stage(0,route,levels[level_picker.selected])
 	view.bind(state)
 	field.styles[0][skill.id] = SkillVisual.for_skill(skill,actor.definition)
+	field.profiles[0][skill.id] = skill.visual
 	elapsed = action.due if at_impact else 0
 	resolved = false
 	_set_paused(at_impact)
@@ -390,9 +453,12 @@ func _resolve() -> void:
 
 
 func _refresh() -> void:
-	state.tick = int(elapsed)
-	if not resolved and state.tick >= action.due:
-		_resolve()
+	if simulation:
+		while state.tick < int(elapsed) and state.outcome.is_empty(): simulation.step()
+		resolved = state.tick >= action.due
+	else:
+		state.tick = int(elapsed)
+		if not resolved and state.tick >= action.due: _resolve()
 	for card in view.cards:
 		card.show_flash = flash.button_pressed
 		card.show_numbers = numbers.button_pressed
@@ -402,7 +468,7 @@ func _refresh() -> void:
 	if shake.button_pressed and age >= 0 and age < 14:
 		offset = Vector2(cos(age*2.6),sin(age*1.9))*7*(1.0-age/14.0)
 	view.position = (offset-arena.position)*view.scale
-	progress.value = 100.0*elapsed/(action.due+70)
+	progress.value = 100.0*elapsed/(_end_tick())
 	var phase := "Impact" if resolved else ("Flight" if field.shots else "Wind-up")
 	if age >= 49:
 		phase = "Complete"
@@ -418,7 +484,7 @@ func _set_paused(value: bool) -> void:
 
 
 func _pause() -> void:
-	if elapsed >= action.due+70:
+	if elapsed >= _end_tick():
 		_play()
 	else:
 		_set_paused(not paused)
@@ -435,7 +501,7 @@ func _impact() -> void:
 
 
 func _step() -> void:
-	if elapsed >= action.due+70:
+	if elapsed >= _end_tick():
 		_play()
 	_set_paused(true)
 	elapsed = floorf(elapsed)+1
@@ -445,9 +511,9 @@ func _step() -> void:
 func _process(delta: float) -> void:
 	if paused or skills.is_empty():
 		return
-	elapsed = minf(elapsed+delta*BattleState.HZ*SPEEDS[speed.selected],action.due+70)
+	elapsed = minf(elapsed+delta*BattleState.HZ*SPEEDS[speed.selected],_end_tick())
 	_refresh()
-	if elapsed >= action.due+70:
+	if elapsed >= _end_tick():
 		if auto_cycle.button_pressed:
 			# A pass visits every match even when playback starts mid-list.
 			var following := (skill_picker.selected+1) % skills.size()

@@ -1,14 +1,11 @@
 extends ApplyStatusEffect
 
-@export var potency: int
+@export var percent := false
 @export var scaling: AttributeScaling
 @export var description: String
 
-func resolve(context: EffectContext) -> void:
-	context.apply_status(status, potency)
-
 func scalable_values() -> Array[Value]:
-	return [Value.new(potency, scaling, func(v: float): potency = roundi(v))]
+	return [Value.new(potency, scaling, func(v: float): potency = roundi(v), Value.Unit.PERCENT if percent else Value.Unit.COUNT, Value.Role.HEALING)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

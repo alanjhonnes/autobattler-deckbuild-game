@@ -2,9 +2,25 @@
 
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/restore_energy_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+per_adrenaline = 3
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 0
+recipient = 0
+conditions = Array[int]([10])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
 [resource]
 script = ExtResource("script")
 id = &"warriors_endurance"
 title = "Warrior's Endurance"
-mechanic = 0
-amount = 3
+description = "Restore {amount} energy per adrenaline spent when a skill resolves. Interrupted skills give nothing."
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

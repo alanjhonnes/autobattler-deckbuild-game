@@ -198,7 +198,7 @@ func _accept(id: StringName, rule: SkillRule) -> bool:
   var w := filters[3].selected
   if (w == 1 and skill.weapon) or (w > 1 and skill.weapon != weapons[w-2]):
     return false
-  return Library.matches(skill,Library.Content.summary(skill,rule),search.text,Library.INTERACTIONS[filters[1].selected])
+  return Library.matches(skill,Library.Content.summary(skill,rule),search.text,filters[1].selected)
 
 
 func _order(skill: SkillDefinition) -> float:
@@ -323,17 +323,10 @@ func _section(title: String, value: String) -> void:
 
 func _scaling(skill: SkillDefinition) -> String:
   var lines := PackedStringArray()
-  for scaling in skill.all_scalings():
-    var value := "effect"
-    if scaling == skill.cast_scaling: value = "activation time"
-    elif scaling == skill.cooldown_scaling: value = "cooldown"
-    else:
-      for effect in skill.all_effects():
-        for field in ["amount","bonus","damage_per_second","reduction","stacks"]:
-          var key: String = field+"_scaling"
-          if key in effect and effect.get(key) == scaling:
-            value = {"damage_per_second":"damage/sec","amount":"base amount"}.get(field,field)
-            value += " ("+str(effect.get(field))+")"
+  for binding in skill.bindings():
+    var scaling := binding.rule
+    if not scaling: continue
+    var value := binding.label()
     for attr in scaling.weights:
       var percent: float = scaling.gain*scaling.weights[attr]*100
       lines.append("%s   %+.1f%% %s per rank" % [attr,percent,value])

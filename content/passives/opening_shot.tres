@@ -2,9 +2,28 @@
 
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="payload"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 4
+recipient = 2
+conditions = Array[int]([3, 5])
+status = ExtResource("status")
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
 [resource]
 script = ExtResource("script")
 id = &"opening_shot"
 title = "Opening Shot"
-mechanic = 1
-amount = 0
+description = "Successfully interrupting an enemy applies Mark for your party to exploit."
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

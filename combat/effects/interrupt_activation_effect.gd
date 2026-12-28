@@ -2,8 +2,15 @@ class_name InterruptActivationEffect
 extends SkillEffect
 
 
+@export var on_interrupt: Array[SkillEffect] = []
+
+func children() -> Array[SkillEffect]:
+	return on_interrupt
+
 func resolve(context: EffectContext) -> void:
-	context.interrupt()
+	if not context.interrupt(): return
+	for effect in on_interrupt:
+		if context.target_alive() and effect.can_target(context.target()): effect.resolve(context)
 
 
 func describe() -> String:

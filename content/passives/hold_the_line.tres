@@ -2,9 +2,27 @@
 
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="payload"]
+[ext_resource type="Resource" path="res://content/statuses/guard.tres" id="status"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+potency = 16
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 5
+recipient = 0
+conditions = Array[int]([13])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
 [resource]
 script = ExtResource("script")
 id = &"hold_the_line"
 title = "Hold the Line"
-mechanic = 3
-amount = 16
+description = "Entering a stance grants Guard against {amount} damage on the next hit. Keeps stronger Guard."
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

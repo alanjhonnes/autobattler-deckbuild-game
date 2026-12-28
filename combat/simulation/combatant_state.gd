@@ -22,6 +22,7 @@ var max_adrenaline: int:
 
 var block_rng := RandomNumberGenerator.new()
 var hit_rng := RandomNumberGenerator.new()
+var battle: BattleContext
 var pending: Pending
 var definition: CombatantDefinition
 var display_name: String
@@ -37,7 +38,8 @@ var adrenaline := 0
 var statuses: Array[StatusInstance] = []
 var status_sequence := 0
 var reactions: Array[CombatReaction] = []
-var reaction_depth := 0
+var passive_states: Array[ReactionState] = []
+var _generation := 0
 var loadout: UnitSkillLoadout
 var action: ActiveAction
 var delays: Array[AftercastState] = []
@@ -58,7 +60,7 @@ func _init(data: CombatantDefinition, index: int, enemy: bool) -> void:
 	loadout = UnitSkillLoadout.new(skills)
 	loadout.passive = data.passive
 	if loadout.passive:
-		reactions.append(preload("res://combat/simulation/passive_reaction.gd").new(loadout.passive, id))
+		for rule in loadout.passive.reactions: passive_states.append(ReactionState.new(rule))
 	for i in loadout.slots.size():
 		if i < data.copy_ids.size():
 			loadout.slots[i].binding_id = StringName("copy/" + String(data.copy_ids[i]))
@@ -87,12 +89,13 @@ func in_category(category: StatusDefinition.Category) -> Array[StatusInstance]:
 
 func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
+	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
 		for stance in in_category(StatusDefinition.Category.STANCE):
 			if stance.definition.id != data.id:
-				statuses.erase(stance)
+				remove_instance(stance,StatusInstance.EndReason.REPLACED)
 			else:
 				stance.elapsed = 0
 	if data.stacking != StatusDefinition.Stacking.INDEPENDENT:
@@ -100,26 +103,47 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 			if existing.definition.id == data.id:
 				result.instance = existing
 				if data.stacking == StatusDefinition.Stacking.UNIQUE: return result
+				if (existing is EmpowermentState) != (data is EmpowermentDefinition): return result
+				existing.definition = data
+				_generation += 1
+				existing.version = _generation
+				existing.reset_triggers()
+				existing.source_hero = ""
+				existing.skill_id = &""
+				existing.binding_id = &""
+				existing.activation_id = 0
+				if existing is EmpowermentState:
+					existing.replenish()
+					existing.elapsed = 0
 				existing.potency = potency
 				existing.source_id = source
 				existing.reset_duration(duration)
+				_stats_changed()
 				result.applied = true
 				result.refreshed = true
 				return result
 	status_sequence += 1
-	result.instance = StatusInstance.new(data, source, potency, duration, status_sequence)
+	_generation += 1
+	if data is EmpowermentDefinition:
+		result.instance = EmpowermentState.new(data,source,potency,duration,status_sequence)
+		result.instance.replenish()
+	else:
+		result.instance = StatusInstance.new(data, source, potency, duration, status_sequence)
+	result.instance.version = _generation
 	statuses.append(result.instance)
 	_stats_changed()
 	result.applied = true
 	return result
 
 
-func remove_status(identity: StringName) -> void:
+func remove_status(identity: StringName, reason := StatusInstance.EndReason.REMOVED) -> void:
 	for status in statuses.duplicate():
-		if status.definition.id == identity: remove_instance(status)
+		if status.definition.id == identity: remove_instance(status,reason)
 
 
-func remove_instance(status: StatusInstance) -> void:
+func remove_instance(status: StatusInstance, reason := StatusInstance.EndReason.REMOVED) -> void:
+	if status not in statuses: return
+	status.end_reason = reason
 	statuses.erase(status)
 	_stats_changed()
 
@@ -139,28 +163,20 @@ func ordered_statuses() -> Array[StatusInstance]:
 
 
 func notify(hook: CombatReaction.Hook, context: EffectContext, result: Variant = null) -> void:
-	if reactions.is_empty() and statuses.is_empty(): return
-	if reaction_depth >= 16:
-		push_error("Combat reaction depth exceeded")
-		return
-	reaction_depth += 1
-	var listeners := reactions.duplicate()
-	for status in ordered_statuses():
-		for behavior in status.definition.behaviors:
-			if status not in statuses: break
-			behavior.react(hook, context, status, id, result)
-	for reaction in listeners:
-		reaction.react(hook, context, result)
-	reaction_depth -= 1
+	context.dispatcher.dispatch(hook,context,result,self)
 
 
 func clear_temporary() -> void:
 	clear_actions()
+	for status in statuses:
+		status.end_reason = StatusInstance.EndReason.DEATH if health <= 0 else StatusInstance.EndReason.CLEANUP
 	statuses.clear()
 	_stats_changed()
 
 
 func clear_actions() -> void:
+	if action and action.result.phase == ActionResult.Phase.ACTIVE:
+		action.result.phase = ActionResult.Phase.CANCELLED
 	pending = null
 	action = null
 	delays.clear()
@@ -172,24 +188,25 @@ func restore_statuses(instances: Array[StatusInstance]) -> void:
 	status_sequence = 0
 	for status in statuses:
 		status_sequence = maxi(status_sequence,status.order)
+		_generation = maxi(_generation,status.version)
 	_stats_changed()
 
 
-func can_pay(skill: SkillDefinition) -> bool:
-	if unlimited_resources:
-		return true
-	return skill.energy_cost >= 0 and skill.adrenaline_cost >= 0 and energy >= skill.energy_cost and adrenaline >= skill.adrenaline_cost
-
-
-func pay(skill: SkillDefinition) -> bool:
-	if unlimited_resources:
-		return true
-	if not can_pay(skill):
-		return false
-	energy -= skill.energy_cost
-	adrenaline -= skill.adrenaline_cost
+func commit(eligible: ActionEligibility) -> bool:
+	if not eligible.allowed(): return false
+	if unlimited_resources: return true
+	if energy < eligible.energy or adrenaline < eligible.adrenaline: return false
+	energy -= eligible.energy
+	adrenaline -= eligible.adrenaline
 	return true
 
+
+func advance_triggers() -> void:
+	for state in passive_states:
+		if state.remaining: state.remaining -= 1
+	for stack in statuses:
+		for state in stack.triggers:
+			if state.remaining: state.remaining -= 1
 
 func advance() -> void:
 	energy = minf(max_energy, energy + stats.get_value(Stat.ENERGY_REGEN) / BattleState.HZ)

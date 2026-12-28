@@ -30,6 +30,7 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 		var slot := actor.loadout.get_slot(i)
 		var rule := rules[i] if i < rules.size() else _fallback
 		var skill := slot.definition
+		var preview := ActionRules.preview(actor,slot)
 		var candidates := []
 		var eligible := []
 		var reasons := []
@@ -58,7 +59,7 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 			var preferred := _select(actor,state,slot,rule)
 			if preferred: target_id = preferred.id
 		if target_id >= 0:
-			targets = skill.targeting.collect(state,actor,state.units[target_id],skill.targets_ally)
+			targets = ActionRules.check(actor,slot,state.units[target_id]).recipients
 		if state.outcome:
 			note = "Battle complete"
 		elif not actor.health:
@@ -87,5 +88,5 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 		ranking.append("slot order")
 		rows.append({"name":skill.title,"note":note,"target":target_id,"targets":targets,
 			"eligible":eligible,"candidates":candidates,"rule":rule.describe(),
-			"ranking":" → ".join(ranking),"cost":"%d EN   ·   %d ADR" % [skill.energy_cost,skill.adrenaline_cost]})
+			"ranking":" → ".join(ranking),"cost":"%d EN   ·   %d ADR   ·   %.2fs" % [preview.energy,preview.adrenaline,preview.duration]})
 	return {"tick":state.tick,"rows":rows,"pick":pick,"focus":state.focus_id}

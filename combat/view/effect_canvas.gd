@@ -493,9 +493,7 @@ func impact(pulse, clock: float) -> void:
 	var tint: Color = pulse.style.tint if pulse.style else ICE
 	var motif: StringName = pulse.style.motif if pulse.style else &"cut"
 	var dir := 1.0 if event.actor_id < event.target_id else -1.0
-	if motif == &"drain" and event.kind == BattleEvent.HEAL:
-		_support(p,t,tint,&"spiral",clock)
-	elif motif == &"drain":
+	if motif == &"drain":
 		# Particles run back from the struck target toward the caster.
 		for i in 14:
 			var u := clampf(t*1.65-i*.047,0,1)

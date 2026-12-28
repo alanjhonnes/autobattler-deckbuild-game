@@ -58,16 +58,7 @@ func enemy(base: CombatantDefinition, at_level: int) -> CombatantDefinition:
 	unit.max_health = roundi(base.max_health * (1.0 + enemy_health_growth * (at_level - 1)))
 	unit.weapon = base.equipment.duplicate()
 	unit.weapon.attack_damage = maxi(1, roundi(base.attack * multiplier))
-	var skills := [unit.basic_attack]
-	for rule in unit.priorities:
-		if not skills.has(rule.skill):
-			skills.append(rule.skill)
-	var scaled := {}
-	for skill in skills:
-		for effect in skill.all_effects():
-			if scaled.has(effect): continue
-			scaled[effect] = true
-			effect.scale_enemy(multiplier)
+	unit.scale_enemy_effects(multiplier)
 	return unit
 
 

@@ -22,18 +22,34 @@ func _set_weapon_percent(value: float) -> void:
 	_weapon_mode = true
 	weapon_percent = value
 
-func relationships() -> Dictionary:
-	if bonus_status == null:
-		return {}
-	return {&"consumes": bonus_status.id} if consume else {&"exploits": bonus_status.id}
+func links() -> Array[Relationship]:
+	if not bonus_status: return []
+	return [Relationship.new(Relation.CONSUMES if consume else Relation.EXPLOITS,bonus_status)]
 
+func gameplay_tags() -> Array[StringName]:
+	return [GameplayTag.DAMAGE]
 
 func resolve(context: EffectContext) -> void:
+	resolve_hit(context)
+
+func produces_hit() -> bool:
+	return true
+
+func resolve_hit(context: EffectContext) -> HitResult:
 	var enhanced: bool = bonus_status != null and context.has_status(bonus_status.id)
 	var removed: StringName = bonus_status.id if enhanced and consume else &""
 	var attack := context.attack_value()
-	context.hit(damage_for(attack), bonus_for(attack) if enhanced else 0, removed)
+	var precise := context.modifies_damage()
+	return context.hit(_base(attack,precise), _bonus(attack,precise) if enhanced else 0.0, removed)
 
+
+# The existing roster rounds weapon base and bonus separately. When modifying
+# damage use the unrounded coefficients until the final output calculation.
+func _base(attack: float, precise: bool) -> float:
+	return attack * weapon_percent / 100.0 if precise and uses_weapon() else damage_for(attack)
+
+func _bonus(attack: float, precise: bool) -> float:
+	return attack * bonus_percent / 100.0 if precise and uses_weapon() else bonus_for(attack)
 
 func damage_for(attack: float) -> int:
 	return roundi(attack * weapon_percent / 100.0) if uses_weapon() else amount
@@ -45,10 +61,10 @@ func bonus_for(attack: float) -> int:
 
 func scalable_values() -> Array[Value]:
 	if uses_weapon():
-		return [Value.new(weapon_percent, amount_scaling, _set_weapon_percent, Value.Unit.WEAPON_PERCENT),
-			Value.new(bonus_percent, bonus_scaling, func(v: float): bonus_percent = v, Value.Unit.WEAPON_PERCENT)]
-	return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v)),
-		Value.new(bonus, bonus_scaling, func(v: float): bonus = roundi(v))]
+		return [Value.new(weapon_percent, amount_scaling, _set_weapon_percent, Value.Unit.WEAPON_PERCENT,Value.Role.DAMAGE),
+			Value.new(bonus_percent, bonus_scaling, func(v: float): bonus_percent = v, Value.Unit.WEAPON_PERCENT,Value.Role.BONUS)]
+	return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v),Value.Unit.COUNT,Value.Role.DAMAGE),
+		Value.new(bonus, bonus_scaling, func(v: float): bonus = roundi(v),Value.Unit.COUNT,Value.Role.BONUS)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
@@ -73,6 +89,13 @@ func describe_for(attack: float) -> String:
 	var extra := " +%d" % bonus_for(attack) if bonus_percent > 0 else ""
 	return describe() + " (%d damage%s)" % [damage_for(attack), extra]
 
+
+func preview_text(attack: float, modifiers: ActionExecutionModifiers) -> String:
+	var precise := modifiers.affects(EmpowermentModifier.Stat.DAMAGE)
+	var raw := _base(attack,precise)
+	var base := modifiers.magnitude(EmpowermentModifier.Stat.DAMAGE,raw)
+	var enhanced := modifiers.magnitude(EmpowermentModifier.Stat.DAMAGE,raw + _bonus(attack,precise))
+	return "%d damage" % base + (" +%d bonus" % (enhanced-base) if bonus_status else "")
 
 func parameters() -> Dictionary:
 	if uses_weapon():

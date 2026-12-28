@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DamageEffect" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
+
+[sub_resource type="Resource" id="Scaling"]
+script = ExtResource("scale")
+weights = {&"Strength":1.0}
+
+[resource]
+script = ExtResource("damage")
+amount = 10
+amount_scaling = SubResource("Scaling")

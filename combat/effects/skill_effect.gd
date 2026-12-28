@@ -8,13 +8,34 @@ enum Parameter { AMOUNT, BONUS, REDUCTION, STACKS, DAMAGE_PER_SECOND, SECONDS, W
 @abstract func resolve(context: EffectContext) -> void
 
 
+func produces_hit() -> bool:
+	return false
+
+func resolve_hit(_context: EffectContext) -> HitResult:
+	return null
+
+func display_amount() -> int:
+	return 0
+
+func gameplay_tags() -> Array[StringName]:
+	return []
+
 func can_target(_target: CombatantState) -> bool:
 	return true
 
 
-func relationships() -> Dictionary:
-	return {}
+enum Relation { PRODUCES, EXPLOITS, CONSUMES }
+const RELATIONS := [&"produces",&"exploits",&"consumes"]
 
+class Relationship:
+	var kind: Relation
+	var status: StatusDefinition
+	func _init(type: Relation, definition: StatusDefinition) -> void:
+		kind = type
+		status = definition
+
+func links() -> Array[Relationship]:
+	return []
 
 
 const Value = preload("res://combat/definitions/scalable_value.gd")
@@ -41,9 +62,11 @@ func describe() -> String:
 func describe_for(_attack: float) -> String:
 	return describe()
 
+func preview_text(attack: float, _modifiers: ActionExecutionModifiers) -> String:
+	return describe_for(attack)
+
 func glossary() -> String:
 	return ""
-
 
 
 func children() -> Array[SkillEffect]:

@@ -51,6 +51,7 @@ func set_finish_progress(progress: float) -> void:
 var state: BattleState
 var cards: Array[Control]
 var arena: SubViewportContainer
+var profiles: Array[Dictionary] = []
 var styles: Array[Dictionary] = []
 var pulses: Array[Pulse] = []
 var reviving: Array[Control] = []
@@ -80,6 +81,7 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	$Foreground.texture = arena.foreground.get_texture()
 	$Foreground.material = arena.material
 	styles.clear()
+	profiles.clear()
 	pulses.clear()
 	final_progress = 1.
 	reviving.clear()
@@ -92,14 +94,23 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	# loadout, independently of the next skill the AI might already be using.
 	for unit in state.units:
 		var visuals := {}
+		var authored := {}
 		for slot in unit.loadout.slots:
 			var skill := slot.definition
+			authored[skill.id] = skill.visual
 			visuals[skill.id] = Visual.for_skill(skill,unit.definition)
 			for effect in skill.all_effects():
 				for status in effect.referenced_statuses():
 					if status and status.category == StatusDefinition.Category.CURSE:
 						visuals[status.id] = skill.visual
 		styles.append(visuals)
+		profiles.append(authored)
+
+
+func cue_for(event: BattleEvent) -> Visual.Cue:
+	if event.actor_id < 0 or event.actor_id >= profiles.size(): return null
+	var profile: SkillVisual = profiles[event.actor_id].get(event.skill_id)
+	return profile.cue_for(event.kind) if profile else null
 
 
 func revive(fallen: Array[String]) -> void:
@@ -110,7 +121,8 @@ func revive(fallen: Array[String]) -> void:
 
 
 func react(event: BattleEvent) -> void:
-	if event.missed or event.kind not in RESOLUTIONS or event.tick + MAX_TAIL <= state.tick:
+	var cue := cue_for(event)
+	if not event.applied or event.missed or (not cue and event.kind not in RESOLUTIONS and event.kind not in [BattleEvent.GRANT,BattleEvent.REFRESH]) or event.tick + MAX_TAIL <= state.tick:
 		return
 	# Multiple poison stacks and combined interrupt + damage effects resolve
 	# together. Keep the numbers in the overlay, with one burst per contact.
@@ -119,14 +131,18 @@ func react(event: BattleEvent) -> void:
 		if other.tick != event.tick:
 			break
 		if other.target_id == event.target_id and other.skill_id == event.skill_id:
-			if event.kind == BattleEvent.PERIODIC_DAMAGE or (other.actor_id == event.actor_id and other.kind == BattleEvent.INTERRUPT and event.kind == BattleEvent.HIT):
+			if event.kind == BattleEvent.PERIODIC_DAMAGE or (not cue and other.actor_id == event.actor_id and other.kind == BattleEvent.INTERRUPT and event.kind == BattleEvent.HIT):
 				return
 	var pulse := Pulse.new()
 	pulse.event = event
 	if event.actor_id >= 0:
 		pulse.style = styles[event.actor_id].get(event.skill_id)
-	pulse.foot = cards[event.target_id].anchor
-	pulse.point = cards[event.target_id].actor.chest()
+	var anchor := event.target_id
+	if cue:
+		if cue.visual: pulse.style = cue.visual
+		if cue.anchor == Visual.Cue.Anchor.CASTER and event.actor_id >= 0: anchor = event.actor_id
+	pulse.foot = cards[anchor].anchor
+	pulse.point = cards[anchor].actor.chest()
 	pulse.source = cards[event.actor_id].actor.chest() if event.actor_id >= 0 else pulse.point
 	if event.kind != BattleEvent.DEFEAT and pulse.style and pulse.style.motif == &"fangs":
 		# Separate simultaneous bites at the front unit without moving it.

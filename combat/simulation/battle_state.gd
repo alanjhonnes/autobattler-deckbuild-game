@@ -2,6 +2,7 @@ class_name BattleState
 extends RefCounted
 
 const HZ := 60
+var context: BattleContext
 var encounter_id: StringName
 var title: String
 var party_size: int
@@ -30,7 +31,9 @@ func _init(encounter: EncounterDefinition) -> void:
 		enemy.display_name = encounter.enemy_name(i)
 		enemy.rear = i > 0
 		units.append(enemy)
+	context = BattleContext.new(self)
 	for unit in units:
+		unit.battle = context
 		var seed_key := encounter.block_seed if encounter.block_seed else String(encounter.id)
 		unit.block_rng.seed = ("%s/block/%d" % [seed_key, unit.id]).hash()
 		unit.hit_rng.seed = ("%s/hit/%d" % [seed_key, unit.id]).hash()
@@ -81,6 +84,9 @@ static func _definitions(catalog: ContentCatalog) -> Dictionary:
 	return definitions
 
 
+static func _whole(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(value) and value >= 0 and value == int(value)
+
 static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Array) -> bool:
 	if not saved is Dictionary:
 		return false
@@ -94,6 +100,26 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				return false
 			if not effect.get("skill") is String or not effect.get("source") is String or (effect.source and effect.source not in heroes):
 				return false
+			if not effect.get("binding","") is String or not effect.get("triggers",{}) is Dictionary: return false
+			var definition: StatusDefinition = definitions[effect.id]
+			var rules := {}
+			for rule in definition.reactions: rules[String(rule.key)] = rule
+			for key in effect.get("triggers",{}):
+				var counters = effect.triggers[key]
+				if not rules.has(key) or not counters is Array or counters.size() != 2: return false
+				for value in counters:
+					if not _whole(value): return false
+				var rule: TriggeredReaction = rules[key]
+				if counters[1] > BattleState.ticks(rule.cooldown) or (rule.activation_limit and counters[0] > rule.activation_limit): return false
+			if definition is EmpowermentDefinition:
+				if not _whole(effect.get("uses")) or effect.uses < 1 or effect.uses > definition.uses: return false
+				if not effect.get("bonuses") is Array or effect.bonuses.size() != definition.bonuses.size(): return false
+				for i in effect.bonuses.size():
+					var bonus = effect.bonuses[i]
+					if not bonus is Array or bonus.size() != 3 or not _whole(bonus[0]) or not _whole(bonus[1]): return false
+					if bonus[0] != definition.bonuses[i].stat or bonus[1] != definition.bonuses[i].operation: return false
+					if typeof(bonus[2]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(bonus[2]): return false
+					if bonus[1] == EmpowermentModifier.Modifier.Operation.MULTIPLY and bonus[2] < 0: return false
 			for key in ["potency","elapsed","remaining","duration","order"]:
 				var value = effect.get(key)
 				if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or value < 0 or value != int(value):

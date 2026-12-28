@@ -489,7 +489,7 @@ func _library() -> void:
 		if filter == 1 and (reason or holder):
 			continue
 		var description := Inspect.Content.summary(setup.builds[active].tuned(skill),setup.rules[id])
-		if not Library.matches(skill,description,search.text,"All" if filter==1 else FILTERS[filter]):
+		if not Library.matches(skill,description,search.text,Library.Filter.ALL if filter <= 1 else filter-1):
 			continue
 		var rect := Rect2((row%columns)*skill_width,floori(float(row)/columns)*46,skill_width-7,43)
 		var item := Library.row(self,library,"Skill_"+str(id),rect,_toggle.bind(id),skill,description)

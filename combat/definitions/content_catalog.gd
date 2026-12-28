@@ -56,6 +56,9 @@ func validate() -> PackedStringArray:
 			errors.append(profession.resource_path + ": invalid default_weapon")
 		for weapon in profession.weapons:
 			if weapon not in weapons: errors.append(profession.resource_path + ": weapon not registered")
+		if profession.passive: _validate_reactions(profession.passive.reactions,profession.resource_path,errors)
+	for status in statuses:
+		if status: _validate_reactions(status.reactions,status.resource_path,errors)
 	var attributes := {}
 	for profession in professions:
 		if profession:
@@ -126,3 +129,14 @@ func validate() -> PackedStringArray:
 	if not progression or not progression.valid():
 		errors.append("catalog.progression: invalid table")
 	return errors
+
+
+func _validate_reactions(rules: Array[TriggeredReaction], path: String, errors: PackedStringArray) -> void:
+	for rule in rules:
+		if not rule: continue
+		if rule.status and rule.status not in statuses: errors.append(path + ": trigger status not registered")
+		var graph := SkillDefinition.new()
+		graph.effects = rule.effects
+		for effect in graph.all_effects():
+			for status in effect.referenced_statuses():
+				if status not in statuses: errors.append(path + ": payload status not registered")

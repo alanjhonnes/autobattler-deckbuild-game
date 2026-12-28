@@ -2,9 +2,25 @@
 
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount = 6
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 3
+recipient = 2
+conditions = Array[int]([6])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
 [resource]
 script = ExtResource("script")
 id = &"clerics_blessing"
 title = "Cleric's Blessing"
-mechanic = 2
-amount = 6
+description = "Each buff you apply or refresh heals its recipient for {amount} HP."
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

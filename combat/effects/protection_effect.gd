@@ -1,23 +1,25 @@
 class_name ProtectionEffect
-extends SkillEffect
+extends ApplyStatusEffect
 
-@export var status: StatusDefinition = preload("res://content/statuses/aegis.tres")
+func _init() -> void:
+	status = preload("res://content/statuses/aegis.tres")
 
 @export_range(1, 100) var reduction := 6
 @export_range(0.1, 60.0) var duration := 6.0
 @export var reduction_scaling: AttributeScaling
 
 
-func resolve(context: EffectContext) -> void:
-	context.apply_status(status, reduction, duration)
+func set_strength(value: int) -> void:
+	reduction = value
 
+func strength() -> int:
+	return reduction
 
-func relationships() -> Dictionary:
-	return {&"produces": status.id}
-
+func lifetime() -> float:
+	return duration
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(reduction, reduction_scaling, func(v: float): reduction = roundi(v))]
+	return [Value.new(reduction, reduction_scaling, func(v: float): reduction = roundi(v),Value.Unit.COUNT,Value.Role.REDUCTION)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
@@ -30,8 +32,4 @@ func describe() -> String:
 
 
 func parameters() -> Dictionary:
-	return {Parameter.REDUCTION: reduction}
-
-
-func referenced_statuses() -> Array[StatusDefinition]:
-	return [status]
+	return {Parameter.REDUCTION: reduction, Parameter.SECONDS: duration}

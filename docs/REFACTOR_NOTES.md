@@ -15,7 +15,7 @@ The simulator and composable SkillEffect boundary were useful foundations. The s
 | Presentation | Actor, weapon, skill/icon and formation profiles replace content-name inference. Modules describe themselves. |
 | Verification | Authored fixtures and a new effect-module fixture prove extension through the shipping runtime and real scenes. |
 
-## Decisions
+## Original migration decisions
 
 - Compose reusable behavior modules in Godot Resources. New mechanics can add focused typed code modules.
 - Refactor current content and test future extension points. Full playable passives, stances, dodge, skill-copy acquisition and expanded run loadouts remain separate work.
@@ -36,7 +36,7 @@ The simulator and composable SkillEffect boundary were useful foundations. The s
 
 See [Code architecture](CODE_ARCHITECTURE.md) for ownership and execution contracts, and [Content authoring](CONTENT_AUTHORING.md) for the complete example.
 
-## Validation evidence
+## Original validation evidence
 
 The pre-refactor baseline passed 391 simulation checks, 118 effects checks, and battle/menu/inspection scene checks. Automatic adventures won all 80 fights at starting levels 1, 10 and 20. During migration, all three practice encounters matched the captured baseline event history and final health.
 
@@ -56,3 +56,11 @@ Run the full commands in [Verification](CODE_ARCHITECTURE.md#verification) when 
 - Every GDScript has its UID file, and git diff --check passed.
 
 The editor import returned success without GDScript parse errors. It still logs the same Windows safe-save warning observed before the refactor. Headless runtime suites and the native Forward+ capture completed without script errors.
+
+## Combat effects follow-up
+
+The earlier effect context held one mutable damage value. A later hit or a different recipient could overwrite it before completion. Repeated effects could also be tuned more than once, and an externally referenced child could leak tuning into another build. Title comparisons could interrupt the wrong cast bar. A skill ID could not distinguish two equipped copies for Afterglow.
+
+The follow-up adapts the action snapshot, generation-checked consumption and per-application trigger counters from `skill-node-roguelike-rpg`. The autobattler keeps its own fixed 60 Hz clock, locked formation targets, impact-time weapon and armor calculation, and slot-based cooldowns. The implementation uses typed Resource payloads for all six passives and Arcane Renewal. The old specialized drain and strike scripts are retired.
+
+Production status IDs must be registered for checkpoint loading. Sandbox examples use a separate skill registry. Existing saves without trigger counters or a binding use defaults, and older stances retain the skill-ID exclusion fallback. See [current combat contracts](CODE_ARCHITECTURE.md#effects-statuses-and-reactions) and [authoring examples](CONTENT_AUTHORING.md#next-action-empowerments).

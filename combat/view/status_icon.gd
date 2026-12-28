@@ -19,10 +19,16 @@ func _init() -> void:
 
 
 func _duration_text() -> String:
-	if not active.timed:
-		return "No time limit"
-	var seconds := ceilf(active.remaining * 10.0 / BattleState.HZ) / 10.0
-	return ("Next stack expires in %.1fs" if stacks > 1 else "%.1fs remaining") % seconds
+	var parts := PackedStringArray()
+	if active is EmpowermentState: parts.append("%d uses left" % active.uses)
+	for state in active.triggers:
+		var info := state.details()
+		if info: parts.append(info)
+	if active.timed:
+		var seconds := ceilf(active.remaining * 10.0 / BattleState.HZ) / 10.0
+		parts.append(("Next stack expires in %.1fs" if stacks > 1 else "%.1fs remaining") % seconds)
+	else: parts.append("No time limit")
+	return " · ".join(parts)
 
 
 func sync(status: StatusInstance, count: int, potency: int, styles: Array[Dictionary]) -> void:

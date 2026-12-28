@@ -92,15 +92,7 @@ static func make(world: World, party: Party, id: int, threat: int, wave := -1, l
 		if party.setup.level <= 3:
 			unit.max_health *= 2
 		unit.weapon.attack_damage = maxi(1, roundi(base.attack * scale * (0.65 if leader else 1.0)))
-		var skills := [unit.basic_attack]
-		for rule in unit.priorities:
-			skills.append(rule.skill)
-		var scaled := {}
-		for skill in skills:
-			for effect in skill.all_effects():
-				if not scaled.has(effect):
-					effect.scale_enemy(scale * (0.65 if leader else 0.75))
-					scaled[effect] = true
+		unit.scale_enemy_effects(scale * (0.65 if leader else 0.75))
 		fight.enemies.append(unit)
 	return fight
 
@@ -123,7 +115,7 @@ static func scout_skills(unit: CombatantDefinition, stats: CombatantState.Stats)
 		spells.append(rule.skill)
 	for spell in spells:
 		var cues := PackedStringArray()
-		for effect in spell.all_effects():
+		for effect in spell.occurrences():
 			if effect.children().is_empty():
 				var detail := "%d damage" % effect.damage_for(stats.attack_value()) if effect is DamageEffect and effect.uses_weapon() else effect.describe()
 				if detail:

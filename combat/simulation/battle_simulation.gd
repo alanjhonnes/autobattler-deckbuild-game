@@ -5,6 +5,7 @@ signal skill_resolved(actor_id: int, skill_id: StringName)
 
 var state: BattleState
 var events: Array[BattleEvent] = []
+var _next_activation_id := 1
 var _policy: PriorityAI
 var _fraction := 0.0
 
@@ -33,6 +34,7 @@ func step() -> void:
 	if not state.outcome.is_empty():
 		return
 	state.tick += 1
+	for unit in state.units: unit.advance_triggers()
 	for unit in state.units:
 		if unit.health > 0:
 			unit.advance()
@@ -129,58 +131,88 @@ func set_focus(id: int) -> bool:
 
 
 func start(actor: CombatantState, slot: SkillSlotState, target: CombatantState, manual := false) -> bool:
-	if not state.outcome.is_empty() or not ActionRules.allowed(actor, slot, target):
+	if state.outcome or actor not in state.units or target not in state.units or slot not in actor.loadout.slots:
 		return false
-	if not actor.loadout.slots.has(slot) or not state.units.has(actor) or not state.units.has(target):
-		return false
+	var eligible := ActionRules.check(actor,slot,target)
+	if not actor.commit(eligible): return false
 	var skill := slot.definition
-	if not actor.pay(skill):
-		return false
-	var action := ActiveAction.new(slot, target.id, state.tick, actor.activation_time(skill))
-	action.target_ids = skill.targeting.collect(state, actor, target, skill.targets_ally)
+	var action := ActiveAction.new(slot, target.id, state.tick, eligible.duration)
+	action.activation_id = _next_activation_id
+	_next_activation_id += 1
+	action.target_ids = eligible.recipients
+	action.tags = eligible.tags
+	action.modifiers = eligible.modifiers
+	action.energy_paid = eligible.energy
+	action.adrenaline_paid = eligible.adrenaline
+	slot.resolving = true
 	if skill.timing != SkillDefinition.Timing.INSTANT:
 		actor.action = action
 	var event := BattleEvent.new(state.tick, actor.id, target.id, skill.title, BattleEvent.START, skill.id)
 	event.detail = skill.targeting.start_detail()
 	event.manual = manual
-	event.energy = skill.energy_cost
-	event.adrenaline = skill.adrenaline_cost
+	event.energy = action.energy_paid
+	event.adrenaline = action.adrenaline_paid
+	event.activation_id = action.activation_id
+	event.binding_id = action.binding_id
 	events.append(event)
+	if not action.modifiers.matches.is_empty():
+		var context := EffectContext.new(state.tick,actor,actor,skill,events,action)
+		var first_event := events.size()
+		EmpowermentRuntime.consume(actor,action,context)
+		_finish_defeats(first_event)
+	slot.resolving = false
+	if state.outcome or actor.health <= 0:
+		action.result.phase = ActionResult.Phase.CANCELLED
+		return true
 	if skill.timing == SkillDefinition.Timing.INSTANT:
 		_resolve(actor, action)
 	return true
 
 
 func _resolve(actor: CombatantState, action: ActiveAction) -> void:
+	var first_event := events.size()
 	var resolved := false
-	var damage := 0
-	var last_target: CombatantState
+	action.slot.resolving = true
 	for id in action.target_ids:
+		if actor.health <= 0: break
 		var target := state.units[id]
 		if target.health <= 0:
 			continue
 		resolved = true
-		var context := EffectContext.new(state.tick, actor, target, action.skill, events)
+		action.result.recipient(id)
+		var context := EffectContext.new(state.tick, actor, target, action.skill, events,action)
 		for effect in action.skill.effects:
-			if target.health <= 0:
+			if actor.health <= 0 or target.health <= 0:
 				break
-			effect.resolve(context)
-		damage += context.damage
-		last_target = target
+			if effect.can_target(target): effect.resolve(context)
 		if target.health <= 0 and target.id == state.focus_id:
 			state.focus_id = -1
+	action.result.phase = ActionResult.Phase.COMPLETED if resolved else ActionResult.Phase.CANCELLED
 	if not resolved:
-		events.append(BattleEvent.new(state.tick, actor.id, action.target_id, action.skill.title, BattleEvent.CANCEL, action.skill.id))
-	if damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
+		var cancelled := BattleEvent.new(state.tick, actor.id, action.target_id, action.skill.title, BattleEvent.CANCEL, action.skill.id)
+		cancelled.activation_id = action.activation_id
+		cancelled.binding_id = action.binding_id
+		events.append(cancelled)
+	if action.result.damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
 		actor.adrenaline = mini(actor.adrenaline + 1, actor.max_adrenaline)
-	if resolved and last_target:
-		var resolved_context := EffectContext.new(state.tick, actor, last_target, action.skill, events)
+	if resolved and actor.health > 0:
+		var resolved_context := EffectContext.new(state.tick, actor, state.units[action.target_id], action.skill, events,action)
+		resolved_context.damage = action.result.damage
 		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, resolved_context, action)
 	actor.end_action(resolved, action)
+	action.slot.resolving = false
 	if resolved:
 		skill_resolved.emit(actor.id,action.skill.id)
-	if last_target:
-		_check_end(last_target, actor.id)
+	_finish_defeats(first_event)
+
+
+## A counterattack or secondary target can end the fight before the last recipient.
+func _finish_defeats(first_event: int) -> void:
+	for i in range(first_event,events.size()):
+		var event := events[i]
+		if event.kind == BattleEvent.DEFEAT:
+			_check_end(state.units[event.target_id],event.actor_id)
+			if state.outcome: return
 
 
 func _tick_statuses(unit: CombatantState) -> void:
@@ -190,18 +222,32 @@ func _tick_statuses(unit: CombatantState) -> void:
 		if status.timed: status.remaining -= 1
 		# A prior enemy or benched caster has no slot in this encounter.
 		var source := state.units[status.source_id] if status.source_id >= 0 else unit
+		var first_event := events.size()
+		var version := status.version
 		var context := EffectContext.new(state.tick, source, unit, null, events)
 		for behavior in status.definition.behaviors:
+			if status not in unit.statuses or status.version != version: break
 			behavior.tick(context, status)
 			if unit.health <= 0:
 				_check_end(unit, status.source_id)
 				return
-		if status.timed and status.remaining == 0 and status in unit.statuses:
-			unit.remove_instance(status)
+		if status.version == version and status.timed and status.remaining == 0 and status in unit.statuses:
+			unit.remove_instance(status,StatusInstance.EndReason.EXPIRED)
+			unit.notify(CombatReaction.Hook.STATUS_ENDED,context,status)
 			if status.definition.category == StatusDefinition.Category.STANCE:
 				unit.notify(CombatReaction.Hook.STANCE_EXPIRED, context, status)
-			if status.definition.report_expiry:
+			if status is EmpowermentState:
+				var expired := BattleEvent.new(state.tick,unit.id,unit.id,status.definition.title,BattleEvent.GRANT_EXPIRED,status.definition.id)
+				expired.status_id = status.definition.id
+				expired.origin_id = status.source_id
+				expired.source_skill_id = status.skill_id
+				expired.binding_id = status.binding_id
+				expired.status_title = status.definition.title
+				events.append(expired)
+			elif status.definition.report_expiry:
 				events.append(BattleEvent.new(state.tick, unit.id, unit.id, status.definition.title, BattleEvent.EXPIRE, status.definition.id))
+		_finish_defeats(first_event)
+		if state.outcome: return
 
 
 func _check_end(target: CombatantState, source_id: int) -> void:

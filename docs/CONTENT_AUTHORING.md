@@ -71,7 +71,7 @@ Put starting skill IDs in `starting_knowledge`. A skill outside that list is dis
 
 Create a SkillDefinition with a stable ID, timing, costs, optional profession/weapon requirements, a TargetSelector, and a SkillVisual. Effects execute in authored order while the recipient lives.
 
-Use HitEffect when a hit has linked consequences. Its hit field is usually a DamageEffect, and its on_hit array can apply an ailment or heal the caster. A prevented hit skips these child effects. A fully blocked but landed hit still applies its linked effects, preserving current practice behavior. Independent effects belong outside that group.
+Use HitEffect for linked consequences. Set hit to a damage producer. Put ailments in on_hit, which requires a landed hit and a surviving recipient. Put caster recovery in on_damage_self, which requires HP loss and works on a killing blow. Use HealEffect's hit percentage for Life Drain or a scaled flat amount for Replenishing Strike. InterruptActivationEffect accepts optional on_interrupt payloads. Independent effects belong in the main list.
 
 DamageEffect supports base attack damage or an authored amount, optional bonus status, and consume/exploit behavior. ApplyStatusEffect applies a tag or buff. The Guard, protection, and periodic-status application modules configure potency/duration through the same underlying status lifecycle. CleanseEffect selects a status category and removes the newest eligible instances.
 
@@ -125,7 +125,7 @@ For a new condition, extend AICondition and implement matches, describe, validat
 
 ActorProfile chooses a finite silhouette renderer and supplies pixel scale, chest position, weapon anchor override, rank, and tint. WeaponDefinition supplies a drawing shape, ranged animation flag, tip, attack time, and attack visual.
 
-SkillVisual supplies motif, palette, light power, flight time, and icon shape. A basic attack may follow its equipped weapon's visual, or a unit may provide an explicit basic-attack override. The Bombardier uses such an override.
+SkillVisual supplies motif, palette, light power, flight time, icon shape and audio family. Add an event-specific cue to change the visual, anchor or sound for a linked effect. See [Replenishing Strike](../content/visuals/replenishing_strike.tres) for a weapon hit with a separate caster heal. A basic attack may follow its equipped weapon's visual, or a unit may provide an explicit basic-attack override. The Bombardier uses such an override.
 
 FormationProfile stores party ranks and the currently supported spacing/depth presets. Combat targeting ranks are independent of scenery placement. The game still supports its existing party and encounter sizes.
 
@@ -143,7 +143,20 @@ Only one stance can be active at once. A successful entry and a natural expiry a
 
 ### Passive skills
 
-Each profession references an immutable resource under `content/passives/`. Set a unique ID, a title, a mechanic and its magnitude. Put the tooltip in `passive_definition.gd` and implement its trigger in `passive_reaction.gd`. Filter by owner because a hit notifies both participants. Use `context.for_passive()` for attributed events. Each equipped unit registers its own reaction at battle creation. Passive slots are independent of active slots, manual flags, cooldowns and AI priorities.
+Each profession references a Resource in `content/passives/`. Give it an ID, title, description and a list of [TriggeredReaction](../combat/definitions/triggered_reaction.gd) Resources. Assign each rule a unique stable key, hook, side, source, recipient, conditions and ordered payloads. A description placeholder such as `{amount}` uses the first payload's display amount from the rule keyed `amount`. See [Opening Shot](../content/passives/opening_shot.tres) for a successful interrupt that checks and applies the same Mark definition.
+
+For source and recipient roles, OWNER refers to the listener, ACTOR to the event source, TARGET to the current recipient and ORIGINAL_TARGET to the activation anchor. STATUS_SOURCE resolves the applying combatant when present in this battle.
+
+The same rules work in StatusDefinition.reactions. Zero cooldown means no delay. Zero activation limit means unlimited uses. Each matching event starts cooldown and spends one activation before running its effects. Independent stacks own independent counters. See [Measured Recovery](../app/dev/examples/measured_recovery.tres) for a two-use rule.
+
+### Next-action empowerments
+
+1. Create an EmpowermentDefinition with a unique status ID, title, description, optional duration, positive uses and an action scope. Choose required and excluded tags from GameplayTag or supply explicit skill classifications. Skills derive attack, spell, damage, healing and stance tags from timing and effect capabilities.
+2. Add EmpowermentModifier Resources. A 20% increase uses INCREASED with 0.2. A two-energy discount uses ENERGY with FLAT and −2. Penetration uses a fraction of armor ignored. See [Focused Casting](../app/dev/examples/focused_casting.tres) and [Prepared Strikes](../app/dev/examples/prepared_strikes.tres).
+3. Assign the definition to GrantEmpowermentEffect.status. Place that effect in a skill or reaction. Register the definition with the active catalog for checkpoint restoration. Development examples use only the Sandbox registry.
+4. Set an EMPOWERMENT_CONSUMED reaction to listen for successful consumption. Its CONSUMED condition can restrict the rule to a referenced grant. The context retains the accepted action and the grant's source.
+
+For nested effects implement children() and links(). Use occurrences() to display each authored occurrence and all_effects() for identity-based tuning. ScalableValue owns the base value, unit, parameter role, rule and setter. Use prepared(ranks) for player and Sandbox tuning. Call private_copy() before other mutations. Use a unique nonempty key for any effect referenced by scouting.
 
 PartySetup reconstructs passive copies from their origin and saves the equipped hero-to-copy mapping. Expedition recruitment grants one copy per recruit and the first boss grants the starter's copy. During restore, the roster and completed bosses establish which copies are available. Older saves without a mapping keep their passive slots empty. Tests use probes and forced outcomes to verify these interfaces.
 

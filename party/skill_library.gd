@@ -2,15 +2,16 @@ extends RefCounted
 
 const Content = preload("res://app/tooltip_content.gd")
 const Icon = preload("res://party/skill_icon.gd")
+enum Filter { ALL, PRODUCES, EXPLOITS, CONSUMES, SUPPORT }
 const INTERACTIONS := ["All","Produces","Exploits","Consumes","Support"]
 
 
-static func matches(skill: SkillDefinition, summary: String, query: String, interaction: String) -> bool:
-	if interaction == "Support":
-		if not skill.targets_ally:
-			return false
-	elif interaction != "All" and not skill.relationships().has(StringName(interaction.to_lower())):
-		return false
+static func matches(skill: SkillDefinition, summary: String, query: String, interaction: Filter) -> bool:
+	if interaction == Filter.SUPPORT:
+		if not skill.targets_ally: return false
+	elif interaction != Filter.ALL:
+		var relation: int = [SkillEffect.Relation.PRODUCES,SkillEffect.Relation.EXPLOITS,SkillEffect.Relation.CONSUMES][interaction-1]
+		if not skill.links().any(func(link): return link.kind == relation): return false
 	var term := query.strip_edges()
 	if term.is_empty():
 		return true

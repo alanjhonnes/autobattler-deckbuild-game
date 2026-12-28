@@ -2,6 +2,16 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
+[ext_resource type="Resource" path="res://content/visuals/purify.tres" id="healing"]
+
+[sub_resource type="Resource" id="Recovery"]
+script = ExtResource("cue")
+event = &"heal"
+anchor = 1
+visual = ExtResource("healing")
+audio_family = &"heal"
+
 [resource]
 script = ExtResource("script")
 motif = &"drain"
@@ -9,3 +19,4 @@ tint = Color(0.25,1,0.62,1)
 power = 1.45
 flight = 0
 icon = &"drain"
+cues = Array[ExtResource("cue")]([SubResource("Recovery")])

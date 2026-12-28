@@ -71,9 +71,9 @@ Two modes use the same stat and attribute-budget growth but different XP/resourc
 | Current HP on level gain | Living heroes gain 40 per level; defeated heroes stay down | Victory adds growth to living heroes and restores all deployed heroes to at least ceil(20% max HP); recorded reserves also receive the floor/growth |
 | Between battles | Carry HP, energy, adrenaline, cooldowns | Carry HP, energy, adrenaline, cooldowns |
 | Rest | Scheduled camps | Camp/recovery rewards clear saved vitals/timers, so next deployment starts fresh |
-| Temporary statuses | End with fight | End with fight |
+| Active party effects | Carry remaining timers and uses between fights | Carry remaining timers and uses until rest |
 
-Energy regeneration and cooldowns advance during combat only. Adventure defaults to 80 fights and camps every 10 victories before the end. Its progression script defaults to an extra camp at 76, but the resource currently serializes `extra_camps = null`; this should be checked against the documented extra camp at 76.
+Energy regeneration and cooldowns advance during combat only. Adventure runs for 80 fights and camps every 10 victories before the end, with an additional camp after victory 76. The Adventure regression test verifies this schedule.
 
 Sources: [progression resource](../content/progression.tres), [progression logic](../party/progression.gd), [attribute formula](../combat/definitions/attribute_scaling.gd), [Adventure](../party/adventure.gd), [Expedition party](../expedition/party.gd), [Expedition rewards](../expedition/run.gd).
 
@@ -105,7 +105,7 @@ Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon ac
 | Hammerfall | Paladin + hammer; one foe | W | 6E | 7 / 0 | Interrupt, then 110% weapon damage (Valor); Inspiration reduces cooldown |
 | Rally | Paladin; all allies | Cast 1 | 14E | 8 / 0.35 | Heal each living ally 18 (Valor); Inspiration reduces cast time |
 | Sacred Ward | Paladin; one ally | Cast 0.8 | 10E | 8 / 0.35 | Block up to 4 per direct hit for 5s (Valor); Inspiration reduces cooldown |
-| Replenishing Strike | Paladin; one foe | W | 5E | 5 / 0 | Uses current basic attack damage; heals self 10 (Valor) if it deals positive damage, including killing blows |
+| Replenishing Strike | Paladin; one foe | W | 5E | 5 / 0 | 100% weapon damage, independent of basic-attack riders. Heals self 10 (Valor) if it deals positive damage, including killing blows |
 | Ignite | Sorcerer, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage plus Burn for 7/s over 2s on hit (both Fire Mastery) |
 | Frostbolt | Sorcerer, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage (Channeling) plus Freeze for 5s on hit |
 | Fireball | Sorcerer; all foes | Cast 1.25 | 12E | 6 / 0.35 | 25 damage per foe (Fire Mastery); Channeling reduces cast time |
@@ -135,8 +135,23 @@ Each unit has one optional passive outside the active bar. Only the primary prof
 | Ranger | Opening Shot | A successful enemy interrupt applies Mark if absent. An ally can exploit or consume it. |
 | Cleric | Cleric's Blessing | Each successful buff application or refresh heals that recipient for 6 HP, capped at maximum health. |
 | Paladin | Hold the Line | Entering a stance grants 16 Guard for the next damaging direct hit. A stronger Guard stays in place. |
-| Sorcerer | Afterglow | Natural stance expiry advances other cooldowns by 2 seconds of work. Replacement, defeat and battle cleanup do not trigger it. |
+| Sorcerer | Afterglow | Natural stance expiry advances every other binding by 2 seconds of work, including a second copy of the same stance. Replacement, defeat and battle cleanup do not trigger it. |
 | Warlock | Soul Tithe | Each damaging direct hit against a cursed enemy restores 4 HP to the attacker. Periodic damage does not trigger it. |
+
+### Trigger limits and next-skill bonuses
+
+All six standard passives have zero internal cooldown and unlimited activations. A limited trigger spends one use after its conditions match and before any payload executes. Multiple payloads still count as one activation. Healing at full HP counts. Trigger cooldowns follow the 60 Hz combat clock, independent of skill recharge bonuses. Status refresh starts fresh counters per stack. Carried statuses retain counters and remaining cooldowns. Passive counters reset at each battle.
+
+An empowerment can match active skills, basic attacks or both. All required tags must match and any excluded tag disqualifies an action. A matching activation spends one use at payment, even if later interrupted or cancelled. Preview, queue, rejection and expiration spend nothing. A single charge covers every direct hit and recipient of the activation. Reapplying the same grant replaces the remaining duration and uses. Different grants combine. A duration of zero has no time limit.
+
+**Sandbox demonstrations** are available in the Battle Sandbox preset picker and the skill selector. They stay outside the collectible catalog, discovery and rewards.
+
+| Preset | What to observe |
+| --- | --- |
+| Focused Casting | For 10 seconds the next damaging spell costs 2 less energy and deals 20% more damage. Rank-zero Fireball spends 10 energy and deals 30 damage to each of three unarmored enemies. |
+| Prepared Strikes + Recovery | The next three basic attacks deal 25% more damage. Measured Recovery lasts 20 seconds and restores 4 HP per damaging direct hit, with a two-second cooldown and a two-activation limit. |
+
+The VFX Lab's **Combat simulation** mode starts the selected skill through the normal rules and runs the status clock. The other modes remain available for isolated art previews.
 
 ### Profession stances
 
@@ -151,7 +166,7 @@ Each stance occupies one regular active slot. It requires its profession in eith
 | Sorcerer | Arcane Acceleration | +50% cooldown recharge rate | Channeling |
 | Warlock | Dark Focus | +40% cast speed | Disruption |
 
-The AI waits until no stance is active. A manual order can replace the current stance as soon as the hero is free to activate a skill. The old cooldown continues. Stances end on expiry, defeat or battle end. Ordinary buffs coexist with them. Practice includes one copy of each stance in reserve. Expedition offers them through rewards and legacy choices. Starter bars stay unchanged.
+The AI waits until no stance is active. A manual order can replace the current stance as soon as the hero is free to activate a skill. The old cooldown continues. Stances end on expiry, replacement, death or effect cleanup. Active party stances carry across ordinary victories. Ordinary buffs coexist with them. Practice includes one copy of each stance in reserve. Expedition offers them through rewards and legacy choices. Starter bars stay unchanged.
 
 Speed bonuses apply when an action starts. Weapon damage and armor are evaluated at impact. Arcane Acceleration advances every running cooldown, including its own, by 1.5 ticks per simulation tick. Divine Protection rolls independently for each direct weapon or spell hit, including area hits. A successful block prevents damage and on-hit effects, preserves Guard and Mark, and grants no damage-based healing or adrenaline. Separate interrupts still resolve. Periodic damage bypasses block.
 
@@ -264,6 +279,9 @@ Sources: [Adventure enemy scaling](../party/progression.gd), [Expedition generat
 6. **Attribute coverage is uneven:** Devotion currently improves just Heal; other attributes affect several skills or timings. This is inventory coverage, not a recommendation to rebalance it.
 7. **Names can imply more than their effects:** Silence interrupts without applying an ongoing silence; Disrupting Shot interrupts without dealing damage. Mark is shared, despite appearing on the Ranger's default bar. Heavy Blow is also shared despite Strength scaling.
 8. **Expedition and Adventure recovery rules intentionally differ:** avoid interpreting Adventure's fallen-until-camp rule as the Expedition implementation.
-9. **Extra Adventure camp needs verification:** the script's `[76]` default conflicts with `extra_camps = null` in the resource and the design's promised level-20 preparation camp.
 
-The headless simulation suite covers profession armor, energy recovery and all three 80-fight Adventure runs.
+### Migration verification
+
+Godot 4.8 headless runs reproduced all 324 rows from the pre-migration `tools/early_battles.gd` sample. The fixture compares hero, seed, mode, level, node, ticks, outcome, HP and healing. The Adventure runs starting at levels 1, 10 and 20 each finished with 80 wins and retained their baseline duration, damage and healing.
+
+The reference battle ended on tick 952 at both 24 and 144 FPS. The Sandbox suite compares the two demonstrations at both rates, including event history, HP, resources, cooldown work, random generator state and active effects. The mode checkpoint tests temporarily register example status definitions to exercise the real loaders without adding any skills to the player catalog.

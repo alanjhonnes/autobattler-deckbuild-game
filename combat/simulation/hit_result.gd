@@ -8,6 +8,7 @@ var overkill := 0
 var protection_source := -1
 var guard_used := false
 var guard_blocked := 0
+var lethal := false
 var landed := true
 var missed := false
 var amount := 0

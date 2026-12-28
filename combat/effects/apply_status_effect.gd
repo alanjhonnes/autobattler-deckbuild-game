@@ -2,14 +2,53 @@ class_name ApplyStatusEffect
 extends SkillEffect
 
 @export var status: StatusDefinition
+@export var stack_count := 1
+@export var potency := 0
+@export var duration_override := -1.0
+@export var potency_scaling: AttributeScaling
+@export var seconds_scaling: AttributeScaling
+@export var count_scaling: AttributeScaling
+
+func strength() -> int:
+	return potency
+
+func lifetime() -> float:
+	return duration_override
+
+func display_amount() -> int:
+	return strength()
+
+func scalable_values() -> Array[Value]:
+	return [Value.new(potency,potency_scaling,func(v: float): potency = roundi(v)),
+		Value.new(duration_override if duration_override >= 0 or not status else status.duration,seconds_scaling,func(v: float): duration_override = v,Value.Unit.SECONDS,Value.Role.DURATION),
+		Value.new(stack_count,count_scaling,func(v: float): stack_count = roundi(v),Value.Unit.COUNT,Value.Role.STACKS)]
+
+func validate() -> PackedStringArray:
+	var errors := super.validate()
+	if not status or stack_count < 1 or strength() < 0 or not is_finite(lifetime()) or (lifetime() != -1 and lifetime() <= 0):
+		errors.append("Invalid status, potency, duration or stack count")
+	return errors
+
+func gameplay_tags() -> Array[StringName]:
+	var tags: Array[StringName] = []
+	if status:
+		if status.category == StatusDefinition.Category.STANCE: tags.append(GameplayTag.STANCE)
+		for behavior in status.behaviors:
+			tags.append_array(behavior.gameplay_tags())
+		for rule in status.reactions:
+			for payload in rule.effects:
+				if payload is HealEffect: tags.append(GameplayTag.HEALING)
+	return tags
 
 
-func relationships() -> Dictionary:
-	return {&"produces": status.id}
-
+func links() -> Array[Relationship]:
+	if not status: return []
+	return [Relationship.new(Relation.PRODUCES,status)]
 
 func resolve(context: EffectContext) -> void:
-	context.apply_status(status)
+	for i in stack_count:
+		if not context.target_alive(): break
+		context.apply_status(status,strength(),lifetime())
 
 
 func describe() -> String:
@@ -18,6 +57,19 @@ func describe() -> String:
 		return "%s for %ss (%s per stack)" % [status.title,String.num(status.duration,2).trim_suffix(".0"),modifiers]
 	return "Apply " + status.title
 
+
+func preview_text(_attack: float, modifiers: ActionExecutionModifiers) -> String:
+	var amount := modifiers.magnitude(EmpowermentModifier.Stat.POTENCY,strength())
+	if strength() <= 0 or amount == strength(): return describe()
+	var projected := duplicate() as ApplyStatusEffect
+	projected.set_strength(amount)
+	return projected.describe()
+
+func set_strength(value: int) -> void:
+	potency = value
+
+func parameters() -> Dictionary:
+	return {Parameter.AMOUNT:strength(), Parameter.SECONDS:lifetime() if lifetime() >= 0 else status.duration, Parameter.STACKS:stack_count}
 
 func referenced_statuses() -> Array[StatusDefinition]:
 	return [status]

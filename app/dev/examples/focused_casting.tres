@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/grant_empowerment_effect.gd" id="grant"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="definition"]
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="bonus"]
+
+[sub_resource type="Resource" id="Damage"]
+script = ExtResource("bonus")
+value = 0.2
+
+[sub_resource type="Resource" id="Cost"]
+script = ExtResource("bonus")
+stat = 3
+operation = 0
+value = -2.0
+
+[sub_resource type="Resource" id="Status"]
+script = ExtResource("definition")
+id = &"demo_focused_casting"
+title = "Focused Casting"
+description = "Next damaging spell costs 2 less energy and deals 20% more damage within 10 seconds."
+duration = 10.0
+icon = &"sight"
+required_tags = Array[StringName]([&"spell", &"damage"])
+bonuses = Array[ExtResource("bonus")]([SubResource("Damage"), SubResource("Cost")])
+
+[sub_resource type="Resource" id="Grant"]
+script = ExtResource("grant")
+status = SubResource("Status")
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[resource]
+script = ExtResource("skill")
+id = &"sandbox_focused_casting"
+title = "Focused Casting"
+timing = 2
+cooldown = 15.0
+targets_ally = true
+targeting = SubResource("Self")
+visual = ExtResource("visual")
+effects = Array[ExtResource("base")]([SubResource("Grant")])

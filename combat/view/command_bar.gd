@@ -83,6 +83,7 @@ func select_hero(id: int) -> void:
 		passive_label.position.y = cancel.position.y
 		passive_label.text = passive.title
 		Inspect.hint(passive_label, passive.title, passive.describe())
+		passive_label.set_meta("inspect_timer",_passive_limits)
 		cancel.position.y += 32
 	skills.size.y = cancel.position.y+42
 	message = ""
@@ -105,6 +106,14 @@ func select_hero(id: int) -> void:
 	refresh()
 
 
+func _passive_limits() -> String:
+	var info := PackedStringArray()
+	for state_entry in hero.passive_states:
+		var detail := state_entry.details()
+		if detail: info.append(detail)
+	return " · ".join(info)
+
+
 func refresh() -> void:
 	visible = not state.outcome
 	if not visible:
@@ -118,16 +127,17 @@ func refresh() -> void:
 		var item := controls[i]
 		var slot := hero.loadout.get_slot(i)
 		var skill := slot.definition
+		var preview := ActionRules.command(hero,slot)
 		if _preview_revision != hero.stats.revision:
 			var rule := hero.definition.priorities[i]
-			Inspect.bind(item, Inspect.Content.describe(skill, hero.definition, rule, rule.manual_only, "Equipped by " + hero.definition.title, hero.stats))
+			Inspect.bind(item, Inspect.Content.describe(skill, hero.definition, rule, rule.manual_only, "Equipped by " + hero.definition.title, hero.stats,preview))
 		var cost := PackedStringArray()
-		if skill.energy_cost:
-			cost.append("%d EN" % skill.energy_cost)
-		if skill.adrenaline_cost:
-			cost.append("%d ADR" % skill.adrenaline_cost)
+		if preview.energy:
+			cost.append("%d EN" % preview.energy)
+		if preview.adrenaline:
+			cost.append("%d ADR" % preview.adrenaline)
 		var note := " + ".join(cost) if cost else "Free"
-		var metric := "Energy" if skill.energy_cost else "Adrenaline" if skill.adrenaline_cost else "Free"
+		var metric := "Energy" if preview.energy else "Adrenaline" if preview.adrenaline else "Free"
 		if slot.remaining:
 			metric = "Cooldown"
 			var eta := hero.stats.cooldown_seconds(slot.work_remaining)
@@ -135,13 +145,15 @@ func refresh() -> void:
 		elif hero.action and hero.action.slot == slot:
 			metric = "Activation"
 			note = "Active"
+		elif not preview.modifiers.matches.is_empty() and preview.duration > 0:
+			note += " · %.2fs" % preview.duration
 		var status := item.get_node("Status") as TextureRect
 		if status.accessibility_name != metric:
 			status.accessibility_name = metric
 			status.texture = Metrics.texture(metric)
 		if hero.definition.priorities[i].manual_only:
 			note += " · Manual"
-		item.disabled = not slot.is_ready() or not hero.can_pay(skill) or (hero.action != null and hero.action.slot == slot)
+		item.disabled = not preview.allowed()
 		item.get_child(2).text = note
 		item.get_child(2).add_theme_color_override("font_color",ROSE if item.disabled else (GOLD if hero.definition.priorities[i].manual_only else MUTED))
 		if aiming == i and item.disabled:
