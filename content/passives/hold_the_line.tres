@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="payload"]
 [ext_resource type="Resource" path="res://content/statuses/guard.tres" id="status"]
 
+[ext_resource type="Resource" path="res://content/vfx/guard.tres" id="visual"]
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
 potency = 16
@@ -22,6 +24,7 @@ effects = Array[ExtResource("effect")]([SubResource("Payload")])
 
 [resource]
 script = ExtResource("script")
+visual = ExtResource("visual")
 id = &"hold_the_line"
 title = "Hold the Line"
 description = "Entering a stance grants Guard against {amount} damage on the next hit. Keeps stronger Guard."

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/aura_effect.gd" id="aura_effect"]
+
+[sub_resource type="Resource" id="aura1"]
+script = ExtResource("aura_effect")
+key = &"aura1"
+anchor = 4
+shape = 1
+radius = 17
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 1.5
+components = Array[ExtResource("visual_component")]([SubResource("aura1")])

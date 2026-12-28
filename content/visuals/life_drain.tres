@@ -5,6 +5,9 @@
 [ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
 [ext_resource type="Resource" path="res://content/visuals/purify.tres" id="healing"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/impact/drain.tres" id="phase_impact"]
+
 [sub_resource type="Resource" id="Recovery"]
 script = ExtResource("cue")
 event = &"heal"
@@ -17,6 +20,9 @@ script = ExtResource("script")
 motif = &"drain"
 tint = Color(0.25,1,0.62,1)
 power = 1.45
-flight = 0
 icon = &"drain"
 cues = Array[ExtResource("cue")]([SubResource("Recovery")])
+audio_family = &"shadow"
+cast_audio = true
+casting = ExtResource("phase_casting")
+impact = ExtResource("phase_impact")

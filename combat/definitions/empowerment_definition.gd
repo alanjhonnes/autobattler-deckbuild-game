@@ -2,6 +2,7 @@ class_name EmpowermentDefinition
 extends StatusDefinition
 
 enum Scope { SKILLS, BASIC_ATTACKS, ANY }
+@export var empowered_visual: SkillVisual
 @export var scope := Scope.SKILLS
 @export var uses := 1
 @export var required_tags: Array[StringName] = []
@@ -18,6 +19,7 @@ func matches(tags: Array[StringName], basic: bool) -> bool:
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
+	if empowered_visual: errors.append_array(empowered_visual.validate())
 	if id.is_empty() or title.is_empty() or scope not in Scope.values() or uses < 1 or bonuses.is_empty() or category != Category.EMPOWERMENT or stacking != Stacking.REFRESH:
 		errors.append("Invalid empowerment definition")
 	if not GameplayTag.valid(required_tags,excluded_tags): errors.append("Conflicting empowerment tags")

@@ -4,11 +4,14 @@
 [ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="base"]
 [ext_resource type="Script" path="res://combat/effects/regeneration_behavior.gd" id="behavior"]
 
+[ext_resource type="Resource" path="res://content/vfx/restore.tres" id="visual"]
+
 [sub_resource type="Resource" id="Healing"]
 script = ExtResource("behavior")
 
 [resource]
 script = ExtResource("script")
+visual = ExtResource("visual")
 id = &"life_flask"
 title = "Life Flask"
 description = "Restores {potency} HP over {duration} seconds, healing once per second."

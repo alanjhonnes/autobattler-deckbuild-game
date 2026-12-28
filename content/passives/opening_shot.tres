@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="payload"]
 [ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status"]
 
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
 
@@ -23,6 +25,7 @@ effects = Array[ExtResource("effect")]([SubResource("Payload")])
 
 [resource]
 script = ExtResource("script")
+visual = ExtResource("visual")
 id = &"opening_shot"
 title = "Opening Shot"
 description = "Successfully interrupting an enemy applies Mark for your party to exploit."

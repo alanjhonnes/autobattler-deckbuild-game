@@ -7,6 +7,7 @@ var battle: BattleContext
 var dispatcher := ReactionDispatcher.new()
 var trigger_result: Variant
 var trigger_status: StatusInstance
+var _reaction_owner_id := -1
 var _direct := false
 var damage := 0
 var last_hit: HitResult
@@ -29,9 +30,15 @@ func _init(tick: int, actor: CombatantState, target: CombatantState, skill: Skil
 func _record(kind: StringName) -> BattleEvent:
 	var event := BattleEvent.new(_tick, _actor.id, _target.id, _skill.title if _skill else "", kind, _skill.id if _skill else &"")
 	if action:
+		event.anchor_id = action.target_id
 		event.activation_id = action.activation_id
 		event.binding_id = action.binding_id
+	event.reaction_owner_id = _reaction_owner_id
 	if trigger_status:
+		event.application_owner_id = _reaction_owner_id
+		event.origin = BattleEvent.Origin.STATUS
+		event.emitter_id = trigger_status.definition.id
+		event.application_version = trigger_status.version
 		event.status_id = trigger_status.definition.id
 		event.status_title = trigger_status.definition.title
 		event.skill = trigger_status.definition.title
@@ -39,6 +46,8 @@ func _record(kind: StringName) -> BattleEvent:
 		event.source_skill_id = trigger_status.skill_id
 	if _passive:
 		event.passive = true
+		event.origin = BattleEvent.Origin.PASSIVE
+		event.emitter_id = _passive.id
 		event.skill = _passive.title
 		event.skill_id = _passive.id
 	_events.append(event)
@@ -69,6 +78,7 @@ func linked(result: Variant, self_target := false) -> EffectContext:
 	child._direct = _direct
 	child.trigger_status = trigger_status
 	child._passive = _passive
+	child._reaction_owner_id = _reaction_owner_id
 	return child
 
 func reaction_child(result: Variant) -> EffectContext:
@@ -101,11 +111,16 @@ func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstan
 	child.dispatcher = dispatcher
 	child.trigger_result = result
 	child.trigger_status = stack
+	child._reaction_owner_id = owner.id
 	if not stack: child._passive = owner.loadout.passive
 	return child
 
 func consumed(grant: EmpowermentState) -> void:
 	var event := _record(BattleEvent.CONSUME)
+	event.origin = BattleEvent.Origin.EMPOWERMENT
+	event.application_version = grant.version
+	event.application_owner_id = _actor.id
+	event.emitter_id = grant.definition.id
 	event.status_id = grant.definition.id
 	event.status_title = grant.definition.title
 	event.source_skill_id = grant.skill_id
@@ -165,6 +180,9 @@ func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0) -> Sta
 	var event := _record(kind)
 	event.status_id = status.id
 	event.status_title = status.title
+	if result.applied:
+		event.application_version = result.instance.version
+		event.application_owner_id = _target.id
 	event.applied = result.applied
 	event.refreshed = result.refreshed
 	if kind == BattleEvent.STATUS: event.detail = status.title
@@ -189,6 +207,10 @@ func heal(amount: float, status: StatusInstance = null) -> void:
 	var event := _record(BattleEvent.HEAL)
 	event.amount = restored
 	if status:
+		event.origin = BattleEvent.Origin.STATUS
+		event.emitter_id = status.definition.id
+		event.application_version = status.version
+		event.application_owner_id = _target.id
 		event.skill = status.definition.title
 		event.skill_id = status.definition.id
 		event.status_id = status.definition.id
@@ -267,6 +289,10 @@ func periodic_hit(status: StatusInstance, amount := -1) -> void:
 	# The last tick can remove the status before the view consumes this event.
 	event.status_icon = status.definition.icon
 	event.status_tint = status.definition.tint
+	event.origin = BattleEvent.Origin.STATUS
+	event.emitter_id = status.definition.id
+	event.application_version = status.version
+	event.application_owner_id = _target.id
 	event.source_skill_id = status.skill_id
 	event.activation_id = status.activation_id
 	event.binding_id = status.binding_id

@@ -2,10 +2,18 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/fire_circle.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/flame_16.tres" id="phase_projectile"]
+[ext_resource type="Resource" path="res://content/vfx/impact/flame.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"flame"
 tint = Color(1, 0.55, 0.15, 1)
 power = 0.35
-flight = 16
 icon = &"fire"
+audio_family = &"fire"
+cast_audio = true
+casting = ExtResource("phase_casting")
+projectile = ExtResource("phase_projectile")
+impact = ExtResource("phase_impact")

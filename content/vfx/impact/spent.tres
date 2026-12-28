@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/flash_effect.gd" id="flash_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/ring_effect.gd" id="ring_effect"]
+
+[sub_resource type="Resource" id="flash1"]
+script = ExtResource("flash_effect")
+key = &"flash1"
+radius = 54
+intensity = 0.8
+priority = 2
+
+[sub_resource type="Resource" id="ring1"]
+script = ExtResource("ring_effect")
+key = &"ring1"
+radius = 15
+expansion = 48
+squash = 1
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.28
+components = Array[ExtResource("visual_component")]([SubResource("flash1"), SubResource("ring1")])

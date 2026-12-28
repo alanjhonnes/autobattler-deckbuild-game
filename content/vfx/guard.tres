@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/guard.tres" id="impact"]
+
+[resource]
+script = ExtResource("style")
+motif = &"guard"
+tint = Color(0.4, 0.69, 1, 1)
+power = 0.45
+impact = ExtResource("impact")

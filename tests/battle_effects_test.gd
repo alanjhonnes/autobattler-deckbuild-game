@@ -355,7 +355,11 @@ func _run() -> void:
 	scene.preview_arena = null
 	_primary_party()
 	await _revival()
+	# Drain the last audio mix before the SceneTree exits on a fast renderer.
+	view.feedback.begin_preview()
+	view.charge_player.stop()
 	scene.queue_free()
 	await process_frame
+	await create_timer(.12).timeout
 	print("Effect checks = ",checks,", failures = ",failed)
 	quit(1 if failed else 0)

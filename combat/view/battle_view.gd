@@ -1,7 +1,6 @@
 extends "res://combat/view/ink.gd"
 
 @onready var feedback := get_node("/root/Feedback")
-const MAGIC := [&"eclipse",&"flame",&"bolt",&"ward",&"barrier",&"bloom",&"spiral",&"sunrise",&"seal",&"drain",&"sight"]
 var charge_player := AudioStreamPlayer.new()
 var charge_progress := -1.
 
@@ -76,7 +75,7 @@ func _layout() -> void:
 	$Field.scale = Vector2.ONE*zoom
 	$Field.size = field.size/zoom
 	$Field/Foreground.size = $Field.size
-	for layer in [$Field/Ground,$Field/Actors,$Field/Bursts]:
+	for layer in [$Field/Ambient,$Field/Ground,$Field/Actors,$Field/Near,$Field/Projectiles,$Field/Bursts]:
 		layer.position = Vector2($Arena.margin,$Arena.vertical_margin-76)
 	$Units.position = field.position
 	$Units.size = field.size
@@ -94,8 +93,7 @@ func _layout() -> void:
 	if state:
 		for i in $Field.lit:
 			$Field.lights[i].position += $Field/Actors.position-previous_offset
-		$Field/Ground.queue_redraw()
-		$Field/Bursts.queue_redraw()
+		$Field.redraw_layers()
 	queue_redraw()
 
 
@@ -198,7 +196,7 @@ func _sync_charge() -> void:
 	charge_progress = -1.
 	if not state.outcome:
 		for charge in $Field.charges:
-			if charge.casting and charge.style.motif in MAGIC:
+			if charge.casting and charge.style.cast_audio:
 				charge_progress = maxf(charge_progress,charge.progress)
 	if charge_progress < 0.:
 		if charge_player.playing:
@@ -209,32 +207,21 @@ func _sync_charge() -> void:
 	if not feedback.silent and not charge_player.playing:
 		charge_player.play()
 
-func _spell_family(style: SkillVisual) -> String:
-	if style.audio_family: return String(style.audio_family)
-	if style.motif == &"flame": return "fire"
-	if style.motif in [&"drain",&"eclipse",&"seal"]: return "shadow"
-	if style.motif in [&"ward",&"barrier",&"bloom",&"sunrise",&"spiral"]:
-		return "ward"
-	return "cast"
-
 func _sound(event: BattleEvent, lethal: bool) -> void:
-	var style: SkillVisual
-	if event.actor_id >= 0 and event.actor_id < $Field.styles.size():
-		style = $Field.styles[event.actor_id].get(event.skill_id)
-	var cue: SkillVisual.Cue = $Field.cue_for(event)
-	if cue and cue.audio_family:
+	var style: SkillVisual = $Field.dispatcher.profile(event,state)
+	for cue in $Field.audio_cues:
 		if cue.audio_family in [&"fire",&"frost",&"shadow",&"ward",&"cast"]: feedback.play("cast",String(cue.audio_family))
 		elif cue.audio_family == &"claw": feedback.play("blade","claw")
 		elif cue.audio_family != &"heal" or event.amount > 0: feedback.play(String(cue.audio_family))
-		return
-	var magic := style != null and style.motif in MAGIC
+	if $Field.audio_cues or not event.applied: return
+	var magic := style != null and style.cast_audio
 	if magic and event.kind in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.PROTECT,BattleEvent.STATUS,BattleEvent.CLEANSE]:
 		var basic := state.units[event.actor_id].definition.basic_attack
 		if basic and basic.id == event.skill_id:
 			var weapon := state.units[event.actor_id].definition.equipment
 			feedback.play("bolt",str(WeaponDefinition.Shape.find_key(weapon.shape)).to_lower())
 		else:
-			feedback.play("cast",_spell_family(style))
+			feedback.play("cast",String(style.audio_family))
 	match event.kind:
 		BattleEvent.INTERRUPT:
 			feedback.play("interrupt")
@@ -247,11 +234,11 @@ func _sound(event: BattleEvent, lethal: bool) -> void:
 			if event.blocked or event.guard_used:
 				feedback.play("block")
 			elif not magic and event.actor_id >= 0 and event.amount > 0:
-				if style and style.motif in [&"arrow",&"dart",&"mortar"]:
+				if style and style.audio_family == &"bow":
 					feedback.play("bow")
-				elif style and style.motif in [&"claw",&"fangs"]:
+				elif style and style.audio_family == &"claw":
 					feedback.play("blade","claw")
-				elif event.bonus or (style and (style.motif == &"quake" or style.audio_family == &"heavy")):
+				elif event.bonus or (style and style.audio_family == &"heavy"):
 					feedback.play("heavy")
 				else:
 					feedback.play("blade")
@@ -261,7 +248,9 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 	while cursor < events.size():
 		var event := events[cursor]
 		cursor += 1
+		$Field.react(event)
 		if not event.applied:
+			_sound(event,false)
 			# Rejections belong in the log without success cues, popups or metrics.
 			history.append(event)
 			if scroll > 0: scroll += 1
@@ -270,9 +259,8 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 		var lethal := (last_event.kind == BattleEvent.END and state.outcome == "Victory"
 			and event.tick == last_event.tick and event.target_id == last_event.target_id)
 		_sound(event,lethal)
-		$Field.react(event)
-		for card in cards:
-			card.react(event)
+		if event.actor_id >= 0: cards[event.actor_id].react(event)
+		if event.target_id >= 0 and event.actor_id != event.target_id: cards[event.target_id].react(event)
 		if event.kind == BattleEvent.DROPPED:
 			$Orders.feedback(state.units[event.actor_id].display_name + "   ·   " + event.skill + "   ·   " + event.detail, true)
 		if event.kind == BattleEvent.START and not event.manual and not event.detail and event.energy == 0 and event.adrenaline == 0:
@@ -284,6 +272,13 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 	# Isolated previews have no command bar or replacement hero after defeat.
 	if update_orders:
 		$Orders.refresh()
+	for card in cards: card.warning = false
+	for caster in state.units:
+		var cast := caster.action
+		if not caster.hostile or not cast or cast.skill.timing != SkillDefinition.Timing.CAST: continue
+		var progress := float(state.tick-cast.started)/maxi(1,cast.due-cast.started)
+		cards[caster.id].warn(progress)
+		for id in cast.target_ids: cards[id].warn(progress)
 	for card in cards:
 		card.refresh(state)
 	$Field.refresh()

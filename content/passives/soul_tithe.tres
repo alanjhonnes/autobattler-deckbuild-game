@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
 
+[ext_resource type="Resource" path="res://content/vfx/restore.tres" id="visual"]
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
 amount = 4
@@ -20,6 +22,7 @@ effects = Array[ExtResource("effect")]([SubResource("Payload")])
 
 [resource]
 script = ExtResource("script")
+visual = ExtResource("visual")
 id = &"soul_tithe"
 title = "Soul Tithe"
 description = "Your damaging direct hits against cursed enemies restore {amount} HP to you."

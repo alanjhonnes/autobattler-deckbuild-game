@@ -35,7 +35,9 @@ const ARENA_SCORES := {
 	"forest":"briar", "emerald_steppe":"gale", "ashlands":"cinders",
 	"ruins":"vault", "waystation":"lantern", "crimson":"blood"
 }
-static var SCORES := ["crossing","siege"] + ARENA_SCORES.values()
+static var SCORES := ["crossing","siege"] + ARENA_SCORES.values() + [
+	"skybreak","skybreak_2","skybreak_3","ironfang","dreadspire"
+]
 # Each family uses <family>.wav, <family>_2.wav and <family>_3.wav.
 # The logical cue controls gain, cooldown, pitch and gameplay signals.
 const FAMILIES := {

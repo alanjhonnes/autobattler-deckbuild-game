@@ -190,7 +190,7 @@ func _particles(index: int) -> void:
 	arena.level.fireflies = roundi(source.fireflies*ratio)
 	arena.level.pollen = roundi(source.pollen*ratio)
 	arena.level.ember_sources = source.ember_sources if index else PackedFloat32Array()
-	field.get_node("Ground").queue_redraw()
+	field.redraw_layers()
 
 
 func _toggle_layer(index: int) -> void:

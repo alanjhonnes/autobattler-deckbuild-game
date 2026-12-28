@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/status.tres" id="impact"]
+[ext_resource type="Resource" path="res://content/vfx/aura/focus.tres" id="persistent"]
+
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
+[ext_resource type="Resource" path="res://content/vfx/consume.tres" id="spent"]
+[ext_resource type="Resource" path="res://content/vfx/expired.tres" id="fade"]
+
+[sub_resource type="Resource" id="consume"]
+script = ExtResource("cue")
+event = &"empowerment_consumed"
+anchor = 1
+visual = ExtResource("spent")
+
+[sub_resource type="Resource" id="expire"]
+script = ExtResource("cue")
+event = &"empowerment_expired"
+visual = ExtResource("fade")
+
+[resource]
+script = ExtResource("style")
+motif = &"focus"
+tint = Color(0.36, 0.93, 1, 1)
+power = 0.45
+impact = ExtResource("impact")
+persistent = ExtResource("persistent")
+cues = Array[ExtResource("cue")]([SubResource("consume"), SubResource("expire")])

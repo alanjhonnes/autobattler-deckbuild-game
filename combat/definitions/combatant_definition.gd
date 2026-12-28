@@ -8,8 +8,15 @@ extends Resource
 ## Persistent identity is assigned by the party, never derived from display text.
 var instance_id: StringName
 @export var weapon: WeaponDefinition
+# A weapon owns a visual, whose timeline uses the battle clock. Loading the
+# fallback at parse time would cycle back into an unfinished SkillVisual.
+static var _unarmed: WeaponDefinition
 var equipment: WeaponDefinition:
-	get: return weapon if weapon else (primary.default_weapon if primary else preload("res://content/weapons/unarmed.tres"))
+	get:
+		if weapon: return weapon
+		if primary: return primary.default_weapon
+		if not _unarmed: _unarmed = load("res://content/weapons/unarmed.tres")
+		return _unarmed
 @export var appearance: ActorProfile
 @export var basic_visual: SkillVisual
 var copy_ids: Array[StringName] = []

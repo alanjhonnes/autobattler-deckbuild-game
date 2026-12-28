@@ -2,10 +2,17 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/shatter_13.tres" id="phase_projectile"]
+[ext_resource type="Resource" path="res://content/vfx/impact/shatter.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"shatter"
 tint = Color(0.5215686274509804, 0.7450980392156863, 1, 1)
 power = 0.95
-flight = 13
 icon = &"bow"
+audio_family = &"blade"
+casting = ExtResource("phase_casting")
+projectile = ExtResource("phase_projectile")
+impact = ExtResource("phase_impact")

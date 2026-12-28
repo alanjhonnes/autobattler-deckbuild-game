@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/periodic_effect.gd" id="periodic_effect"]
+
+[sub_resource type="Resource" id="periodic1"]
+script = ExtResource("periodic_effect")
+key = &"periodic1"
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.2833333333333333
+components = Array[ExtResource("visual_component")]([SubResource("periodic1")])

@@ -51,9 +51,16 @@ func sync(status: StatusInstance, count: int, potency: int, styles: Array[Dictio
 		total_potency = potency
 		full_duration = status.duration_ticks
 		Inspect.bind(hit_area,Inspect.Content.status_info(status,count,potency,visual))
-	fraction = float(status.remaining) / status.duration_ticks if status.duration_ticks > 0 else 0.0
 	show()
+	update_timer()
 	queue_redraw()
+
+
+func update_timer() -> void:
+	var value := float(active.remaining) / active.duration_ticks if active.duration_ticks > 0 else 0.0
+	if fraction != value:
+		fraction = value
+		queue_redraw()
 
 
 func _draw() -> void:

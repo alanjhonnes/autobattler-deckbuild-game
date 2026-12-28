@@ -2,10 +2,17 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/fire.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/mortar_23.tres" id="phase_projectile"]
+[ext_resource type="Resource" path="res://content/vfx/impact/mortar.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"mortar"
 tint = Color(1, 0.4549019607843137, 0.27450980392156865, 1)
 power = 1.35
-flight = 23
 icon = &"sword"
+audio_family = &"bow"
+casting = ExtResource("phase_casting")
+projectile = ExtResource("phase_projectile")
+impact = ExtResource("phase_impact")

@@ -153,6 +153,8 @@ An empowerment can match active skills, basic attacks or both. All required tags
 
 The VFX Lab's **Combat simulation** mode starts the selected skill through the normal rules and runs the status clock. The other modes remain available for isolated art previews.
 
+The Lab also runs seven repeatable stress presets with the normal simulation. Diagnostics can isolate a component or hide ambient art, projectiles, lights, overlays and combat art. Display budgets never reduce the number of simulated hits or change their costs. At the default limits the 9v9 Fireball preset retains all 162 paths, uses at most 12 full trails and selects at most eight paired lights. A crowded contact frame keeps up to one detailed burst per anchor, with inexpensive flashes for the remaining contacts. The result log and popup amounts remain separate. See [performance measurements and caveats](VFX_PERFORMANCE.md).
+
 ### Profession stances
 
 Each stance occupies one regular active slot. It requires its profession in either slot and accepts any weapon. Stances are instant, self-targeted and cost 5 energy with an 18-second cooldown and no aftercast. Duration is 6 seconds plus 0.2 seconds per rank, reaching 10 seconds at rank 20.

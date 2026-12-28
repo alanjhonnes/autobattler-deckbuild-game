@@ -2,10 +2,16 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/impact/ward.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"ward"
 tint = Color(1,0.86,0.39,1)
 power = 1.45
-flight = 0
 icon = &"ward"
+audio_family = &"ward"
+cast_audio = true
+casting = ExtResource("phase_casting")
+impact = ExtResource("phase_impact")

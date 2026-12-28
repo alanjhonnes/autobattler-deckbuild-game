@@ -1,6 +1,6 @@
 # Content authoring
 
-The game composes typed Godot Resources. Add content to [the catalog](../content/catalog.tres), then run validation and the relevant tests. Existing rendering motifs, effects, AI conditions, and status behaviors can be reused without adding skill/enemy ID cases.
+The game composes typed Godot Resources. Add content to [the catalog](../content/catalog.tres), then run validation and the relevant tests. Existing visual phases, effects, AI conditions, and status behaviors can be reused without adding skill/enemy ID cases.
 
 ## Arenas
 
@@ -125,11 +125,18 @@ For a new condition, extend AICondition and implement matches, describe, validat
 
 ActorProfile chooses a finite silhouette renderer and supplies pixel scale, chest position, weapon anchor override, rank, and tint. WeaponDefinition supplies a drawing shape, ranged animation flag, tip, attack time, and attack visual.
 
-SkillVisual supplies motif, palette, light power, flight time, icon shape and audio family. Add an event-specific cue to change the visual, anchor or sound for a linked effect. See [Replenishing Strike](../content/visuals/replenishing_strike.tres) for a weapon hit with a separate caster heal. A basic attack may follow its equipped weapon's visual, or a unit may provide an explicit basic-attack override. The Bombardier uses such an override.
+[SkillVisual](../combat/view/skill_visual.gd) holds a tint, power, icon and optional references to reusable [phases](../content/vfx/). Choose an audio family explicitly. Enable `cast_audio` for the casting hum and spell release. The motif is a search label. A basic attack may follow equipment or use a unit override.
+
+To make a new projectile skill, create a SkillVisual and assign the [fire circle](../content/vfx/cast/fire_circle.tres), [Fireball flight](../content/vfx/flight/flame_22.tres) and [explosion](../content/vfx/impact/flame.tres) to casting, projectile and impact. Reuse those Resources unchanged or save a unique copy of just the phase you want to edit.
+
+- A VisualPhase owns an ordered list of VisualComponents. Use a unique key per component. Set its layer, anchor, offset, scale, rotation, tint, opacity, timing, optional progress curve and gradient. Delays and durations are in simulation seconds. A zero component duration uses the parent duration. Wind-ups and flights end with their action. Delays can extend a resolved contact. Persistent phases loop on the status clock.
+- ProjectileProfile samples a straight, parabolic, height-adjusted, curve or beam path. Set seconds and flight fraction to cap travel within the existing activation. The sampler uses the live weapon tip and the locked recipient. Trail and projectile-body components require a projectile profile.
+- Event cues may select a caster, target, original target, granter or reaction owner. All matching cues run in order. Choose event, activation, recipient per activation, status application or recipient per tick for repetition. Conditions are combined with AND. Disable `replace_default` to layer a visual over the usual effect. [Replenishing Strike](../content/visuals/replenishing_strike.tres) uses a separate caster heal while retaining weapon contact. [Focused Casting](../app/dev/examples/focused_casting.tres) gives its grant a persistent visual, consumption and expiry cues, and a separate [overlay](../content/vfx/empowered.tres) for the action that spends it.
+- Test a phase in **Tools → VFX & Game Feel**. Select a skill or preset near the bottom, open **Diagnostics** to isolate a component or switch layers, then pause, step or jump to contact. Simulation mode supplies real prerequisites. Single and triple modes permit unrestricted art checks.
 
 FormationProfile stores party ranks and the currently supported spacing/depth presets. Combat targeting ranks are independent of scenery placement. The game still supports its existing party and encounter sizes.
 
-New content can select existing motifs and shapes through data. Entirely new art behavior may add a renderer module or extend a finite drawing switch. Display titles never select a renderer.
+To add a drawing primitive, subclass [VisualComponent](../combat/view/vfx/visual_component.gd), implement `paint` and validate its exported fields. Keep playback data in VisualEffectContext. Use the canvas particle allowance for decorative loops. See [SparkEffect](../combat/view/vfx/spark_effect.gd).
 
 ## New mechanics and reaction hooks
 

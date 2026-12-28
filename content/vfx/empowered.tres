@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/empowered.tres" id="impact"]
+[ext_resource type="Resource" path="res://content/vfx/cast/empowered.tres" id="casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/empowered.tres" id="projectile"]
+
+[resource]
+script = ExtResource("style")
+motif = &"empowered"
+tint = Color(1, 0.82, 0.23, 1)
+power = 0.45
+impact = ExtResource("impact")
+casting = ExtResource("casting")
+projectile = ExtResource("projectile")

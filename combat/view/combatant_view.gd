@@ -55,6 +55,14 @@ func _draw_feedback() -> void:
 		$Overlay.draw_line(point-half,point+half,Color(MINT,1.-age),4*(1.-age)+1)
 
 var selected := false
+var buff_tint := Color.TRANSPARENT
+var ailment_tint := Color.TRANSPARENT
+var _status_revision := -1
+var _living := false
+var _widths := {}
+var _free_icons: Array[SkillIcon] = []
+var _free_popups: Array[FloatingEffect] = []
+var _periodic := {}
 var warning := false
 var warning_progress := 0.0
 var unit: CombatantState
@@ -217,7 +225,7 @@ func react(event: BattleEvent) -> void:
 		message = "×"
 		message_color = MINT
 
-	var popup := FloatingEffect.new()
+	var popup: FloatingEffect = FloatingEffect.new() if _free_popups.is_empty() else _free_popups.pop_back()
 	popup.born = event.tick
 	popup.text = message
 	popup.color = message_color
@@ -225,12 +233,13 @@ func react(event: BattleEvent) -> void:
 	popup.width = _popup_width(message)
 	var visual := _damage_visual(event)
 	if visual:
-		popup.icon = SkillIcon.new()
+		popup.icon = SkillIcon.new() if _free_icons.is_empty() else _free_icons.pop_back()
 		popup.icon.visual = visual
 		popup.icon.mouse_filter = MOUSE_FILTER_IGNORE
 		popup.icon.scale = Vector2.ONE*POPUP_ICON/40.
 		popup.icon.hide()
-		$Overlay.add_child(popup.icon)
+		if not popup.icon.get_parent(): $Overlay.add_child(popup.icon)
+		popup.icon.queue_redraw()
 		popup.width += ICON_SPACE
 	popups.append(popup)
 
@@ -245,7 +254,9 @@ func _damage_visual(event: BattleEvent) -> SkillVisual:
 		var source: SkillVisual = styles.get(event.source_skill_id,styles.get(event.status_id))
 		if source:
 			return source
+	if _periodic.has(event.status_id): return _periodic[event.status_id]
 	var visual := SkillVisual.new()
+	_periodic[event.status_id] = visual
 	visual.icon = event.status_icon if event.status_icon else &"seal"
 	visual.tint = event.status_tint if event.status_icon or event.status_id else PURPLE
 	return visual
@@ -259,7 +270,10 @@ func _expire_popups() -> void:
 	while popups and popup_tick - popups[0].born >= FLOAT_TICKS:
 		var popup: FloatingEffect = popups.pop_front()
 		if popup.icon:
-			popup.icon.queue_free()
+			popup.icon.hide()
+			_free_icons.append(popup.icon)
+			popup.icon = null
+		_free_popups.append(popup)
 
 
 # Once the simulation stops, let the last hits finish fading over the recap.
@@ -295,16 +309,14 @@ func refresh(state: BattleState) -> void:
 	_expire_popups()
 	focused = unit.id == state.focus_id
 	_sync_status_icons()
-	warning = false
-	for caster in state.units:
-		if caster.hostile and caster.action and caster.action.skill.timing == SkillDefinition.Timing.CAST:
-			if caster == unit or unit.id in caster.action.target_ids:
-				var cast := caster.action
-				warning = true
-				warning_progress = float(tick-cast.started)/maxi(1,cast.due-cast.started)
 	_animate()
 	queue_redraw()
 	$Overlay.queue_redraw()
+
+
+func warn(progress: float) -> void:
+	warning = true
+	warning_progress = progress
 
 
 func _animate() -> void:
@@ -315,7 +327,6 @@ func _animate() -> void:
 		windup = 1.0-smoothstep(0,14,unit.action.due-tick)
 	var push := 1.0-smoothstep(0,11,popup_tick-stagger)
 	actor.combat_pose(recovery,windup,push)
-	actor.draw_bow = 0
 	actor.alive = unit.health > 0
 	actor.dissolve = clampf((popup_tick-fallen_at)/18,0,1)
 	var flash := 1.0+.26*(1.0-smoothstep(0,7,popup_tick-impact))
@@ -369,7 +380,8 @@ func _draw_plate() -> void:
 
 
 func _activation_width(title: String, side: float) -> float:
-	var text_width := ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
+	if not _widths.has(title): _widths[title] = ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
+	var text_width: float = _widths[title]
 	return clampf(ceilf(text_width)+side+10,_plate().size.x,150.)
 
 
@@ -407,9 +419,6 @@ func _activation(icon: SkillIcon, title: String, progress: float, tint: Color) -
 	$Overlay.draw_rect(rect,Color("111421",opacity))
 	var fill := (width-4)*progress
 	$Overlay.box(x+2,y-h+2,fill,2*h-4,tint.darkened(.53))
-	$Overlay.box(x+2,y-h+2,fill,2,tint.darkened(.22))
-	if fill >= 2:
-		$Overlay.box(x+fill,y-h+2,2,2*h-4,tint.lightened(.4))
 	$Overlay.draw_rect(rect,tint,false,1)
 	if icon == instant_icon:
 		_instant_effect(rect)
@@ -532,12 +541,26 @@ func _prominent() -> StatusInstance:
 
 
 func _sync_status_icons() -> void:
+	if _status_revision == unit.stats.revision and _living == (unit.health > 0):
+		for badge in status_icons:
+			if badge.visible: badge.update_timer()
+		return
+	_status_revision = unit.stats.revision
+	_living = unit.health > 0
+	buff_tint = Color.TRANSPARENT
+	ailment_tint = Color.TRANSPARENT
+	var priority := 2147483647
 	var groups: Dictionary[StringName, StatusInstance] = {}
 	var counts: Dictionary[StringName, int] = {}
 	var totals: Dictionary[StringName, int] = {}
 	if unit.health > 0:
 		for status in unit.statuses:
 			var id := status.definition.id
+			if status.definition.category == StatusDefinition.Category.BUFF and status.definition.priority < priority:
+				priority = status.definition.priority
+				buff_tint = status.definition.tint
+			if status.definition.category == StatusDefinition.Category.AILMENT and not ailment_tint.a:
+				ailment_tint = status.definition.tint
 			counts[id] = counts.get(id,0) + 1
 			totals[id] = totals.get(id,0) + status.potency
 			# Track the next expiry even when a later stack has a shorter duration.

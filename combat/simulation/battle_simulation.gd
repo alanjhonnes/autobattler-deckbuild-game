@@ -238,6 +238,9 @@ func _tick_statuses(unit: CombatantState) -> void:
 				unit.notify(CombatReaction.Hook.STANCE_EXPIRED, context, status)
 			if status is EmpowermentState:
 				var expired := BattleEvent.new(state.tick,unit.id,unit.id,status.definition.title,BattleEvent.GRANT_EXPIRED,status.definition.id)
+				expired.origin = BattleEvent.Origin.EMPOWERMENT
+				expired.emitter_id = status.definition.id
+				expired.application_version = status.version
 				expired.status_id = status.definition.id
 				expired.origin_id = status.source_id
 				expired.source_skill_id = status.skill_id
@@ -245,7 +248,12 @@ func _tick_statuses(unit: CombatantState) -> void:
 				expired.status_title = status.definition.title
 				events.append(expired)
 			elif status.definition.report_expiry:
-				events.append(BattleEvent.new(state.tick, unit.id, unit.id, status.definition.title, BattleEvent.EXPIRE, status.definition.id))
+				var ended := BattleEvent.new(state.tick, unit.id, unit.id, status.definition.title, BattleEvent.EXPIRE, status.definition.id)
+				ended.origin = BattleEvent.Origin.STATUS
+				ended.emitter_id = status.definition.id
+				ended.status_id = status.definition.id
+				ended.application_version = status.version
+				events.append(ended)
 		_finish_defeats(first_event)
 		if state.outcome: return
 

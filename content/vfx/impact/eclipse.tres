@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/ripple_effect.gd" id="ripple_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/light_effect.gd" id="light_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/explosion_effect.gd" id="explosion_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/spark_effect.gd" id="spark_effect"]
+
+[sub_resource type="Resource" id="ripple1"]
+script = ExtResource("ripple_effect")
+key = &"ripple1"
+layer = 0
+anchor = 1
+
+[sub_resource type="Resource" id="light1"]
+script = ExtResource("light_effect")
+key = &"light1"
+radius = 316
+priority = 2
+
+[sub_resource type="Resource" id="explosion1"]
+script = ExtResource("explosion_effect")
+key = &"explosion1"
+eclipse = true
+
+[sub_resource type="Resource" id="spark1"]
+script = ExtResource("spark_effect")
+key = &"spark1"
+count = 24
+velocity = 124
+gravity = 56
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.5833333333333334
+components = Array[ExtResource("visual_component")]([SubResource("ripple1"), SubResource("light1"), SubResource("explosion1"), SubResource("spark1")])

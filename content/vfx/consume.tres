@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/spent.tres" id="impact"]
+
+[resource]
+script = ExtResource("style")
+motif = &"consume"
+tint = Color(1, 0.85, 0.3, 1)
+power = 0.45
+impact = ExtResource("impact")

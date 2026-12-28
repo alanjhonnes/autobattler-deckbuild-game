@@ -2,10 +2,18 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/plain_sight.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/sight_12.tres" id="phase_projectile"]
+[ext_resource type="Resource" path="res://content/vfx/impact/sight.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"sight"
 tint = Color(0.47843137254901963, 0.9176470588235294, 0.788235294117647, 1)
 power = 0
-flight = 12
 icon = &"sight"
+audio_family = &"cast"
+cast_audio = true
+casting = ExtResource("phase_casting")
+projectile = ExtResource("phase_projectile")
+impact = ExtResource("phase_impact")

@@ -17,6 +17,15 @@ class PreviewPolicy extends PriorityAI:
 		return null
 
 var simulation: BattleSimulation
+const Cases = preload("res://app/dev/vfx_scenarios.gd")
+const LAYERS := ["ambient","projectiles","lights","overlays","combat"]
+var cases := Cases.new()
+var scenario: OptionButton
+var solo: OptionButton
+var parts: Array[VisualComponent] = []
+var diagnostics := Panel.new()
+var stats: Label
+var layer_buttons: Array[CheckBox] = []
 
 var view = preload("res://combat/view/battle_view.tscn").instantiate()
 var arena = view.get_node("Arena")
@@ -73,6 +82,8 @@ func _ready() -> void:
 	add_child(bar)
 	_controls()
 	get_viewport().size_changed.connect(_layout)
+	# Particle counters are finalized by the canvas draw callbacks.
+	RenderingServer.frame_post_draw.connect(_update_diagnostics)
 	_layout()
 	_play()
 
@@ -161,8 +172,11 @@ func _controls() -> void:
 	levels.sort_custom(func(a,b): return a.id < b.id)
 	level_picker = _picker(top,951,281,levels.map(func(a): return "Arena   ·   "+String(a.id).capitalize()))
 	level_picker.select(levels.find(arena.DEFAULT))
-	for picker in [skill_picker,mode,level_picker]:
-		picker.item_selected.connect(_play)
+	for picker in [skill_picker,mode]:
+		picker.item_selected.connect(func(_index: int):
+			scenario.select(0)
+			_play())
+	level_picker.item_selected.connect(_play)
 
 	button(bar,"Play","Trigger   R",Rect2(0,4,158,40),_play,true)
 	pause = button(bar,"Pause","Pause",Rect2(170,4,118,40),_pause)
@@ -188,7 +202,89 @@ func _controls() -> void:
 	_slider("FX scale",674,"effect_scale",0.25)
 	_slider("Light",964,"light_strength",0.0)
 	readout = caption(bar,"",Rect2(0,112,810,38),MINT)
-	caption(bar,"Space   Pause     ·     .   Step     ·     Esc   Tools",Rect2(860,112,372,38),MUTED)
+	_inspector()
+
+
+func _inspector() -> void:
+	scenario = _picker(bar,824,235,["Selected skill"] + Cases.NAMES.slice(0,Cases.Case.IDLE))
+	scenario.position.y = 112
+	scenario.item_selected.connect(_play)
+	var toggle := button(bar,"Diagnostics","Diagnostics",Rect2(1070,112,162,38),func():
+		diagnostics.visible = not diagnostics.visible
+		_update_diagnostics())
+	toggle.tooltip_text = "Inspect live effects and isolate layers. Space pauses, period steps one tick."
+	bar.add_child(diagnostics)
+	diagnostics.hide()
+	diagnostics.add_theme_stylebox_override("panel",frame(DEEP,EDGE))
+	diagnostics.position = Vector2(884,-312)
+	diagnostics.size = Vector2(348,300)
+	caption(diagnostics,"Effect inspector",Rect2(16,7,256,32),GOLD,18,true)
+	button(diagnostics,"Close","×",Rect2(297,6,36,32),diagnostics.hide)
+	solo = _picker(diagnostics,15,318,["All components"])
+	solo.position.y = 45
+	solo.item_selected.connect(func(index: int):
+		field.runtime.solo = parts[index-1] if index else null
+		_layers_changed())
+	for i in LAYERS.size():
+		var box := CheckBox.new()
+		box.text = LAYERS[i].capitalize()
+		box.position = Vector2(14+160*(i%2),88+32*floori(i/2.0))
+		box.size = Vector2(156,32)
+		box.button_pressed = true
+		box.pressed.connect(_layers_changed)
+		layer_buttons.append(box)
+		diagnostics.add_child(box)
+	stats = caption(diagnostics,"",Rect2(16,185,320,108),MINT,14)
+
+
+func _layers_changed() -> void:
+	var off := PackedStringArray()
+	for i in LAYERS.size():
+		if not layer_buttons[i].button_pressed: off.append(LAYERS[i])
+	field.set_layers(off)
+	_refresh()
+
+
+func _components() -> void:
+	var previous: VisualComponent = field.runtime.solo
+	parts.clear()
+	solo.clear()
+	solo.add_item("All components")
+	var styles: Array[SkillVisual] = []
+	if scenario.selected:
+		for unit in state.units:
+			for slot in unit.loadout.slots:
+				styles.append(SkillVisual.for_skill(slot.definition,unit.definition))
+	else:
+		styles.append(field.styles[0].get(action.skill.id))
+		styles.append(action.skill.visual)
+	for status in field.dispatcher.statuses.values():
+		styles.append(status.visual)
+		if status is EmpowermentDefinition: styles.append(status.empowered_visual)
+	for passive in field.dispatcher.passives.values(): styles.append(passive)
+	var seen := {}
+	while not styles.is_empty():
+		var data: SkillVisual = styles.pop_front()
+		if not data or seen.has(data): continue
+		seen[data] = true
+		for cue in data.cues: styles.append(cue.visual)
+		for phase: VisualPhase in [data.casting,data.projectile,data.impact,data.persistent]:
+			if not phase: continue
+			for part in phase.components:
+				if part in parts: continue
+				parts.append(part)
+				solo.add_item("%s  /  %s" % [phase.resource_path.get_file().get_basename(),part.key])
+	var index := parts.find(previous)
+	solo.select(index+1)
+	if index < 0: field.runtime.solo = null
+
+
+func _update_diagnostics() -> void:
+	if not diagnostics.is_visible_in_tree() or not state: return
+	var data: Dictionary = field.diagnostics()
+	stats.text = ("Tick %d    ·    %d casts    ·    %d impacts\n%d paths    ·    %d trails    ·    %d lights\n%d persistent    ·    %d particles\n%d contexts    ·    %d reuses\n%d particles skipped" % [
+		state.tick,field.charges.size(),field.pulses.size(),field.shots.size(),data.trails,field.lit,
+		data.persistent,data.particles,data.created,data.reused,data.suppressed])
 
 
 func _filters() -> void:
@@ -231,7 +327,7 @@ func _clear_filters() -> void:
 func _has_effect(skill: SkillDefinition, visual: SkillVisual, category: String) -> bool:
 	match category:
 		"All effects": return true
-		"Projectile": return visual.flight > 0
+		"Projectile": return visual.projectile != null
 		"Status": return skill.relationships().has(&"produces")
 	for effect in skill.all_effects():
 		match category:
@@ -280,7 +376,7 @@ func _matches(skill: SkillDefinition) -> bool:
 
 
 func _filter(_index := 0) -> void:
-	var current := action.skill
+	var current := skills[skill_picker.selected] if not skills.is_empty() else action.skill
 	skills.assign(CATALOG.skills.filter(_matches))
 	skills.sort_custom(func(a,b): return a.title < b.title)
 	skill_picker.clear()
@@ -301,11 +397,13 @@ func _filter(_index := 0) -> void:
 	skill_picker.select(maxi(0,skills.find(current)))
 	cycle_start = skill_picker.selected
 	if skills[skill_picker.selected] != current:
+		scenario.select(0)
 		_play()
 
 
 func _cycle(direction: int) -> void:
 	if skills.size() > 1:
+		scenario.select(0)
 		skill_picker.select(posmod(skill_picker.selected+direction,skills.size()))
 		_play()
 
@@ -335,6 +433,7 @@ func _play(_index := 0) -> void:
 
 
 func _end_tick() -> int:
+	if scenario.selected: return 12 * BattleState.HZ
 	return action.due + (10 * BattleState.HZ if simulation else 70)
 
 func _prepare(skill: SkillDefinition, actor: CombatantState, target: CombatantState, duration: float) -> void:
@@ -379,6 +478,7 @@ func _simulate(skill: SkillDefinition, at_impact: bool) -> void:
 	view.set_stage(0,route,levels[level_picker.selected])
 	view.bind(state)
 	action = ActiveAction.new(slot,target.id,0,duration)
+	_components()
 	if not simulation.start(actor,slot,target):
 		readout.text = ActionRules.rejection(actor,slot,target)
 		_set_paused(true)
@@ -387,13 +487,49 @@ func _simulate(skill: SkillDefinition, at_impact: bool) -> void:
 	if actor.action: action = actor.action
 	elapsed = action.due if at_impact else 0
 	_set_paused(at_impact)
+	_layers_changed()
+
+func _stress(at_impact: bool) -> void:
+	var encounter := cases.build(scenario.selected-1)
+	simulation = BattleSimulation.new(encounter,cases.policy())
+	state = simulation.state
+	cases.prepare(state)
+	events = simulation.events
+	var route: Array[EncounterDefinition] = [encounter]
+	view.set_stage(0,route,levels[level_picker.selected])
+	view.bind(state)
+	var slot := state.units[0].loadout.slots[0]
+	action = ActiveAction.new(slot,state.party_size,0,state.units[0].activation_time(slot.definition))
+	elapsed = 0
+	resolved = false
+	_components()
+	_set_paused(at_impact)
+	if at_impact: _next_contact()
+	else: _layers_changed()
+
+
+func _next_contact() -> void:
+	_set_paused(true)
+	while state.tick < _end_tick() and not state.outcome:
+		var cursor := events.size()
+		simulation.step()
+		for i in range(cursor,events.size()):
+			if events[i].kind in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.PERIODIC_DAMAGE,BattleEvent.PROTECT]:
+				elapsed = state.tick
+				_refresh()
+				return
+	elapsed = _end_tick()
 	_refresh()
+
 
 func _preview(at_impact := false) -> void:
 	# A fresh preview owns its combat voices and event cursor, as on battle restart.
 	view.feedback.stop_combat()
 	events = []
 	simulation = null
+	if scenario.selected:
+		_stress(at_impact)
+		return
 	var skill := skills[skill_picker.selected]
 	if mode.selected == Mode.SIMULATION:
 		_simulate(skill,at_impact)
@@ -426,10 +562,11 @@ func _preview(at_impact := false) -> void:
 	view.bind(state)
 	field.styles[0][skill.id] = SkillVisual.for_skill(skill,actor.definition)
 	field.profiles[0][skill.id] = skill.visual
+	_components()
 	elapsed = action.due if at_impact else 0
 	resolved = false
 	_set_paused(at_impact)
-	_refresh()
+	_layers_changed()
 
 
 # Use the authored effects without AI, costs or target restrictions. Support
@@ -463,6 +600,12 @@ func _refresh() -> void:
 		card.show_flash = flash.button_pressed
 		card.show_numbers = numbers.button_pressed
 	view.refresh(events,false)
+	if scenario.selected:
+		progress.value = 100.0*elapsed/_end_tick()
+		view.position = -arena.position*view.scale
+		readout.text = "%s    ·    Tick %d    ·    %d casts    ·    %d paths    ·    %d impacts    ·    %d lights" % [
+			scenario.get_item_text(scenario.selected),state.tick,field.charges.size(),field.shots.size(),field.pulses.size(),field.lit]
+		return
 	var age := state.tick-action.due
 	var offset := Vector2.ZERO
 	if shake.button_pressed and age >= 0 and age < 14:
@@ -491,6 +634,9 @@ func _pause() -> void:
 
 
 func _impact() -> void:
+	if scenario.selected:
+		_next_contact()
+		return
 	if resolved:
 		cycle_start = skill_picker.selected
 		_preview(true)
@@ -514,7 +660,7 @@ func _process(delta: float) -> void:
 	elapsed = minf(elapsed+delta*BattleState.HZ*SPEEDS[speed.selected],_end_tick())
 	_refresh()
 	if elapsed >= _end_tick():
-		if auto_cycle.button_pressed:
+		if auto_cycle.button_pressed and not scenario.selected:
 			# A pass visits every match even when playback starts mid-list.
 			var following := (skill_picker.selected+1) % skills.size()
 			if following == cycle_start and not loop.button_pressed:
@@ -535,6 +681,10 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			search.release_focus()
 			get_viewport().set_input_as_handled()
+		return
+	if diagnostics.visible and event.keycode == KEY_ESCAPE:
+		diagnostics.hide()
+		get_viewport().set_input_as_handled()
 		return
 	if skills.is_empty() and event.keycode != KEY_ESCAPE:
 		return

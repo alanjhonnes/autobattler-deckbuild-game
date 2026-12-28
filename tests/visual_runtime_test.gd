@@ -1,0 +1,221 @@
+extends SceneTree
+
+const Cases = preload("res://app/dev/vfx_scenarios.gd")
+const Lab = preload("res://app/dev/vfx_lab.gd")
+const Cue = preload("res://combat/view/presentation_cue.gd")
+const Phase = VisualEffectContext.Phase
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		printerr("FAIL ",message)
+
+func _resources() -> void:
+	for file in ResourceLoader.list_directory("res://content/visuals"):
+		if not file.ends_with(".tres"): continue
+		var data: SkillVisual = load("res://content/visuals/"+file)
+		check(data != null and data.validate().is_empty() and data.impact != null and data.casting != null,file)
+	for directory in ["aura","cast","flight","impact"]:
+		var folder: String = "res://content/vfx/"+directory+"/"
+		for file in ResourceLoader.list_directory(folder):
+			if file.ends_with(".tres"):
+				var phase: VisualPhase = load(folder+file)
+				check(phase != null and phase.valid(),file)
+	var phase := VisualPhase.new()
+	check(not phase.valid(),"Empty phase")
+	var part := SparkEffect.new()
+	part.key = &"sparks"
+	part.delay = .25
+	part.duration = .5
+	phase.components.append(part)
+	check(phase.valid() and phase.lifetime(30) == 45,"Delayed component extends contact")
+	part.count = -1
+	check(not phase.valid(),"Negative count")
+	part.count = 3
+	phase.components.append(part)
+	check(not phase.valid(),"Duplicate keys")
+	phase.components = [TrailEffect.new()]
+	check(not phase.valid(),"Trail requires a projectile sampler")
+	var path := ProjectileProfile.new()
+	path.samples = 0
+	path.components = [ProjectileBodyEffect.new()]
+	check(not path.valid(),"Invalid sampling rejected")
+	var ctx := VisualEffectContext.new()
+	ctx.duration = 60
+	ctx.elapsed = 10
+	check(part.progress(ctx) < 0,"Hidden before delay")
+	ctx.elapsed = 30
+	check(is_equal_approx(part.progress(ctx),.5),"Independent component timing")
+	ctx.elapsed = 45
+	check(part.progress(ctx) < 0,"Hidden at end")
+	ctx.looping = true
+	check(part.progress(ctx) == 0,"Loop wraps")
+	path.samples = 4
+	ctx.trail.resize(4)
+	ctx.tip = Vector2.ZERO
+	ctx.target = Vector2(100,0)
+	path.height = 50
+	path.trace(ctx,.5,true)
+	check(ctx.point == Vector2(50,-50),"Parabolic halfway point")
+	path.trajectory = ProjectileProfile.Path.STRAIGHT
+	path.trace(ctx,.5,true)
+	check(ctx.point == Vector2(50,0),"Straight halfway point")
+
+func _pools() -> void:
+	var runtime := VisualEffectRuntime.new()
+	runtime.budget = VisualEffectBudget.new()
+	runtime.budget.particles = 10
+	runtime.budget.lights = 2
+	runtime.begin(0,1)
+	check(runtime.reserve(8) == 8 and runtime.reserve(8) == 2 and runtime.suppressed == 6,"Particle cap")
+	for i in 4:
+		runtime.offer(Vector2.ZERO,Vector2.ZERO,Color.WHITE,4-i,100,i,9-i)
+	check(runtime.lit == 2 and runtime.lamps[0].priority == 3 and runtime.lamps[1].priority == 2,"Priority beats brightness")
+	runtime.begin(1,1)
+	check(runtime.lit == 0 and runtime.particles == 0,"Per-frame reset")
+	var p := runtime.take(Phase.CONTACT)
+	p.event = BattleEvent.new(3,0,0,"Test",BattleEvent.HEAL)
+	p.overlays.append(SkillVisual.new())
+	p.targets.append(Vector2.ONE)
+	p.simple = true
+	runtime.release(p)
+	var next := runtime.take(Phase.CONTACT)
+	check(next == p and not next.event and not next.simple and next.overlays.is_empty() and next.targets.is_empty(),"Reset pooled references")
+
+func _dispatch(lab) -> void:
+	var field = lab.field
+	var e := BattleEvent.new(1,0,1,"Probe",BattleEvent.STATUS,&"probe")
+	e.activation_id = 100
+	e.anchor_id = 2
+	e.status_id = &"test"
+	e.application_version = 1
+	var data := SkillVisual.new()
+	var cue := Cue.new()
+	cue.event = e.kind
+	cue.scope = Cue.Scope.APPLICATION
+	cue.conditions = [Cue.Condition.REFRESHED]
+	cue.anchor = Cue.Anchor.ORIGINAL_TARGET
+	cue.visual = preload("res://content/vfx/restore.tres")
+	cue.delay = .25
+	data.cues.append(cue)
+	field.profiles[0][e.skill_id] = data
+	var size: int = field.pulses.size()
+	e.applied = false
+	field.react(e)
+	check(field.pulses.size() == size,"No success on rejection")
+	e.applied = true
+	e.refreshed = true
+	field.react(e)
+	e.tick += 1
+	field.react(e)
+	check(field.pulses.size() == size+1 and field.pulses.back().start == 16,"Once per application with delayed start")
+	check(field.pulses.back().point == lab.view.cards[2].actor.chest(),"Original anchor")
+	e.application_version += 1
+	field.react(e)
+	check(field.pulses.size() == size+2,"Accepted refresh")
+	cue.scope = Cue.Scope.ACTIVATION
+	field.react(e)
+	e.target_id = 2
+	field.react(e)
+	check(field.pulses.size() == size+3,"Once per activation")
+	e.activation_id += 1
+	field.react(e)
+	check(field.pulses.size() == size+4,"Distinct activation")
+	cue.scope = Cue.Scope.EVENT
+	var extra := Cue.new()
+	extra.event = e.kind
+	extra.visual = preload("res://content/vfx/consume.tres")
+	data.cues.append(extra)
+	field.react(e)
+	check(field.pulses.size() == size+6,"All matching cues")
+	var passive := BattleEvent.new(1,0,1,"Test",BattleEvent.HEAL,e.skill_id)
+	passive.origin = BattleEvent.Origin.PASSIVE
+	passive.emitter_id = &"probe"
+	field.dispatcher.passives[passive.emitter_id] = extra.visual
+	field.react(passive)
+	check(field.pulses.back().style == extra.visual,"Passive profile wins over identical skill ID")
+
+func _run() -> void:
+	_resources()
+	_pools()
+	var lab := Lab.new()
+	root.add_child(lab)
+	lab.set_process(false)
+	lab.loop.button_pressed = false
+	lab.diagnostics.show()
+	for index in Cases.Case.IDLE:
+		lab.scenario.select(index+1)
+		lab._play()
+		check(lab.state.units.size() in [6,18],Cases.NAMES[index])
+		lab._pause()
+		lab._step()
+		check(lab.state.tick == 1 and lab.paused,"Single simulation tick")
+		if index == Cases.Case.STORM:
+			_dispatch(lab)
+			lab._play()
+		if index == Cases.Case.VOLLEY:
+			lab.elapsed = 20
+			lab._refresh()
+			var bow: float = lab.view.cards[0].actor.draw_bow
+			lab._refresh()
+			check(bow > 0 and lab.view.cards[0].actor.draw_bow == bow,"Paused bow keeps its draw")
+			var time: float = lab.field.clock
+			lab.field.time_offset += 1
+			lab.field.refresh()
+			check(is_equal_approx(time+1,lab.field.clock),"Arena Viewer idle clock invalidates frame")
+		if index == Cases.Case.POWER:
+			var aura := false
+			var shot := false
+			var hit := false
+			for i in 130:
+				lab._step()
+				aura = aura or not lab.field.persistent.is_empty()
+				for projectile in lab.field.shots:
+					if projectile.overlays: shot = true
+				for pulse in lab.field.pulses:
+					if pulse.event.kind == BattleEvent.HIT and pulse.overlays: hit = true
+			check(aura and shot and hit,"Persistent grant, empowered flight and impact")
+			check(lab.events.any(func(e): return e.kind == BattleEvent.CONSUME),"Real empowerment consumed")
+		elif index == Cases.Case.LIGHTS:
+			lab.elapsed = 66
+			lab._refresh()
+			var field = lab.field
+			check(field.shots.size() == 162 and field.runtime.trails == 12,"162 paths with bounded detailed trails")
+			check(field.lit == 8,"Paired light limit")
+			var before: int = field.diagnostics().frames
+			lab._refresh()
+			check(field.diagnostics().frames == before,"No rebuild on pause")
+			lab._step()
+			var created: int = field.runtime.allocated
+			lab._step()
+			check(field.runtime.allocated == created and field.runtime.reused > 0,"Steady state reuse")
+			for button in lab.layer_buttons: button.button_pressed = false
+			lab._layers_changed()
+			check(field.lit == 0 and field.shots.is_empty(),"Layer isolation")
+			for button in lab.layer_buttons: button.button_pressed = true
+			lab._layers_changed()
+			check(field.shots.size() == 162,"Layer restore while paused")
+			lab.solo.item_selected.emit(1)
+			check(field.runtime.solo == lab.parts[0],"Solo component")
+			lab.solo.item_selected.emit(0)
+			lab._impact()
+			check(field.pulses.size() > 0 and field.runtime.impacts <= field.runtime.budget.impacts,"Saturated impact budget")
+		else:
+			lab._impact()
+			check(lab.state.tick > 1 and lab.paused,"Advance to next contact")
+		await process_frame
+	lab.scenario.select(0)
+	lab._play()
+	check(lab.field.dispatcher.empowered.is_empty() and lab.field.persistent.is_empty(),"Restart discards overlays")
+	lab.view.feedback.stop_combat()
+	lab.queue_free()
+	await process_frame
+	await process_frame
+	print("Visual runtime checks = ",checks,", failures = ",failures)
+	quit(1 if failures else 0)

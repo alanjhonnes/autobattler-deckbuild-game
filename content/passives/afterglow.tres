@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/effects/advance_cooldowns_effect.gd" id="payload"]
 
+[ext_resource type="Resource" path="res://content/vfx/reaction.tres" id="visual"]
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
 seconds = 2
@@ -20,6 +22,7 @@ effects = Array[ExtResource("effect")]([SubResource("Payload")])
 
 [resource]
 script = ExtResource("script")
+visual = ExtResource("visual")
 id = &"afterglow"
 title = "Afterglow"
 description = "When your stance expires naturally, advance all other cooldowns by {amount} seconds."

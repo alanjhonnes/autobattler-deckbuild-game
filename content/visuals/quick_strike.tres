@@ -2,10 +2,15 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/impact/double.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"double"
 tint = Color(1, 0.8823529411764706, 0.5803921568627451, 1)
 power = 0
-flight = 0
 icon = &"double"
+audio_family = &"blade"
+casting = ExtResource("phase_casting")
+impact = ExtResource("phase_impact")

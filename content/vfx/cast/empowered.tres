@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/star_effect.gd" id="star_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+
+[sub_resource type="Resource" id="star1"]
+script = ExtResource("star_effect")
+key = &"star1"
+size = 20
+aspect = 0.75
+
+[sub_resource type="Resource" id="glow1"]
+script = ExtResource("glow_effect")
+key = &"glow1"
+radius = 46
+opacity = 0.8
+
+[resource]
+script = ExtResource("visual_phase")
+components = Array[ExtResource("visual_component")]([SubResource("star1"), SubResource("glow1")])

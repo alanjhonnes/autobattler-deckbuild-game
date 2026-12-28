@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/ring_effect.gd" id="ring_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/star_effect.gd" id="star_effect"]
+
+[sub_resource type="Resource" id="ring1"]
+script = ExtResource("ring_effect")
+key = &"ring1"
+layer = 0
+anchor = 1
+
+[sub_resource type="Resource" id="star1"]
+script = ExtResource("star_effect")
+key = &"star1"
+
+[resource]
+script = ExtResource("visual_phase")
+components = Array[ExtResource("visual_component")]([SubResource("ring1"), SubResource("star1")])

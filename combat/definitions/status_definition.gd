@@ -6,6 +6,7 @@ const Modifier = preload("res://combat/definitions/stat_modifier.gd")
 
 enum Category { TAG, BUFF, AILMENT, CURSE, STANCE, EMPOWERMENT }
 enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
+@export var visual: SkillVisual
 @export var id: StringName
 @export var title: String
 ## Tooltip text may use {potency} and {duration} from the active effect.
@@ -69,6 +70,7 @@ static func flag(identity: StringName) -> StatusDefinition:
 
 func validate() -> PackedStringArray:
 	var errors := Modifier.validate_all(stat_modifiers)
+	if visual: errors.append_array(visual.validate())
 	if application not in Application.values() or amount_mode not in Amount.values(): errors.append("Invalid status application")
 	if category == Category.EMPOWERMENT and not self is EmpowermentDefinition: errors.append("Expected empowerment definition")
 	if category == Category.STANCE and (duration <= 0 or stacking != Stacking.REFRESH):

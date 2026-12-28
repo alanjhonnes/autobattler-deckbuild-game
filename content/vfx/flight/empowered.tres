@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/projectile_profile.gd" id="projectile_profile"]
+[ext_resource type="Script" path="res://combat/view/vfx/star_effect.gd" id="star_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+
+[sub_resource type="Resource" id="star1"]
+script = ExtResource("star_effect")
+key = &"star1"
+size = 15
+
+[sub_resource type="Resource" id="glow1"]
+script = ExtResource("glow_effect")
+key = &"glow1"
+radius = 31
+opacity = 0.67
+
+[resource]
+script = ExtResource("projectile_profile")
+seconds = 0.25
+components = Array[ExtResource("visual_component")]([SubResource("star1"), SubResource("glow1")])

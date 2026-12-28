@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
 [ext_resource type="Resource" path="res://content/visuals/purify.tres" id="healing"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/small.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/impact/cut.tres" id="phase_impact"]
+
 [sub_resource type="Resource" id="Recovery"]
 script = ExtResource("cue")
 event = &"heal"
@@ -14,3 +17,6 @@ audio_family = &"heal"
 [resource]
 script = ExtResource("script")
 cues = Array[ExtResource("cue")]([SubResource("Recovery")])
+audio_family = &"heal"
+casting = ExtResource("phase_casting")
+impact = ExtResource("phase_impact")

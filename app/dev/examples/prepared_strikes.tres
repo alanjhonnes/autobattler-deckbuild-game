@@ -8,12 +8,17 @@
 [ext_resource type="Resource" path="res://content/visuals/mark.tres" id="visual"]
 [ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="bonus"]
 
+[ext_resource type="Resource" path="res://content/vfx/strikes.tres" id="aura"]
+[ext_resource type="Resource" path="res://content/vfx/empowered.tres" id="overlay"]
+
 [sub_resource type="Resource" id="Damage"]
 script = ExtResource("bonus")
 value = 0.25
 
 [sub_resource type="Resource" id="Status"]
 script = ExtResource("definition")
+visual = ExtResource("aura")
+empowered_visual = ExtResource("overlay")
 id = &"demo_prepared_strikes"
 title = "Prepared Strikes"
 description = "Your next three basic attacks deal 25% more damage."

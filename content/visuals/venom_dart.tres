@@ -2,10 +2,17 @@
 
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="phase_casting"]
+[ext_resource type="Resource" path="res://content/vfx/flight/dart_16.tres" id="phase_projectile"]
+[ext_resource type="Resource" path="res://content/vfx/impact/dart.tres" id="phase_impact"]
+
 [resource]
 script = ExtResource("script")
 motif = &"dart"
 tint = Color(0.6039215686274509, 0.9137254901960784, 0.5725490196078431, 1)
 power = 0.35
-flight = 16
 icon = &"bow"
+audio_family = &"bow"
+casting = ExtResource("phase_casting")
+projectile = ExtResource("phase_projectile")
+impact = ExtResource("phase_impact")

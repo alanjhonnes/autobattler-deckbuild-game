@@ -197,7 +197,7 @@ func _validation(t) -> void:
 	skill.effects = [damage,damage.duplicate()]
 	t.check(not skill.validate().is_empty(),"duplicate effect keys")
 	skill.effects = [damage]
-	skill.visual.motif = &"invalid"
+	skill.visual.audio_family = &"invalid"
 	t.check(not skill.validate().is_empty(),"unknown presentation value")
 	var rule := TriggeredReaction.new()
 	rule.key = &"example"

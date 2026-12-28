@@ -70,13 +70,24 @@ func _draw() -> void:
 
 
 func _buttons(row: Channel, clips: Array, y: int, parent: Control = null) -> void:
-	var columns := 6 if parent else 8
-	var width := 172 if parent else 132
+	var target := parent if parent else panel
+	if row == rows[0]:
+		var scores := HBoxContainer.new()
+		scores.position = Vector2(190,y)
+		scores.size = Vector2(1048,40)
+		scores.add_theme_constant_override("separation",6)
+		panel.add_child(scores)
+		target = scores
+	var columns := 6 if parent else maxi(8,clips.size())
+	var width := 172 if parent else floori(1056.0/columns)
 	var left := 158 if parent else 190
 	for i in clips.size():
 		var key: String = clips[i]
 		var rect := Rect2(left+(i%columns)*width,y+floori(float(i)/columns)*46,width-8,40)
-		var item := button(parent if parent else panel,key,"XP" if key=="xp" else key.capitalize(),rect,_choose.bind(row,key))
+		var item := button(target,key,"XP" if key=="xp" else key.capitalize(),rect,_choose.bind(row,key))
+		if target is HBoxContainer:
+			item.add_theme_font_size_override("font_size",14)
+			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		item.tooltip_text = "%s.wav   ·   %.2f s" % [key,sound.streams[key].get_length()]
 		keys[key] = item
 

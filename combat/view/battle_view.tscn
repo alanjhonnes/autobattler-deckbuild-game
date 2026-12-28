@@ -27,6 +27,10 @@ offset_bottom = 636.0
 mouse_filter = 2
 script = ExtResource("fx")
 
+[node name="Ambient" type="Node2D" parent="Field"]
+position = Vector2(0, -76)
+script = ExtResource("canvas")
+
 [node name="Ground" type="Node2D" parent="Field"]
 position = Vector2(0, -76)
 script = ExtResource("canvas")
@@ -37,6 +41,14 @@ position = Vector2(0, -76)
 [node name="Foreground" type="TextureRect" parent="Field"]
 expand_mode = 1
 mouse_filter = 2
+
+[node name="Near" type="Node2D" parent="Field"]
+position = Vector2(0, -76)
+script = ExtResource("canvas")
+
+[node name="Projectiles" type="Node2D" parent="Field"]
+position = Vector2(0, -76)
+script = ExtResource("canvas")
 
 [node name="Bursts" type="Node2D" parent="Field"]
 position = Vector2(0, -76)

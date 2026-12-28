@@ -12,13 +12,51 @@ var halo := GradientTexture2D.new()
 var artwork := Transform2D.IDENTITY
 
 
-func scale_artwork(point: Vector2, factor: float) -> void:
-	# Keep the contact point fixed, including when rings add a local squash.
-	artwork = Transform2D(0,Vector2.ONE*factor,0,point*(1.0-factor))
-	draw_set_transform_matrix(artwork)
+var runtime: VisualEffectRuntime
+var clock: float:
+	get: return runtime.clock
+var _star := PackedVector2Array()
+var _stroke := PackedVector2Array()
+var _shield_path := PackedVector2Array()
+var _vertices := PackedVector2Array()
+var _indices := PackedInt32Array()
+var _colors := PackedColorArray()
+
+func reserve(count: int) -> int:
+	return runtime.reserve(count)
+
+func paint(ctx: VisualEffectContext, layer: VisualComponent.Layer) -> void:
+	_phase(ctx,ctx.profile,layer)
+	if ctx.overlays.is_empty(): return
+	var original := ctx.tint
+	for overlay in ctx.overlays:
+		ctx.tint = overlay.tint
+		_phase(ctx,ctx.phase_for(overlay),layer)
+	ctx.tint = original
+
+func _phase(ctx: VisualEffectContext, phase: VisualPhase, layer: VisualComponent.Layer) -> void:
+	if not phase: return
+	for part in phase.components:
+		if part.layer != layer or part is LightEffect or not runtime.enabled(part): continue
+		var t := part.progress(ctx)
+		if t < 0: continue
+		var factor := part.scale * runtime.art_scale
+		var transform_needed := factor != 1 or part.rotation != 0 or part.offset != Vector2.ZERO
+		if transform_needed:
+			var pivot := part.position(ctx)
+			artwork = Transform2D(part.rotation,Vector2.ONE*factor,0,Vector2.ZERO)
+			artwork.origin = pivot + part.offset - artwork.basis_xform(pivot)
+			draw_set_transform_matrix(artwork)
+		part.paint(self,ctx,t,part.tint(ctx,t))
+		if transform_needed:
+			artwork = Transform2D.IDENTITY
+			draw_set_transform_matrix(artwork)
 
 
 func _ready() -> void:
+	_star.resize(8)
+	_stroke.resize(24)
+	_shield_path.resize(7)
 	halo.width = 192
 	halo.height = 192
 	halo.fill = GradientTexture2D.FILL_RADIAL
@@ -37,12 +75,11 @@ func glow(p: Vector2, radius: float, color: Color, alpha: float, height := 1.0) 
 func star(p: Vector2, length: float, color: Color, aspect := 1.0) -> void:
 	if length < .2 or color.a < .01:
 		return
-	var points := PackedVector2Array()
 	for i in 8:
 		var ray := Vector2.from_angle(i*PI/4)
 		ray.y *= aspect
-		points.append(p+ray*(length if i%2 == 0 else length*.26))
-	draw_colored_polygon(points,color)
+		_star[i] = p+ray*(length if i%2 == 0 else length*.26)
+	draw_colored_polygon(_star,color)
 
 
 func _slash(p: Vector2, angle: float, length: float, bend: float, width: float, tint: Color, alpha: float) -> void:
@@ -52,13 +89,12 @@ func _slash(p: Vector2, angle: float, length: float, bend: float, width: float, 
 	var axis := Vector2.from_angle(angle)
 	var normal := axis.orthogonal()
 	for layer in 2:
-		var path := PackedVector2Array()
 		for i in 24:
 			var u := (i if i < 13 else 24-i)/6.0 - 1.0
 			var offset := width * (1.0 if layer == 0 else .34) * (1 if i < 13 else -1)
 			var h := (bend+offset) * (1.0-u*u)
-			path.append(p+axis*length*u+normal*(h-bend))
-		draw_colored_polygon(path,Color(tint if layer == 0 else PEARL,alpha*(.78 if layer == 0 else 1.0)))
+			_stroke[i] = p+axis*length*u+normal*(h-bend)
+		draw_colored_polygon(_stroke,Color(tint if layer == 0 else PEARL,alpha*(.78 if layer == 0 else 1.0)))
 
 
 func _ring(p: Vector2, radius: float, color: Color, width: float, squash := .25) -> void:
@@ -67,13 +103,13 @@ func _ring(p: Vector2, radius: float, color: Color, width: float, squash := .25)
 	draw_set_transform_matrix(artwork)
 
 
-func _sigil(p: Vector2, r: float, tint: Color, alpha: float, rotation_angle: float, squash := .25) -> void:
+func _sigil(p: Vector2, r: float, tint: Color, alpha: float, rotation_angle: float, squash := .25, rays := 12) -> void:
 	glow(p,r*1.65,tint,.36*alpha,squash)
 	_ring(p,r,Color(tint,.8*alpha),2.3,squash)
 	_ring(p,r-7,Color(tint,.54*alpha),1.2,squash)
 	var shape := Vector2(1,squash)
-	for i in 12:
-		var axis := Vector2.from_angle(rotation_angle+i*TAU/12)
+	for i in rays:
+		var axis := Vector2.from_angle(rotation_angle+i*TAU/rays)
 		var s := p+axis*r*shape
 		var normal := axis.orthogonal()*shape
 		if i%3 == 0:
@@ -84,16 +120,16 @@ func _sigil(p: Vector2, r: float, tint: Color, alpha: float, rotation_angle: flo
 			draw_line(s-axis*10*shape,s-axis*4*shape,Color(tint,alpha),2,true)
 
 
-func _firefly(i: int, clock: float, travel: float, tint: Color) -> void:
+func _firefly(i: int, time: float, travel: float, tint: Color) -> void:
 	# Near insects drift faster across the frame. Two beats give each
 	# one a long glide, a short hover and a pulse of light of its own.
 	var depth := fposmod(i*.38197,1.)
-	var phase := clock*(.71+.079*(i%6))+i*2.47
+	var phase := time*(.71+.079*(i%6))+i*2.47
 	var drift := Vector2(sin(phase)*27+sin(phase*2.1)*7,cos(phase*.83)*14+sin(phase*2.32)*6)
 	var x := fposmod(149.37*i+drift.x-travel*(.18+depth*.68),1280)
 	var y := 136+depth*157+sin(i*18.17)*44+drift.y
 	var p := Vector2(x,y)
-	var beat := .5+.5*sin(phase*2.08+sin(i+clock*.67))
+	var beat := .5+.5*sin(phase*2.08+sin(i+time*.67))
 	var strength := (.12+.88*beat*beat)*(.61+.39*depth)
 	var r := (.61+depth*1.03)*(.64+.77*beat)
 	var glint := maxf(0.,beat-.87)*4. if depth>.47 else 0.
@@ -114,19 +150,19 @@ func _firefly_glow(p: Vector2, r: float, tint: Color, strength: float, glint: fl
 		glow(p,.79*r,PEARL,glint,3.6)
 
 
-func motes(clock: float, travel: float, level, bank_offset: float) -> void:
+func motes(time: float, travel: float, level, bank_offset: float) -> void:
 	for i in level.pollen:
-		var t := fposmod(i*.38197+clock*(.052+.009*(i%5)),1)
-		var x := fposmod(i*239.61+sin(clock*.7+i)*18+86*t-travel,1280)
+		var t := fposmod(i*.38197+time*(.052+.009*(i%5)),1)
+		var x := fposmod(i*239.61+sin(time*.7+i)*18+86*t-travel,1280)
 		var p := Vector2(x,76+283*t)
 		glow(p,1.7,Color("fff2bb"),.83*sin(PI*t),1.58)
 		if minf(x,1280-x)<position.x:
 			glow(p+Vector2(1280 if x<640 else -1280,0),1.7,Color("fff2bb"),.83*sin(PI*t),1.58)
 	for i: int in level.fireflies:
 		if level.firefly_tint.a > 0:
-			_firefly(i,clock,travel,level.firefly_tint)
+			_firefly(i,time,travel,level.firefly_tint)
 			continue
-		var phase := clock*(.27+.09*(i%5))+i*1.931
+		var phase := time*(.27+.09*(i%5))+i*1.931
 		var p := Vector2(fposmod(147.63*i+sin(phase)*18-travel*.36,1280),239+sin(i*18.17)*76+cos(phase)*17)
 		var brightness := pow(.5+.5*sin(phase*2.4),2.0)
 		var tint := Color("ffd785") if i%3 == 0 else ICE
@@ -134,16 +170,13 @@ func motes(clock: float, travel: float, level, bank_offset: float) -> void:
 		draw_rect(Rect2(p.round(),Vector2(2,2)),Color(tint,brightness))
 	for lamp: float in level.ember_sources:
 		for i in 6:
-			var t := fposmod(clock*.47+i*.172+lamp*.003,1)
-			var p := Vector2(fposmod(lamp-bank_offset+sin(i*5.6+clock*2)*19+19*t,1280),206-t*81)
+			var t := fposmod(time*.47+i*.172+lamp*.003,1)
+			var p := Vector2(fposmod(lamp-bank_offset+sin(i*5.6+time*2)*19+19*t,1280),206-t*81)
 			draw_rect(Rect2(p.round(),Vector2(2,3)),Color(GOLD,sin(t*PI)*.85))
 
 
-func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool, grid := false) -> void:
-	if not unit.in_category(StatusDefinition.Category.BUFF).is_empty():
-		var buffs := unit.in_category(StatusDefinition.Category.BUFF)
-		buffs.sort_custom(func(a: StatusInstance, b: StatusInstance): return a.definition.priority < b.definition.priority)
-		var tint: Color = buffs[0].definition.tint
+func footing(p: Vector2, tint: Color, ailment: Color, focused: bool, grid := false) -> void:
+	if tint.a:
 		_ring(p,60,Color(tint,.72),2.4)
 		for i in 3:
 			var phase := clock*1.75+TAU*i/3
@@ -152,83 +185,69 @@ func footing(p: Vector2, unit: CombatantState, clock: float, focused: bool, grid
 			star(gem,4,PEARL,1.5)
 	if focused:
 		_ring(p,42 if grid else 67,Color("76fcd9"),2.5)
-	if unit.in_category(StatusDefinition.Category.AILMENT):
+	if ailment.a:
 		for i in 4:
 			var f := fposmod(clock*.9+i*.267,1)
 			var b := p+Vector2((46+8*sin(clock*4+i))*(1 if i<2 else -1),-f*63)
-			draw_circle(b,2.5+i*.45,Color(unit.in_category(StatusDefinition.Category.AILMENT)[0].definition.tint,.72*sin(f*PI)),false,1.4,true)
+			draw_circle(b,2.5+i*.45,Color(ailment,.72*sin(f*PI)),false,1.4,true)
 
 
-func charge_ground(c, clock: float) -> void:
-	var tint: Color = c.style.tint
-	var alpha: float = c.strength
-	if c.warning:
-		var source := Color("b070ff") if c.style.motif == &"eclipse" else tint
-		_sigil(c.foot,86,source,.46+.48*alpha,clock*.6)
-		if c.style.motif == &"eclipse":
-			_sigil(c.foot-Vector2(0,98),107,source,.27+.44*alpha,-clock*.37,1)
-		for target: Vector2 in c.targets:
-			var r: float = 92-26*c.progress
-			var danger := Color("ff654f")
-			_sigil(target,r,danger,.8+.2*sin(clock*7),-clock)
-			for side in [-1,1]:
-				var point := target+Vector2(side*(r+9),0)
-				draw_colored_polygon([point,point+Vector2(10*side,-5),point+Vector2(10*side,5)],danger)
-	elif c.style.motif in [&"ward",&"bloom",&"sunrise",&"spiral",&"flame",&"seal",&"barrier",&"drain"]:
-		_sigil(c.foot,57+9*alpha,tint,.8*alpha,clock*1.5)
-		if c.style.motif not in [&"flame",&"seal"]:
-			for target: Vector2 in c.targets:
-				glow(target,123,tint,.55*alpha,.24)
-				_ring(target,65,Color(tint,.7*alpha),2)
-	elif c.style.motif == &"sight":
-		for target: Vector2 in c.targets:
-			_ring(target,75,Color(tint,alpha*.72),2)
+func warning(c: VisualEffectContext, seen: Dictionary) -> void:
+	_sigil(c.foot,86,c.tint,.46+.48*c.strength,clock*.6)
+	for target in c.targets:
+		# Simultaneous warnings for a single recipient share one ground glyph.
+		if seen.has(target): continue
+		seen[target] = true
+		var r: float = 92-26*c.progress
+		var danger := Color("ff654f")
+		_sigil(target,r,danger,.8+.2*sin(clock*7),-clock)
+		for side in [-1,1]:
+			var point := target+Vector2(side*(r+9),0)
+			draw_colored_polygon([point,point+Vector2(10*side,-5),point+Vector2(10*side,5)],danger)
+
+func circle_charge(ctx: VisualEffectContext, tint: Color, shape: int, radius: float) -> void:
+	var a := ctx.strength * tint.a
+	if shape != CastingCircleEffect.Shape.TARGETS:
+		_sigil(ctx.foot,radius+9*a,tint,.8*a,clock*1.5)
+	if shape == CastingCircleEffect.Shape.CASTER: return
+	for target in ctx.targets:
+		if shape == CastingCircleEffect.Shape.ALLIES: glow(target,123,tint,.55*a,.24)
+		_ring(target,radius+(8 if shape == CastingCircleEffect.Shape.ALLIES else 0),Color(tint,.7*a),2)
 
 
-func ripple(pulse) -> void:
-	var e: BattleEvent = pulse.event
-	var t: float = pulse.age
-	if e.kind == BattleEvent.PERIODIC_DAMAGE:
-		return
-	var tint: Color = pulse.style.tint if pulse.style else ICE
-	if e.kind == BattleEvent.DEFEAT:
-		tint = Color("c5c6ff")
+func ripple(pulse: VisualEffectContext, foot: Vector2, t: float, tint: Color, radius: float, expansion: float) -> void:
 	var a := 1.0-t
-	var r := 39+73*(1-a*a)
-	var foot: Vector2 = pulse.foot
+	var r := radius+expansion*(1-a*a)
+	a *= tint.a
 	if pulse.duration >= 28:
 		glow(foot,146,tint,.54*a,.28)
 		_ring(foot,r,Color(tint,a*.9),2.6)
 		_ring(foot,r*.7,Color(PEARL,a*.55),1.7)
-	elif e.kind == BattleEvent.HIT:
+	elif pulse.event and pulse.event.kind == BattleEvent.HIT:
 		_ring(foot,r*.72,Color(ICE,a*.5),1.8)
 
 
-func charge(c, clock: float) -> void:
-	var tip: Vector2 = c.tip
-	var tint: Color = c.style.tint
-	var a: float = c.strength
-	if a <= .01:
-		return
-	var motif: StringName = c.style.motif
+func charge(c: VisualEffectContext, tip: Vector2, tint: Color, shape: int, count: int) -> void:
+	var a := c.strength * tint.a
+	if a <= .01: return
 	var r := 4.0+7.0*a
-	if motif in [&"eclipse",&"mortar",&"flame"]:
+	if shape in [ChargeEffect.Shape.FLAME,ChargeEffect.Shape.ECLIPSE]:
 		r += 8*a
 		glow(tip,r*4.2,tint,.92*a)
-		for i in 11:
+		for i in reserve(count):
 			var f := fposmod(i*.37+clock*.91,1)
 			var p := tip + Vector2.from_angle(i*2.4+clock)*r*(.8+2.4*(1-f))
 			star(p,1.5+f*2,Color(tint,a*sin(PI*f)),1.6)
-		if motif == &"eclipse":
+		if shape == ChargeEffect.Shape.ECLIPSE:
 			draw_circle(tip,r,Color(INK,.93*a))
 			draw_arc(tip,r,clock*3,clock*3+5.5,40,Color(tint,a),3,true)
 			star(tip,r*.8,Color(PEARL,a),1.4)
 			return
 		draw_circle(tip,r*.85,Color(tint,a))
-	elif motif in [&"cut",&"arrow",&"thrust",&"fangs",&"bolt"]:
+	elif shape == ChargeEffect.Shape.SMALL:
 		r *= .52
-	elif motif in [&"bloom",&"sunrise",&"ward",&"spiral",&"seal",&"barrier",&"drain"]:
-		for i in 5:
+	elif shape == ChargeEffect.Shape.MAGIC:
+		for i in reserve(count):
 			var f := fposmod(i*.21+clock*.97,1)
 			var d := Vector2.from_angle(i*2.4+clock*2)
 			star(tip+d*(1-f)*43,3.8,Color(tint,a*sin(f*PI)),1.6)
@@ -236,61 +255,64 @@ func charge(c, clock: float) -> void:
 	star(tip,r,Color(PEARL,a),1.27)
 
 
-func _plume(trail: PackedVector2Array, clock: float) -> void:
-	# Continuous taper down the actual arc. Thin tongues peel off the core
-	# and die out with the spark tips, even when a projectile crosses rows.
-	for layer in 3:
-		var radius: float = [17.0,11.0,6.0][layer]
-		var tint: Color = [Color("ff471f"),Color("ff9422"),Color("fff38b")][layer]
-		var last := trail[0]
-		var edge := (trail[0]-trail[1]).normalized().orthogonal()*radius
-		for i in range(1,trail.size()):
-			if trail[i] == trail[i-1]:
-				break
-			var f := 1.0-i/float(trail.size())
-			var normal := (trail[i-1]-trail[i]).normalized().orthogonal()
-			var wave := sin(i*.88+clock*22+layer*2)
-			var next := trail[i]+normal*wave*(1-f)*14
-			var width := normal*radius*f*(1+.18*wave)
-			var color := Color(tint,f*(.72+layer*.14))
-			draw_colored_polygon([last-edge,last+edge,next+width,next-width],color)
-			if layer == 0 and i%2 == 0:
-				var pos := trail[i]+normal*(wave*27)
-				draw_line(pos,pos+(trail[i-1]-trail[i])*.52,Color(GOLD,f),2,true)
-			last = next
-			edge = width
+const FIRE_COLORS := [Color("ff471f"),Color("ff9422"),Color("fff38b")]
+const FIRE_WIDTHS := [1.21,.79,.43]
+
+## Submit the connected strips in one indexed draw. Repeated samples at
+## launch produce zero-area triangles, never a self-intersecting polygon.
+func ribbon(ctx: VisualEffectContext, tint: Color, plume: bool, width: float, turbulence: float, taper: float) -> void:
+	var trail := ctx.trail
+	if trail[0] == trail[1]: return
+	var n := trail.size()
+	var layers := 3 if plume else 2
+	var size := n*layers*2
+	if _vertices.size() != size:
+		_vertices.resize(size)
+		_colors.resize(size)
+	_indices.resize((n-1)*layers*6)
+	var cursor := 0
+	for layer in layers:
+		var radius := width * (float(FIRE_WIDTHS[layer]) if plume else (1.2 if layer == 0 else .415))
+		var paint_color: Color = FIRE_COLORS[layer] if plume else (tint if layer == 0 else PEARL)
+		var opacity := tint.a * ((.72+layer*.14) if plume else (.55 if layer == 0 else .96))
+		var normal := (trail[0]-trail[1]).normalized().orthogonal()
+		for i in n:
+			if i and trail[i-1] != trail[i]:
+				normal = (trail[i-1]-trail[i]).normalized().orthogonal()
+			var f := pow(1.0-i/float(n),taper)
+			var wave := sin(i*.88+clock*22+layer*2) if plume else 0.0
+			var at := trail[i]+normal*wave*(1-f)*turbulence
+			var edge := normal*radius*f*(1+.18*wave)
+			var j := 2*(n*layer+i)
+			_vertices[j] = at-edge
+			_vertices[j+1] = at+edge
+			_colors[j] = Color(paint_color,opacity*f)
+			_colors[j+1] = _colors[j]
+			if not i: continue
+			_indices[cursor] = j-2
+			_indices[cursor+1] = j-1
+			_indices[cursor+2] = j
+			_indices[cursor+3] = j
+			_indices[cursor+4] = j-1
+			_indices[cursor+5] = j+1
+			cursor += 6
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_indices,_vertices,_colors)
 
 
-func projectile(shot, clock: float) -> void:
-	var trail: PackedVector2Array = shot.trail
-	var p := trail[0]
-	if p == trail[1]:
-		return
-	var tint: Color = shot.style.tint
-	var motif: StringName = shot.style.motif
-	var fire := motif in [&"flame",&"mortar"]
-	var radius := 14.0 if fire else (6.0 if motif in [&"bolt",&"shatter"] else 3.0)
-	if fire:
-		_plume(trail,clock)
-	else:
-		for i in range(trail.size()-1,0,-1):
-			var f := 1.0-i/float(trail.size())
-			var from := trail[i]
-			var to := trail[i-1]
-			if from != to:
-				draw_line(from,to,Color(tint,f*.55),radius*2.4*f,true)
-				draw_line(from,to,Color(PEARL,f*.96),radius*.83*f,true)
+func body(shot: VisualEffectContext, p: Vector2, tint: Color, shape: int, radius: float) -> void:
+	var trail := shot.trail
+	if trail.size() < 2 or p == trail[1]: return
 	glow(p,5*radius,tint,.88)
-	if fire:
+	if shape == ProjectileBodyEffect.Shape.FIRE:
 		draw_circle(p,radius,Color("ff7826"))
 		draw_circle(p,radius*.74,Color("ffcb4b"))
 		draw_circle(p,radius*.49,PEARL)
 		star(p,radius*1.4,PEARL,.68)
-	elif motif == &"seal":
+	elif shape == ProjectileBodyEffect.Shape.SEAL:
 		glow(p,33,tint,.9)
 		draw_arc(p,10,clock*5,clock*5+5.5,24,tint,2,true)
 		star(p,7,PEARL,1.25)
-	elif motif == &"bolt":
+	elif shape == ProjectileBodyEffect.Shape.STAR:
 		star(p,9,PEARL,.9)
 	else:
 		var axis := (p-trail[1]).normalized()
@@ -316,40 +338,40 @@ func finisher(point: Vector2, t: float, boss: bool) -> void:
 			pos.y -= 48.*t*t
 			star(pos,5.*(1.-t),Color(ink,1.-t),1.8)
 
-func _sparks(p: Vector2, t: float, tint: Color, count: int, reach: float, gravity := 24.0) -> void:
-	for i in count:
-		var axis := Vector2.from_angle(i*2.4+.43)
+func _sparks(p: Vector2, t: float, tint: Color, count: int, reach: float, gravity := 24.0, spread := TAU) -> void:
+	for i in reserve(count):
+		var axis := Vector2.from_angle(fposmod(i*2.4+.43,TAU)*spread/TAU)
 		var distance := reach*(.58+.42*sin(i*57.3))
 		var end := p + axis*(12+distance*(1-(1-t)*(1-t))) + Vector2(0,gravity*t*t)
 		var trail := end-axis*(3+distance*.18)*(1-t)
-		draw_line(trail,end,Color(tint,1-t*t),1.5+i%3,true)
+		draw_line(trail,end,Color(tint,tint.a*(1-t*t)),1.5+i%3,true)
 		draw_rect(Rect2(end.round(),Vector2(2,2)),Color(PEARL,1-t))
 
 
+const SHIELD := [Vector2(0,-1),Vector2(.82,-.68),Vector2(.62,.38),Vector2(0,1),Vector2(-.62,.38),Vector2(-.82,-.68),Vector2(0,-1)]
 func _shield(p: Vector2, r: float, tint: Color, a: float) -> void:
-	var shape := PackedVector2Array()
-	for uv in [Vector2(0,-1),Vector2(.82,-.68),Vector2(.62,.38),Vector2(0,1),Vector2(-.62,.38),Vector2(-.82,-.68),Vector2(0,-1)]:
-		shape.append(p+uv*r)
-	draw_colored_polygon(shape,Color(tint,.2*a))
-	draw_polyline(shape,Color(tint,a),4,true)
-	draw_polyline(shape,Color(PEARL,a),1.4,true)
+	for i in SHIELD.size():
+		_shield_path[i] = p+SHIELD[i]*r
+	draw_colored_polygon(_shield_path,Color(tint,.2*a))
+	draw_polyline(_shield_path,Color(tint,a),4,true)
+	draw_polyline(_shield_path,Color(PEARL,a),1.4,true)
 	draw_line(p-Vector2(0,r*.65),p+Vector2(0,r*.62),Color(tint,a),3,true)
 	star(p,r*.5,Color(PEARL,a),1.25)
 
 
-func _support(p: Vector2, t: float, tint: Color, motif: StringName, clock: float) -> void:
-	var a := 1.0-smoothstep(.37,1,t)
+func _support(p: Vector2, t: float, tint: Color, shape: int, time: float, count: int) -> void:
+	var a := tint.a * (1.0-smoothstep(.37,1,t))
 	glow(p,116,tint,a*.44,1.16)
-	if motif in [&"ward",&"guard"]:
+	if shape == SupportEffect.Shape.WARD:
 		_shield(p+Vector2(30,3),34+12*sin(t*PI),tint,a)
 		_sparks(p,t,tint,12,87,-46)
 		return
-	for i in 12:
+	for i in reserve(count):
 		var phase := fposmod(t*.82+i*.392,1)
-		var at := p + Vector2(sin(i*3.71+clock)*54,62-148*phase)
+		var at := p + Vector2(sin(i*3.71+time)*54,62-148*phase)
 		var size := 3.0+3.5*sin(phase*PI)
 		var color := Color(tint,sin(phase*PI)*a)
-		if motif == &"spiral":
+		if shape == SupportEffect.Shape.SPIRAL:
 			at.x = p.x+cos(i*PI+phase*TAU*1.54)*59
 			draw_circle(at,size*.59,color)
 			star(at,size,Color(PEARL,color.a))
@@ -359,19 +381,18 @@ func _support(p: Vector2, t: float, tint: Color, motif: StringName, clock: float
 			draw_line(at-Vector2(0,size),at+Vector2(0,size),color,3)
 		else:
 			star(at,size*.75,Color(PEARL,color.a),1.6)
-	if motif == &"sunrise":
+	if shape == SupportEffect.Shape.SUNRISE:
 		star(p-Vector2(0,29+40*t),16,Color(GOLD,a),1.35)
 		star(p-Vector2(0,29+40*t),9,Color(PEARL,a),1.35)
 
 
-func _nova(p: Vector2, t: float, tint: Color, motif: StringName) -> void:
-	var a := 1.0-smoothstep(.04,.84,t)
-	var r := 20+76*(1.0-(1.0-t)*(1.0-t))
+func _nova(p: Vector2, t: float, tint: Color, eclipse: bool, radius: float, count: int) -> void:
+	var a := tint.a * (1.0-smoothstep(.04,.84,t))
+	var r := 20+radius*(1.0-(1.0-t)*(1.0-t))
 	glow(p,150,tint,a*.97)
-	_sparks(p,t,tint,24,124,56)
 	if a < .01:
 		return
-	if motif == &"eclipse":
+	if eclipse:
 		draw_circle(p,r*.77,Color(INK,.7*a))
 		draw_arc(p,r*.75,0,TAU,48,Color(tint,a),4,true)
 		for i in 3:
@@ -381,7 +402,7 @@ func _nova(p: Vector2, t: float, tint: Color, motif: StringName) -> void:
 		star(p,39*a,Color(PEARL,a),2.1)
 		return
 	draw_arc(p,r,0,TAU,52,Color(tint,a),4,true)
-	for i in 11:
+	for i in reserve(count):
 		var offset := Vector2.from_angle(i*2.4)*r*.56 + Vector2(0,-42*t*t)
 		var flame := p + offset
 		var size := (11+sin(i*5.7)*6)*a
@@ -391,11 +412,19 @@ func _nova(p: Vector2, t: float, tint: Color, motif: StringName) -> void:
 	star(p,r*.62,Color(PEARL,a),1.11)
 
 
-func _sigil_hit(p: Vector2, t: float, tint: Color, motif: StringName) -> void:
-	var a := 1.0-smoothstep(.42,1,t)
+func _sigil_hit(p: Vector2, t: float, tint: Color, shape: int) -> void:
+	var a := tint.a * (1.0-smoothstep(.42,1,t))
+	if shape == SigilHitEffect.Shape.BARRIER:
+		var radius := 40.+36.*smoothstep(0.,.46,t)
+		glow(p,radius*1.5,tint,a*.35)
+		draw_arc(p,radius,0,TAU,48,Color(tint,a),3,true)
+		for i in reserve(6):
+			var angle := i*TAU/6.+t*.5
+			star(p+Vector2.from_angle(angle)*radius,6,Color(PEARL,a),1.3)
+		return
 	var r := 32+46*(1.0-t)*(1.0-t)
 	glow(p,93,tint,a*.47)
-	if motif == &"shatter":
+	if shape == SigilHitEffect.Shape.SHATTER:
 		_sparks(p,t,tint,19,116)
 		for i in 9:
 			var angle := i*TAU/9
@@ -404,46 +433,13 @@ func _sigil_hit(p: Vector2, t: float, tint: Color, motif: StringName) -> void:
 		_slash(p,-.12,88,0,7,tint,a)
 		return
 	draw_arc(p,r,0,TAU,48,Color(tint,a),3,true)
-	if motif == &"seal":
+	if shape == SigilHitEffect.Shape.SEAL:
 		_slash(p,-PI/4,r*1.41,0,4,tint,a)
 	else:
 		for i in 4:
 			var axis := Vector2.from_angle(i*PI*.5)
 			draw_line(p+axis*(r-10),p+axis*(r+15),Color(PEARL,a),3,true)
 		star(p,7,Color(tint,a))
-
-
-func _contact(p: Vector2, t: float, tint: Color, motif: StringName, dir: float, bonus: bool) -> void:
-	var a := 1.0-smoothstep(.09,.74,t)
-	var r := 38.0+25*smoothstep(0,.27,t)
-	if bonus:
-		r *= 1.38
-	_sparks(p,t,tint,17 if bonus else 8,125 if bonus else 71)
-	if a <= .01:
-		return
-	glow(p,r*1.3,tint,.74*a)
-	match motif:
-		&"cross", &"double":
-			_slash(p,-.85*dir,r*1.25,11,6,tint,a)
-			_slash(p+Vector2(0,16 if motif == &"double" else 0),(-.82 if motif == &"double" else .89)*dir,r,10,5,tint,a)
-		&"claw", &"fangs":
-			for i in 3:
-				var s := p+Vector2(i*14-14,0)
-				if motif == &"fangs":
-					_slash(s-Vector2(0,16),1.42,12,1,4,tint,a)
-					_slash(s+Vector2(0,16),-1.42,12,1,4,tint,a)
-				else:
-					_slash(s,.95,r,13,4,tint,a)
-		&"quake":
-			_slash(p,1.51,r*1.2,3,13,tint,a)
-			_slash(p+Vector2(0,44),.0,r,16,6,tint,a)
-		&"thrust", &"arrow", &"bolt", &"dart":
-			_slash(p,.06*dir,r*.81,2,4,tint,a)
-		&"wave", &"crescent":
-			_slash(p,.26*dir,r*1.52,37,9,tint,a)
-		_:
-			_slash(p,-.78*dir,r,12,5,tint,a)
-	star(p,26 if bonus else 13,Color(PEARL,a),1.45)
 
 
 func revival_circle(foot: Vector2, t: float, tint: Color) -> void:
@@ -471,57 +467,22 @@ func soul(chest: Vector2, t: float, tint: Color, returning := false) -> void:
 	star(core,9.+18.*burst,Color(PEARL,fade),1.65)
 
 
-func impact(pulse, clock: float) -> void:
-	var event: BattleEvent = pulse.event
-	var p: Vector2 = pulse.point
-	var t: float = pulse.age
-	var a := 1.0-smoothstep(.42,1,t)
-	if event.kind == BattleEvent.DEFEAT:
-		for i in 30:
-			var offset := Vector2(sin(i*1.7)*47,cos(i*.54)*52-53*t)
-			var s := 3+i%5
-			draw_rect(Rect2((p+offset).round(),Vector2(s,s)),Color(ICE,a*.74))
-		return
-	if event.kind == BattleEvent.PERIODIC_DAMAGE:
-		var tick_color: Color = pulse.style.tint if pulse.style else VENOM
-		if event.status_icon:
-			tick_color = event.status_tint
-		for i in 3:
-			var offset := Vector2(38+8*sin(i*3.9+clock),i*9-30*t)
-			draw_circle(p+offset,3+i,Color(tick_color,a),false,1.7,true)
-		return
-	var tint: Color = pulse.style.tint if pulse.style else ICE
-	var motif: StringName = pulse.style.motif if pulse.style else &"cut"
-	var dir := 1.0 if event.actor_id < event.target_id else -1.0
-	if motif == &"drain":
-		# Particles run back from the struck target toward the caster.
-		for i in 14:
-			var u := clampf(t*1.65-i*.047,0,1)
-			var at := p.lerp(pulse.source,u)+Vector2(0,sin(u*PI)*(sin(i*2.4+u*TAU)*19-45))
-			glow(at,16,tint,.65*sin(PI*u))
-			star(at,4,Color(PEARL,sin(PI*u)),1.2)
-		glow(p,70,tint,a*.55)
-	elif motif == &"barrier":
-		var radius := 40.+36.*smoothstep(0.,.46,t)
-		glow(p,radius*1.5,tint,a*.35)
-		draw_arc(p,radius,0,TAU,48,Color(tint,a),3,true)
-		for i in 6:
-			var angle := i*TAU/6.+t*.5
-			star(p+Vector2.from_angle(angle)*radius,6,Color(PEARL,a),1.3)
-	elif motif in [&"bloom",&"sunrise",&"spiral",&"ward",&"guard"]:
-		_support(p,t,tint,motif,clock)
-	elif motif in [&"flame",&"mortar",&"eclipse"]:
-		_nova(p,t,tint,motif)
-	elif motif in [&"sight",&"seal",&"shatter"]:
-		_sigil_hit(p,t,tint,motif)
-	else:
-		_contact(p,t,tint,motif,dir,event.bonus > 0)
-	if event.blocked > 0:
-		_shield(p-Vector2(dir*49,0),24,ICE if event.guard_used else GOLD,a)
+func defeat(p: Vector2, t: float) -> void:
+	for i in reserve(30):
+		var offset := Vector2(sin(i*1.7)*47,cos(i*.54)*52-53*t)
+		var s := 3+i%5
+		draw_rect(Rect2((p+offset).round(),Vector2(s,s)),Color(ICE,.74*(1-smoothstep(.42,1,t))))
 
 
-
-func _has_prominent(unit: CombatantState) -> bool:
-	for status in unit.statuses:
-		if status.definition.prominent: return true
-	return false
+func aura(ctx: VisualEffectContext, p: Vector2, tint: Color, shape: int, radius: float, count: int) -> void:
+	if shape == AuraEffect.Shape.CHARGES: count = mini(count,ctx.uses)
+	for i in reserve(count):
+		var angle := clock*1.6 + TAU*i/count
+		var at := p + Vector2(radius*cos(angle),radius*.4*sin(angle))
+		var alpha := tint.a * (.72+.28*cos(angle))
+		if shape == AuraEffect.Shape.RISING:
+			var f := fposmod(i/float(count)+clock*.67,1)
+			at = p+Vector2(sin(angle)*radius,45-92*f)
+			alpha = tint.a*sin(f*PI)
+		glow(at,15,tint,alpha)
+		star(at,4,Color(PEARL,alpha),1.35)

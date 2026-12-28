@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
 
+[ext_resource type="Resource" path="res://content/vfx/recovery.tres" id="aura"]
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
 amount = 4
@@ -26,6 +28,7 @@ cooldown = 2
 
 [sub_resource type="Resource" id="Status"]
 script = ExtResource("definition")
+visual = ExtResource("aura")
 id = &"demo_measured_recovery"
 title = "Measured Recovery"
 description = "Damaging direct hits restore 4 HP for 20 seconds. Up to twice, with a 2 second cooldown."

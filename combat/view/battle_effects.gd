@@ -8,32 +8,27 @@ const MAX_TAIL := 42
 const REVIVAL_SECONDS := 1.1
 const SOUL := Color("bc9aff")
 const RETURN_LIGHT := Color("73ffcc")
-const RESOLUTIONS := [BattleEvent.HIT, BattleEvent.INTERRUPT, BattleEvent.PROTECT, BattleEvent.STATUS, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE, BattleEvent.DEFEAT]
-const MAJOR := [&"flame", &"mortar", &"eclipse", &"bloom", &"spiral", &"ward", &"sunrise", &"drain", &"barrier"]
-
-class Pulse:
-	var event: BattleEvent
-	var style: Visual
-	var duration: int
-	var age: float
-	var foot: Vector2
-	var point: Vector2
-	var source: Vector2
-
-class Charge:
-	var casting := false
-	var style: Visual
-	var tip: Vector2
-	var foot: Vector2
-	var targets: Array[Vector2] = []
-	var progress: float
-	var strength: float
-	var warning: bool
-
-class Shot:
-	var style: Visual
-	var trail: PackedVector2Array
-	var foot: Vector2
+const PERIODIC = preload("res://content/vfx/impact/periodic.tres")
+const HEALING = preload("res://content/vfx/impact/healing.tres")
+const STATUS = preload("res://content/vfx/impact/status.tres")
+const CONTACT = preload("res://content/vfx/impact/cut.tres")
+const Phase = VisualEffectContext.Phase
+const Layer = VisualComponent.Layer
+var runtime := VisualEffectRuntime.new()
+var dispatcher := preload("res://combat/view/vfx/visual_effect_dispatcher.gd").new()
+var audio_cues: Array[Visual.Cue] = []
+var persistent: Array[VisualEffectContext] = []
+var _dirty := true
+var _last_tick := -1.0
+var _last_focus := -1
+var _last_lighting := -1.0
+var _end := MAX_TAIL
+var _warnings := {}
+var _contacts := {}
+var _details: Array[VisualEffectContext] = []
+var _revisions := PackedInt32Array()
+var _frames := 0
+var _last_outcome := ""
 
 var final_point := Vector2.ZERO
 var final_progress := 1.
@@ -51,27 +46,48 @@ func set_finish_progress(progress: float) -> void:
 var state: BattleState
 var cards: Array[Control]
 var arena: SubViewportContainer
-var profiles: Array[Dictionary] = []
-var styles: Array[Dictionary] = []
-var pulses: Array[Pulse] = []
+var styles: Array[Dictionary] = dispatcher.styles
+var profiles: Array[Dictionary] = dispatcher.profiles
+var pulses: Array[VisualEffectContext] = []
 var reviving: Array[Control] = []
 var revival_age := 0.0
-var charges: Array[Charge] = []
-var shots: Array[Shot] = []
+var charges: Array[VisualEffectContext] = []
+var shots: Array[VisualEffectContext] = []
 var lights: Array[PointLight2D] = []
 var lit := 0
 var clock := 0.0
 var tail := 0.0
 var walking := false
 var previous_clock := 0.0
-var time_offset := 0.0
+var time_offset := 0.0:
+	set(value):
+		if value != time_offset: _dirty = true
+		time_offset = value
 var effect_scale := 1.0
 var light_strength := 1.0
 
 
 func _ready() -> void:
+	for layer in [$Ambient,$Ground,$Near,$Projectiles,$Bursts]: layer.runtime = runtime
+	$Ambient.draw.connect(_ambient)
+	$Near.draw.connect(_near)
 	$Ground.draw.connect(_under)
+	$Projectiles.draw.connect(_projectiles)
 	$Bursts.draw.connect(_over)
+
+
+func set_layers(off: PackedStringArray) -> void:
+	runtime.disabled = off
+	for card in cards:
+		card.show_numbers = "numbers" not in off
+		card.get_node("Overlay").visible = "overlays" not in off
+	_dirty = true
+
+
+func diagnostics() -> Dictionary:
+	return {"created":runtime.allocated,"reused":runtime.reused,"trails":runtime.trails,
+		"particles":runtime.particles,"suppressed":runtime.suppressed,"detailed":runtime.impacts,
+		"persistent":persistent.size(),"frames":_frames}
 
 
 func bind(battle: BattleState, views: Array[Control], stage: SubViewportContainer) -> void:
@@ -80,9 +96,17 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	arena = stage
 	$Foreground.texture = arena.foreground.get_texture()
 	$Foreground.material = arena.material
-	styles.clear()
-	profiles.clear()
-	pulses.clear()
+	dispatcher.bind(state)
+	audio_cues.clear()
+	for items in [pulses,charges,shots,persistent]: runtime.clear(items)
+	for light in lights: light.hide()
+	for lamp in arena.lights: lamp.hide()
+	lit = 0
+	_revisions.resize(state.units.size())
+	_revisions.fill(-1)
+	_dirty = true
+	_frames = 0
+	_end = MAX_TAIL
 	final_progress = 1.
 	reviving.clear()
 	revival_age = 0.0
@@ -90,28 +114,6 @@ func bind(battle: BattleState, views: Array[Control], stage: SubViewportContaine
 	time_offset = 0
 	tail = 0
 	walking = false
-	# Resolve stable definition IDs within their own source's
-	# loadout, independently of the next skill the AI might already be using.
-	for unit in state.units:
-		var visuals := {}
-		var authored := {}
-		for slot in unit.loadout.slots:
-			var skill := slot.definition
-			authored[skill.id] = skill.visual
-			visuals[skill.id] = Visual.for_skill(skill,unit.definition)
-			for effect in skill.all_effects():
-				for status in effect.referenced_statuses():
-					if status and status.category == StatusDefinition.Category.CURSE:
-						visuals[status.id] = skill.visual
-		styles.append(visuals)
-		profiles.append(authored)
-
-
-func cue_for(event: BattleEvent) -> Visual.Cue:
-	if event.actor_id < 0 or event.actor_id >= profiles.size(): return null
-	var profile: SkillVisual = profiles[event.actor_id].get(event.skill_id)
-	return profile.cue_for(event.kind) if profile else null
-
 
 func revive(fallen: Array[String]) -> void:
 	for i in state.party_size:
@@ -121,44 +123,62 @@ func revive(fallen: Array[String]) -> void:
 
 
 func react(event: BattleEvent) -> void:
-	var cue := cue_for(event)
-	if not event.applied or event.missed or (not cue and event.kind not in RESOLUTIONS and event.kind not in [BattleEvent.GRANT,BattleEvent.REFRESH]) or event.tick + MAX_TAIL <= state.tick:
-		return
-	# Multiple poison stacks and combined interrupt + damage effects resolve
-	# together. Keep the numbers in the overlay, with one burst per contact.
-	for i in range(pulses.size()-1,-1,-1):
-		var other := pulses[i].event
-		if other.tick != event.tick:
-			break
-		if other.target_id == event.target_id and other.skill_id == event.skill_id:
-			if event.kind == BattleEvent.PERIODIC_DAMAGE or (not cue and other.actor_id == event.actor_id and other.kind == BattleEvent.INTERRUPT and event.kind == BattleEvent.HIT):
-				return
-	var pulse := Pulse.new()
-	pulse.event = event
-	if event.actor_id >= 0:
-		pulse.style = styles[event.actor_id].get(event.skill_id)
-	var anchor := event.target_id
-	if cue:
-		if cue.visual: pulse.style = cue.visual
-		if cue.anchor == Visual.Cue.Anchor.CASTER and event.actor_id >= 0: anchor = event.actor_id
-	pulse.foot = cards[anchor].anchor
-	pulse.point = cards[anchor].actor.chest()
-	pulse.source = cards[event.actor_id].actor.chest() if event.actor_id >= 0 else pulse.point
-	if event.kind != BattleEvent.DEFEAT and pulse.style and pulse.style.motif == &"fangs":
-		# Separate simultaneous bites at the front unit without moving it.
-		var index := event.actor_id-state.party_size-1
-		pulse.point += Vector2(18*index,-19*index)
-	if event.kind == BattleEvent.DEFEAT:
-		pulse.duration = MAX_TAIL
+	audio_cues.clear()
+	if event.kind in [BattleEvent.START,BattleEvent.CANCEL,BattleEvent.CONSUME,BattleEvent.END]: _dirty = true
+	dispatcher.dispatch(event,self)
+
+
+func contact(event: BattleEvent, style: SkillVisual, anchor: int, source: int, delay: int) -> void:
+	if anchor < 0 or anchor >= cards.size(): return
+	var p := runtime.take(Phase.CONTACT)
+	p.event = event
+	p.key = event.activation_id
+	p.start = event.tick+delay
+	p.foot = cards[anchor].anchor
+	p.point = cards[anchor].actor.chest()
+	p.tip = cards[anchor].actor.weapon_tip()
+	p.source = cards[source].actor.chest() if source >= 0 and source < cards.size() else p.point
+	p.target = cards[event.target_id].actor.chest() if event.target_id >= 0 else p.point
+	p.original = cards[event.anchor_id].actor.chest() if event.anchor_id >= 0 else p.target
+	p.duration = 28 if event.bonus or event.kind != BattleEvent.HIT else 19
+	if style and style.impact:
+		p.colors(style)
+		p.profile = style.impact
 	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
-		pulse.duration = 17
-	elif pulse.style and pulse.style.motif in MAJOR:
-		pulse.duration = 35
-	elif event.bonus or event.kind != BattleEvent.HIT:
-		pulse.duration = 28
+		p.profile = PERIODIC
+		p.duration = 17
+		p.tint = event.status_tint if event.status_icon else Color("aeed68")
+	elif event.kind == BattleEvent.HEAL:
+		p.profile = HEALING
+		p.tint = RETURN_LIGHT
+	elif event.kind == BattleEvent.HIT:
+		p.profile = CONTACT
+		p.tint = Color("adeaff")
 	else:
-		pulse.duration = 19
-	pulses.append(pulse)
+		p.profile = STATUS
+		p.tint = Color("ffd578")
+	if event.kind == BattleEvent.DEFEAT:
+		p.profile = null
+		p.duration = MAX_TAIL
+	elif event.origin == BattleEvent.Origin.SKILL:
+		dispatcher.attach(p,p.key)
+	if p.profile:
+		if p.profile.seconds: p.duration = maxi(1,BattleState.ticks(p.profile.seconds))
+		if p.profile.overlap_offset:
+			var overlap := 0
+			for other in pulses:
+				if other.start == p.start and other.event.target_id == anchor and other.profile == p.profile:
+					overlap += 1
+			p.point += p.profile.overlap_offset * ceilf(overlap*.5) * (1 if overlap%2 else -1)
+	p.lifetime = p.profile.lifetime(p.duration) if p.profile else p.duration
+	for extra in p.overlays:
+		if extra.impact: p.lifetime = maxi(p.lifetime,extra.impact.lifetime(p.duration))
+	if p.start+p.lifetime <= state.tick:
+		runtime.release(p)
+		return
+	_end = maxi(_end,p.start+p.lifetime-state.tick)
+	pulses.append(p)
+	_dirty = true
 
 
 func walk(progress: float, elapsed: float) -> void:
@@ -170,66 +190,145 @@ func walk(progress: float, elapsed: float) -> void:
 
 
 func finish(seconds: float) -> void:
-	if tail < MAX_TAIL:
-		tail = minf(MAX_TAIL,tail + seconds*BattleState.HZ)
+	if tail < _end:
+		tail = minf(_end,tail + seconds*BattleState.HZ)
 		_frame(state.tick + tail)
 
 
 func refresh() -> void:
-	if not walking:
-		_frame(state.tick + tail)
+	if walking: return
+	var tick := state.tick+tail
+	if (not _dirty and tick == _last_tick and state.focus_id == _last_focus and state.outcome == _last_outcome
+		and runtime.art_scale == effect_scale and light_strength == _last_lighting):
+		var changed := false
+		for unit in state.units:
+			if unit.stats.revision != _revisions[unit.id]:
+				changed = true
+				break
+		if not changed: return
+	_frame(tick)
 
 
 func _frame(tick: float) -> void:
+	_dirty = false
+	_frames += 1
+	_last_tick = tick
+	_last_focus = state.focus_id
+	_last_outcome = state.outcome
+	_last_lighting = light_strength
 	clock = time_offset + tick / BattleState.HZ
-	shots.clear()
-	charges.clear()
+	runtime.begin(clock,effect_scale)
+	runtime.clear(charges)
+	runtime.clear(shots)
+	runtime.clear(persistent)
 	lit = 0
-	if not walking:
-		revival_age = maxf(revival_age,tick / BattleState.HZ / REVIVAL_SECONDS)
+	var combat := "combat" not in runtime.disabled
+	if not walking: revival_age = maxf(revival_age,tick / BattleState.HZ / REVIVAL_SECONDS)
 	for i in range(reviving.size()-1,-1,-1):
 		var card := reviving[i]
 		if revival_age >= 1.0 or not card.unit.health:
 			reviving.remove_at(i)
-		else:
-			_light(card.actor.chest(),card.actor.position,RETURN_LIGHT,1.6*sin(PI*revival_age),225)
+		elif combat:
+			runtime.offer(card.actor.chest(),card.actor.position,RETURN_LIGHT,1.6*sin(PI*revival_age),225,3,0)
+	_contacts.clear()
+	_details.clear()
 	for i in range(pulses.size()-1,-1,-1):
-		var pulse := pulses[i]
-		pulse.age = (tick-pulse.event.tick)/pulse.duration
-		if pulse.age >= 1.0:
+		var p := pulses[i]
+		p.elapsed = tick-p.start
+		p.age = p.elapsed/p.duration
+		if p.elapsed >= p.lifetime:
+			runtime.release(p)
 			pulses.remove_at(i)
-		elif pulse.event.kind == BattleEvent.DEFEAT:
-			if pulse.event.target_id < state.party_size:
-				_light(pulse.point,pulse.foot,SOUL,1.3*(1.0-pulse.age),195)
-		elif pulse.style:
-			var power := pulse.style.power * (1.0-smoothstep(.03,.87,pulse.age))
-			if pulse.event.bonus:
-				power *= 1.5
-			_light(pulse.point,pulse.foot,pulse.style.tint,power,316 if pulse.style.motif in MAJOR else 207)
-	if not walking and not state.outcome:
-		for unit in state.units:
-			if unit.action and unit.health:
-				_charge(unit)
-	for i in range(lit,lights.size()):
-		lights[i].visible = false
+		elif combat and p.elapsed >= 0:
+			if p.event.kind == BattleEvent.DEFEAT:
+				if p.event.target_id < state.party_size: runtime.offer(p.point,p.foot,SOUL,1.3*(1.0-p.age),195,3,0)
+				continue
+			p.simple = true
+			_details.append(p)
+	# Sort only on saturation. The tie break is event order, including
+	# several hits at the same activation and tick.
+	if _details.size() > mini(runtime.budget.impacts,runtime.budget.overlap_threshold):
+		for tier in range(VisualComponent.Priority.CRITICAL,-1,-1):
+			for p in _details:
+				var priority := p.profile.priority if p.profile else VisualComponent.Priority.NORMAL
+				if priority == tier and not _contacts.has(p.point):
+					_detail(p)
+					_contacts[p.point] = true
+				if runtime.impacts >= runtime.budget.impacts: break
+			if runtime.impacts >= runtime.budget.impacts: break
+	else:
+		for p in _details: _detail(p)
+	_details.clear()
+	for unit in state.units:
+		_revisions[unit.id] = unit.stats.revision
+		if cards[unit.id].actor.draw_bow: cards[unit.id].actor.draw_bow = 0
+		if walking or state.outcome or not unit.health: continue
+		if unit.action: _charge(unit)
+		if not combat: continue
+		for stack in unit.statuses:
+			var visual := stack.definition.visual
+			if visual and visual.persistent: _aura(cards[unit.id],stack,visual)
+	dispatcher.prune(state)
+	for i in runtime.lit:
+		var lamp := runtime.lamps[i]
+		_light(lamp.point,lamp.foot,lamp.tint,lamp.energy,lamp.radius)
+	for i in range(lit,lights.size()): lights[i].visible = false
 	arena.present(clock,lit)
-	$Ground.queue_redraw()
-	$Bursts.queue_redraw()
+	redraw_layers()
+
+
+func _detail(p: VisualEffectContext) -> void:
+	if runtime.impacts >= runtime.budget.impacts: return
+	p.simple = false
+	runtime.impacts += 1
+	runtime.prepare(p)
+
+
+func redraw_layers() -> void:
+	for layer in [$Ambient,$Ground,$Near,$Projectiles,$Bursts]: layer.queue_redraw()
+
+
+func _aura(card: Control, stack: StatusInstance, style: SkillVisual) -> void:
+	var ctx := runtime.take(Phase.PERSISTENT)
+	ctx.colors(style)
+	ctx.profile = style.persistent
+	ctx.key = stack.version
+	ctx.elapsed = stack.elapsed
+	ctx.looping = true
+	ctx.duration = BattleState.ticks(ctx.profile.seconds if ctx.profile.seconds else 1.0)
+	ctx.foot = card.actor.position
+	ctx.point = card.actor.chest()
+	ctx.tip = card.actor.weapon_tip()
+	ctx.target = ctx.point
+	ctx.original = ctx.point
+	ctx.source = cards[stack.source_id].actor.chest() if stack.source_id >= 0 else ctx.point
+	if stack is EmpowermentState: ctx.uses = stack.uses
+	persistent.append(ctx)
+	runtime.prepare(ctx)
 
 
 func _charge(unit: CombatantState) -> void:
 	var action := unit.action
-	var style: Visual = styles[unit.id][action.skill.id]
-	var duration := maxi(1, action.due-action.started)
+	var style := Visual.for_skill(action.skill,unit.definition)
+	if not style: return
+	var duration := maxi(1,action.due-action.started)
 	var left := action.due-state.tick
-	var c := Charge.new()
-	c.style = style
+	var c := runtime.take(Phase.CAST)
+	c.colors(style)
+	c.profile = style.casting
+	c.duration = duration
+	c.elapsed = duration-left
+	c.key = action.activation_id
+	c.source = cards[unit.id].actor.chest()
+	c.original = cards[action.target_id].actor.chest()
+	c.target = c.original
+	dispatcher.attach(c,c.key)
 	c.foot = cards[unit.id].actor.position
 	c.progress = clampf(1.0-float(left)/duration,0,1)
 	c.warning = unit.hostile and action.skill.timing == SkillDefinition.Timing.CAST
 	var cast := action.skill.timing == SkillDefinition.Timing.CAST
 	c.casting = cast
-	var travel_ticks := mini(style.flight, maxi(1,roundi(duration*.64)))
+	var travel_ticks := style.projectile.flight_ticks(duration) if style.projectile else 0
 	var flying := travel_ticks > 0 and left <= travel_ticks
 	c.strength = smoothstep(0,.33,c.progress) * (.65+.35*c.progress) if cast else 1.0-smoothstep(0,17,left-travel_ticks)
 	if flying:
@@ -237,37 +336,46 @@ func _charge(unit: CombatantState) -> void:
 	elif cards[unit.id].actor.weapon and cards[unit.id].actor.weapon.shape == WeaponDefinition.Shape.BOW:
 		cards[unit.id].actor.draw_bow = smoothstep(0,.75,c.progress)
 	c.tip = cards[unit.id].actor.weapon_tip()
+	c.point = c.tip
 	for id in action.target_ids:
 		if state.units[id].health <= 0:
 			continue
 		var foot: Vector2 = cards[id].actor.position
 		c.targets.append(foot)
-		if flying:
+		if flying and "projectiles" not in runtime.disabled and "combat" not in runtime.disabled:
 			var point: Vector2 = cards[id].actor.chest()
-			_shoot(c,foot,point,1.0-float(left)/travel_ticks)
+			_shoot(c,foot,point,travel_ticks,left)
 	if c.targets.is_empty():
+		runtime.release(c)
 		return
+	c.simple = charges.size() >= runtime.budget.charges or "combat" in runtime.disabled
 	charges.append(c)
-	var pulse := .9+.1*sin(clock*12)
-	_light(c.tip,c.foot,style.tint,style.power*c.strength*pulse*(.55 if cast else .21),268)
+	runtime.prepare(c)
 
 
-func _shoot(c: Charge, destination: Vector2, point: Vector2, progress: float) -> void:
-	var shot := Shot.new()
-	shot.style = c.style
-	var arc := 22.0
-	if c.style.motif == &"mortar":
-		arc = 155.0
-	elif c.style.motif == &"flame":
-		arc = lerpf(38.,100.,clampf((destination.y-375.)/90.,0.,1.))
-	shot.foot = c.foot.lerp(destination,progress)
-	for i in 11:
-		var t := maxf(0,progress-i*.024)
-		var at := c.tip.lerp(point,t)
-		at.y -= arc * 4*t*(1-t)
-		shot.trail.append(at)
+func _shoot(c: VisualEffectContext, destination: Vector2, point: Vector2, duration: int, left: int) -> void:
+	var shot := runtime.take(Phase.FLIGHT)
+	shot.colors(c.style)
+	var path := c.style.projectile
+	shot.profile = path
+	shot.key = c.key
+	shot.duration = duration
+	shot.elapsed = duration-left
+	shot.progress = shot.elapsed/duration
+	shot.tip = c.tip
+	shot.source = c.source
+	shot.original = c.original
+	shot.target = point
+	shot.foot = destination
+	if not c.overlays.is_empty(): shot.overlays.assign(c.overlays)
+	shot.simple = shots.size() >= mini(runtime.budget.paths,runtime.budget.trails)
+	if not shot.simple: runtime.trails += 1
+	var samples := 2 if shot.simple else path.samples
+	if shot.trail.size() != samples: shot.trail.resize(samples)
+	path.trace(shot,shot.progress,not shot.simple)
+	shot.foot = c.foot.lerp(destination,shot.progress)
 	shots.append(shot)
-	_light(shot.trail[0],shot.foot,c.style.tint,c.style.power*.78,284)
+	runtime.prepare(shot)
 
 
 func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: float) -> void:
@@ -292,37 +400,58 @@ func _light(point: Vector2, foot: Vector2, tint: Color, power: float, radius: fl
 	lit += 1
 
 
+func _ambient() -> void:
+	if not arena or "ambient" in runtime.disabled: return
+	arena.world.draw_ambient($Ambient,clock)
+	$Ambient.motes(clock,arena.distance,arena.level,arena.world.bank_offset)
+
+
+func _near() -> void:
+	if arena and "ambient" not in runtime.disabled: arena.world.draw_foreground($Near,clock)
+
+
 func _under() -> void:
-	arena.world.draw_ambient($Ground,clock)
-	$Ground.motes(clock,arena.distance,arena.level,arena.world.bank_offset)
+	if "combat" in runtime.disabled: return
 	for card in cards:
 		if card.unit.health > 0:
-			$Ground.footing(card.actor.position,card.unit,clock,card.focused,card.grid)
+			$Ground.footing(card.actor.position,card.buff_tint,card.ailment_tint,card.focused,card.grid)
+	_warnings.clear()
 	for c in charges:
-		$Ground.charge_ground(c,clock)
-	for p in pulses:
-		if effect_scale != 1.0: $Ground.scale_artwork(p.foot,effect_scale)
-		$Ground.ripple(p)
-	if effect_scale != 1.0: $Ground.scale_artwork(Vector2.ZERO,1.0)
-	for card in reviving:
-		$Ground.revival_circle(card.actor.position,revival_age,RETURN_LIGHT)
+		if c.warning and not runtime.solo: $Ground.warning(c,_warnings)
+		if not c.simple: $Ground.paint(c,Layer.GROUND)
+	for group in [persistent,pulses,shots]:
+		for ctx in group:
+			if not ctx.simple and ctx.elapsed >= 0: $Ground.paint(ctx,Layer.GROUND)
+	for card in reviving: $Ground.revival_circle(card.actor.position,revival_age,RETURN_LIGHT)
+
+
+func _projectiles() -> void:
+	for shot in shots:
+		if shot.simple:
+			if not runtime.solo:
+				$Projectiles.glow(shot.point,19,shot.tint,.93)
+				$Projectiles.glow(shot.point,7,Color.WHITE,.95)
+		else:
+			$Projectiles.paint(shot,Layer.FOREGROUND)
 
 
 func _over() -> void:
-	arena.world.draw_foreground($Bursts,clock)
+	if "combat" in runtime.disabled: return
+	for ctx in persistent: $Bursts.paint(ctx,Layer.FOREGROUND)
 	for c in charges:
-		if effect_scale != 1.0: $Bursts.scale_artwork(c.tip,effect_scale)
-		$Bursts.charge(c,clock)
-	for shot in shots:
-		if effect_scale != 1.0: $Bursts.scale_artwork(shot.trail[0],effect_scale)
-		$Bursts.projectile(shot,clock)
+		if not c.simple: $Bursts.paint(c,Layer.FOREGROUND)
 	for p in pulses:
-		if effect_scale != 1.0: $Bursts.scale_artwork(p.point,effect_scale)
-		if p.event.kind == BattleEvent.DEFEAT and p.event.target_id < state.party_size:
-			$Bursts.soul(p.point,p.age,SOUL)
+		if p.elapsed < 0: continue
+		if p.event.kind == BattleEvent.DEFEAT:
+			if p.event.target_id < state.party_size: $Bursts.soul(p.point,p.age,SOUL)
+			else: $Bursts.defeat(p.point,p.age)
+		elif p.simple:
+			if not runtime.solo: $Bursts.glow(p.point,24,p.tint,.4*(1.0-minf(1,p.age)))
 		else:
-			$Bursts.impact(p,clock)
-	if effect_scale != 1.0: $Bursts.scale_artwork(Vector2.ZERO,1.0)
+			$Bursts.paint(p,Layer.FOREGROUND)
+			if p.event.blocked > 0 and not runtime.solo:
+				var dir := 1 if p.event.actor_id < p.event.target_id else -1
+				$Bursts._shield(p.point-Vector2(dir*49,0),24,$Bursts.ICE if p.event.guard_used else $Bursts.GOLD,1-smoothstep(.42,1,p.age))
 	for card in reviving:
 		$Bursts.soul(card.actor.chest(),revival_age,RETURN_LIGHT,true)
 	if final_progress < 1.:

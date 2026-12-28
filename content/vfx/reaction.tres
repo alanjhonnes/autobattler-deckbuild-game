@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/status.tres" id="impact"]
+
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
+[ext_resource type="Resource" path="res://content/vfx/consume.tres" id="pulse"]
+
+[sub_resource type="Resource" id="activate"]
+script = ExtResource("cue")
+event = &"passive"
+anchor = 1
+visual = ExtResource("pulse")
+
+[resource]
+script = ExtResource("style")
+motif = &"reaction"
+tint = Color(1, 0.82, 0.4, 1)
+power = 0.45
+impact = ExtResource("impact")
+cues = Array[ExtResource("cue")]([SubResource("activate")])

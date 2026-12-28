@@ -23,6 +23,13 @@ const CANCEL := &"cancel"
 const END := &"end"
 
 ## Values only. Views never need to retain the originating battle.
+enum Origin { SKILL, PASSIVE, STATUS, EMPOWERMENT }
+var origin := Origin.SKILL
+var emitter_id: StringName
+var reaction_owner_id := -1
+var application_owner_id := -1
+var anchor_id := -1
+var application_version := 0
 var activation_id := 0
 var interrupted_id := 0
 var binding_id: StringName
