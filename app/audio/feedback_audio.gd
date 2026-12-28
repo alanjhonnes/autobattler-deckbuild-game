@@ -31,7 +31,23 @@ const CUES := {
 }
 const IMPORTANT := ["interrupt","focus","finish","boss_hit","victory","boss_win","defeat"]
 const ENVIRONMENTS := ["night","forest","ashlands","steppe","ruins"]
-const SCORES := ["crossing","siege"]
+const ARENA_SCORES := {
+	"forest":"briar", "emerald_steppe":"gale", "ashlands":"cinders",
+	"ruins":"vault", "waystation":"lantern", "crimson":"blood"
+}
+static var SCORES := ["crossing","siege"] + ARENA_SCORES.values()
+# Each family uses <family>.wav, <family>_2.wav and <family>_3.wav.
+# The logical cue controls gain, cooldown, pitch and gameplay signals.
+const FAMILIES := {
+	"blade":"blade", "claw":"blade", "heavy":"heavy", "bow":"bow", "block":"block",
+	"bolt":"bolt", "wand":"bolt", "staff":"bolt", "scepter":"bolt",
+	"cast":"cast", "fire":"cast", "frost":"cast", "shadow":"cast", "ward":"cast",
+	"heal":"heal", "interrupt":"interrupt"
+}
+var takes := {}
+var take_cues := {}
+var remaining := {}
+var last_take := {}
 # Headless scene tests observe the same requests without starting audio threads.
 var silent := DisplayServer.get_name() == "headless"
 var levels := DEFAULTS.duplicate()
@@ -63,7 +79,13 @@ func begin_preview() -> void:
 	score = ""
 
 func _ready() -> void:
-	for key in CUES.keys()+ENVIRONMENTS+SCORES+["charge"]:
+	for family in FAMILIES:
+		takes[family] = [family, family+"_2", family+"_3"]
+		for key in takes[family]:
+			take_cues[key] = FAMILIES[family]
+	var clips := CUES.duplicate()
+	clips.merge(take_cues)
+	for key in clips.keys()+ENVIRONMENTS+SCORES+["charge"]:
 		var clip := load("res://assets/audio/%s.wav" % key) as AudioStreamWAV
 		if clip and (key in ENVIRONMENTS or key in SCORES or key=="charge"):
 			clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -132,7 +154,19 @@ func _roll_pitch(cue: String) -> float:
 		return low + roll
 	return high - (roll - left)
 
-func play(cue: String) -> void:
+func _next_take(family: String) -> String:
+	var bag: Array = remaining.get(family, [])
+	if bag.is_empty():
+		bag = takes[family].duplicate()
+		remaining[family] = bag
+	var index := rng.randi_range(0,bag.size()-1)
+	if bag[index] == last_take.get(family):
+		index = (index + rng.randi_range(1,bag.size()-1)) % bag.size()
+	var key: String = bag.pop_at(index)
+	last_take[family] = key
+	return key
+
+func play(cue: String, family := "") -> void:
 	if previewing:
 		return
 	var now := Time.get_ticks_msec()
@@ -159,7 +193,9 @@ func play(cue: String) -> void:
 	player.pitch_scale = _roll_pitch(cue)
 	if PITCH_PROFILES.has(cue):
 		last_pitch[cue] = player.pitch_scale
-	player.stream = streams[cue]
+	if FAMILIES.get(family) != cue:
+		family = cue
+	player.stream = streams[_next_take(family) if takes.has(family) else cue]
 	if not silent:
 		player.play()
 	played.emit(cue)
@@ -173,10 +209,10 @@ func stop_combat() -> void:
 			last.erase(key)
 			last_pitch.erase(key)
 
-func ambience(key: String, battle := false) -> void:
+func ambience(key: String, battle := false, arena := "") -> void:
 	if key not in ENVIRONMENTS:
 		key = "steppe"
-	var next_score := "siege" if battle else "crossing"
+	var next_score: String = ARENA_SCORES.get(arena,"siege") if battle else "crossing"
 	if score != next_score:
 		score = next_score
 		music_fade = _crossfade(music,music_fade,score,&"Music",-10. if battle else -12.,1.4)

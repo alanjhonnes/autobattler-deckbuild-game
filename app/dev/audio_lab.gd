@@ -36,14 +36,25 @@ func _ready() -> void:
 	_channel("Sound effects",340,false)
 	_buttons(rows[0],Sound.SCORES,80)
 	_buttons(rows[1],Sound.ENVIRONMENTS,210)
-	var y := 470
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(32,470)
+	scroll.size = Vector2(1216,258)
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	var library := Control.new()
+	scroll.add_child(library)
+	var y := 0
 	for bus in ["Combat","Interface","Rewards"]:
 		var clips := Sound.CUES.keys().filter(func(key): return Sound.CUES[key][0] == bus)
 		if bus == "Combat":
+			clips = clips.filter(func(key): return not sound.takes.has(key))
 			clips.append("charge")
-		caption(panel,bus,Rect2(40,y,148,40),GOLD,18)
-		_buttons(rows[2],clips,y)
+			for family in Sound.FAMILIES:
+				clips.append_array(sound.takes[family])
+		caption(library,bus,Rect2(8,y,148,40),GOLD,18)
+		_buttons(rows[2],clips,y,library)
 		y += ceili(clips.size()/6.0)*46+14
+	library.custom_minimum_size = Vector2(1190,y)
 	caption(panel,"Preview levels reset on exit. Game volume settings and muted channels still apply.",Rect2(40,750,1150,32),MUTED)
 
 
@@ -58,11 +69,14 @@ func _draw() -> void:
 		draw_style_box(frame(PANEL,EDGE,8),Rect2(panel.position+Vector2(24,y),Vector2(1232,278 if y==460 else 120)))
 
 
-func _buttons(row: Channel, clips: Array, y: int) -> void:
+func _buttons(row: Channel, clips: Array, y: int, parent: Control = null) -> void:
+	var columns := 6 if parent else 8
+	var width := 172 if parent else 132
+	var left := 158 if parent else 190
 	for i in clips.size():
 		var key: String = clips[i]
-		var rect := Rect2(190+(i%6)*176,y+floori(i/6.0)*46,166,40)
-		var item := button(panel,key,"XP" if key=="xp" else key.capitalize(),rect,_choose.bind(row,key))
+		var rect := Rect2(left+(i%columns)*width,y+floori(float(i)/columns)*46,width-8,40)
+		var item := button(parent if parent else panel,key,"XP" if key=="xp" else key.capitalize(),rect,_choose.bind(row,key))
 		item.tooltip_text = "%s.wav   ·   %.2f s" % [key,sound.streams[key].get_length()]
 		keys[key] = item
 
@@ -111,9 +125,9 @@ func _choose(row: Channel, key: String) -> void:
 	row.key = key
 	style(keys[key],false,true)
 	row.title.text = keys[key].text
-	var cue: Array = Sound.CUES.get(key,["Combat",-17])
+	var cue: Array = Sound.CUES.get(sound.take_cues.get(key,key),["Combat",-17])
 	if key in Sound.SCORES:
-		cue = ["Music",-10 if key=="siege" else -12]
+		cue = ["Music",-12 if key=="crossing" else -10]
 	elif key in Sound.ENVIRONMENTS:
 		cue = ["Ambience",-20]
 	row.player.bus = cue[0]
