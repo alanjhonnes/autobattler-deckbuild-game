@@ -19,6 +19,7 @@ func run(t) -> bool:
 	for data in [BLEED,BURN,BLIND,FREEZE]:
 		_test_stacks(t,data)
 	_test_scaling(t)
+	_test_rates(t)
 	_test_damage(t)
 	_test_speed(t)
 	_test_misses(t)
@@ -74,14 +75,34 @@ func _test_stacks(t, data: StatusDefinition) -> void:
 func _test_scaling(t) -> void:
 	var lacerate := LACERATE.duplicate(true) as SkillDefinition
 	lacerate.tune({"Strength":10,"Tactics":5})
-	t.check(lacerate.effects[0].hit.weapon_percent == 480 and lacerate.effects[0].on_hit[0].damage_per_second == 3,"Strength and Tactics scale independently")
+	t.check(lacerate.effects[0].hit.weapon_percent == 480 and lacerate.effects[0].on_hit[0].stack_count == 2,"Strength and Tactics scale independently")
 	var ignite := IGNITE.duplicate(true) as SkillDefinition
 	ignite.tune({"Fire Mastery":10})
-	t.check(ignite.effects[0].hit.amount == 20 and ignite.effects[0].on_hit[0].damage_per_second == 14,"Fire Mastery scales hit and burn")
+	t.check(ignite.effects[0].hit.amount == 20 and ignite.effects[0].on_hit[0].stack_count == 2,"Fire Mastery scales hit and burn")
 	for skill in [preload("res://content/skills/blinding_shot.tres"),preload("res://content/skills/frostbolt.tres")]:
 		var tuned := skill.duplicate(true) as SkillDefinition
 		tuned.tune({"Marksmanship":10} if skill.id == &"blinding_shot" else {"Channeling":10})
-		t.check(tuned.effects[0].hit.amount == 20 and tuned.effects[0].on_hit[0].describe() == skill.effects[0].on_hit[0].describe(),"only direct damage scales for " + skill.title)
+		t.check(tuned.effects[0].hit.amount == 20 and tuned.effects[0].on_hit[0].stack_count == 2,"hit and stacks scale for " + skill.title)
+
+
+func _test_rates(t) -> void:
+	for skill in [preload("res://content/skills/bite.tres"), preload("res://content/skills/venom_strike.tres"),
+			preload("res://content/skills/venom_dart.tres"), LACERATE, IGNITE]:
+		var sim: BattleSimulation = t.duel(skill)
+		var target := sim.state.units[1]
+		var ctx := EffectContext.new(0,sim.state.units[0],target,skill,sim.events)
+		var effect := skill.effects[0].on_hit[0].duplicate(true) as DamageOverTimeEffect
+		var seconds := 10 if skill == LACERATE else (3 if skill == IGNITE else 5)
+		var total := 60 if skill == LACERATE else (42 if skill == IGNITE else 10)
+		effect.resolve(ctx)
+		t.check(target.statuses.size() == 1 and target.statuses[0].remaining == seconds * BattleState.HZ,skill.title + " inherits duration")
+		sim.advance(seconds)
+		t.check(target.health == target.max_health - total and target.statuses.is_empty(),skill.title + " damage per stack")
+		effect.duration_override = 1
+		effect.stack_count = 2
+		effect.resolve(ctx)
+		sim.advance(1)
+		t.check(target.health == target.max_health - total - 2 * effect.strength() and target.statuses.is_empty(),skill.title + " two short stacks")
 
 
 func _test_damage(t) -> void:
@@ -92,14 +113,14 @@ func _test_damage(t) -> void:
 	target.apply_status(BLEED,0,2)
 	target.apply_status(BURN,0,7)
 	var before := target.health
-	sim.advance(8)
+	sim.advance(10)
 	var ticks := {BLEED.id:0,BURN.id:0}
 	for event in sim.events:
 		if event.kind == BattleEvent.PERIODIC_DAMAGE:
 			ticks[event.status_id] += 1
 			t.check(event.actor_id == 0 and event.amount == (2 if event.status_id == BLEED.id else 7),"periodic damage credit")
-	t.check(ticks[BLEED.id] == 8 and ticks[BURN.id] == 2,"damage includes final ticks")
-	t.check(before-target.health == 30 and target.has_status(&"Guard"),"damage bypasses armor and Guard")
+	t.check(ticks[BLEED.id] == 10 and ticks[BURN.id] == 3,"damage includes final ticks")
+	t.check(before-target.health == 41 and target.has_status(&"Guard"),"damage bypasses armor and Guard")
 
 
 func _test_speed(t) -> void:

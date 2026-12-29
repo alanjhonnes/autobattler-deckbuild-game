@@ -9,6 +9,10 @@ const Side = TriggeredReaction.Side
 const Basic = preload("res://content/skills/basic_attack.tres")
 
 func run(t) -> bool:
+	_atomic_conversion(t)
+	_consumption_retaliation(t)
+	_missing_expiry_actor(t)
+	_nested_stances(t)
 	_end_events(t)
 	_trigger_roles(t)
 	_checkpoint_guards(t)
@@ -423,6 +427,112 @@ func _queue_and_save(t) -> void:
 const End = StatusInstance.EndReason
 const Role = TriggeredReaction.Role
 
+func _atomic_conversion(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var ctx := EffectContext.new(0,hero,foe,null,sim.events)
+	var op := AilmentOperationEffect.new()
+	op.operation = Op.CONVERT
+	op.ailment = F.Bleed
+	op.destination = F.stacks(F.Burn,1,7,2)
+	var original := foe.apply_status(F.Bleed,1,3,4).instance
+	var spent := _listen(foe,Hook.STATUS_ENDED,Side.TARGET)
+	var applied := _listen(hero,Hook.STATUS_APPLIED,Side.ACTOR)
+	op.destination.stack_count_parameter.formula = _formula(_value(Field.MAX_HP),-1)
+	op.resolve(ctx)
+	t.check(foe.status_index.contains(original) and spent.activations == 0 and applied.activations == 0,"zero conversion count preserves the original without callbacks")
+	op.destination.stack_count_parameter.formula = _formula(_value(Field.MAX_HP),1)
+	op.destination.duration_parameter.formula = _formula(_value(Field.MAX_HP),-1)
+	op.resolve(ctx)
+	t.check(foe.status_index.contains(original) and sim.events.is_empty(),"zero conversion lifetime spends nothing")
+	op.destination.duration_parameter.formula = null
+	op.destination.amount_formula = _formula(_value(Field.STACKS,F.Bleed),3)
+	op.resolve(ctx)
+	var converted := foe.status_index.first(F.Burn.id)
+	t.check(foe.statuses.size() == 1 and converted and converted.potency == 10 and converted.source_id == hero.id,"conversion reads pre-spend values and caps positive counts at one")
+	t.check(original.end_reason == End.CONSUMED and spent.activations == 1 and applied.activations == 1,"one consumption and application per exchange")
+	foe.clear_temporary()
+	var limited := F.Burn.duplicate() as StatusDefinition
+	limited.max_stacks = 1
+	var source := F.Bleed.duplicate() as StatusDefinition
+	source.modifiers = {CombatStat.Type.MAX_HEALTH: 10.0}
+	limited.modifiers = {CombatStat.Type.MAX_HEALTH: 10.0}
+	op.ailment = source
+	op.destination = F.stacks(limited,1,10,8)
+	spent.rule.effects = [F.stacks(limited,1,1,2)]
+	var initial_hp := foe.max_health
+	foe.apply_status(source,1,3,4)
+	foe.health = foe.max_health
+	op.resolve(ctx)
+	converted = foe.status_index.first(limited.id)
+	t.check(foe.health == initial_hp + 10,"conversion never clamps HP against an intermediate status set")
+	t.check(spent.activations == 2 and converted and converted.potency == 10 and converted.source_id == hero.id,"consumption listener cannot steal the conversion slot")
+	foe.clear_temporary()
+	original = foe.apply_status(F.Bleed,1,3,4).instance
+	for i in BattleContext.MAX_STACKS_PER_TICK: hero.battle.reserve_stack()
+	op.resolve(ctx)
+	t.check(foe.status_index.contains(original) and spent.activations == 2,"exhausted battle budget preserves conversion source")
+
+func _consumption_retaliation(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var retaliation := _listen(foe,Hook.STATUS_ENDED,Side.TARGET,IndirectDamageEffect.new())
+	retaliation.rule.recipient = Role.ACTOR
+	hero.health = 1
+	foe.apply_status(F.Poison,-1,5,3)
+	foe.apply_status(F.Poison,-1,5,3)
+	var op := AilmentOperationEffect.new()
+	op.operation = Op.DETONATE
+	op.ailment = F.Poison
+	op.resolve(EffectContext.new(0,hero,foe,null,sim.events))
+	t.check(hero.health == 0 and retaliation.activations == 1,"consuming an orphaned stack still has a known actor")
+	t.check(foe.health == foe.max_health and foe.status_index.count(F.Poison.id) == 1,"lethal retaliation stops consumption and cancels detonation")
+
+func _missing_expiry_actor(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var retaliation := _listen(hero,Hook.STATUS_ENDED,Side.TARGET,IndirectDamageEffect.new())
+	retaliation.rule.recipient = Role.ACTOR
+	var explicit := _listen(hero,Hook.STATUS_ENDED,Side.TARGET)
+	explicit.rule.condition = _comparison(Role.ACTOR,Field.HP,hero.health)
+	var implicit := _listen(hero,Hook.STATUS_ENDED,Side.TARGET)
+	implicit.rule.condition = _comparison(-1,Field.HP,hero.health)
+	implicit.rule.condition.value.caster = true
+	var actor_side := _listen(hero,Hook.STATUS_ENDED,Side.ACTOR)
+	var holder := _listen(hero,Hook.STATUS_ENDED,Side.TARGET)
+	hero.apply_status(F.Poison,-1,1,1.0/BattleState.HZ)
+	sim.step()
+	t.check(hero.health == hero.max_health and retaliation.activations == 0 and actor_side.activations == 0,"orphan expiry cannot target or impersonate the holder as actor")
+	t.check(explicit.activations == 0 and implicit.activations == 0 and holder.activations == 1,"missing actor blocks caster conditions but preserves holder reactions")
+	hero.apply_status(F.Poison,foe.id,1,1.0/BattleState.HZ)
+	sim.step()
+	t.check(retaliation.activations == 1 and foe.health == foe.max_health - 1,"known expiry actor still receives retaliation")
+
+func _nested_stances(t) -> void:
+	for hook in [Hook.STATUS_ENDED,Hook.STATUS_APPLIED]:
+		var sim: BattleSimulation = t.duel(Basic)
+		var hero := sim.state.units[0]
+		var stances: Array[StatusDefinition] = []
+		for title in ["First","Second","Third"]:
+			var stance := StatusDefinition.flag(StringName(title))
+			stance.title = title
+			stance.category = StatusDefinition.Category.STANCE
+			stance.stacking = StatusDefinition.Stacking.REFRESH
+			stance.duration = 6
+			stances.append(stance)
+		hero.apply_status(stances[0],hero.id)
+		var replace := _listen(hero,hook,Side.TARGET,F.stacks(stances[2],1,1,2))
+		replace.rule.activation_limit = 1
+		var starts := _listen(hero,Hook.STANCE_STARTED,Side.ACTOR)
+		var applied := _listen(hero,Hook.STATUS_APPLIED,Side.ACTOR)
+		var result := EffectContext.new(0,hero,hero,null,sim.events).apply_status(stances[1])
+		t.check(result.instance.end_notified and hero.has_status(stances[2].id) and starts.activations == 1,"nested replacement only starts the surviving stance")
+		if hook == Hook.STATUS_ENDED:
+			t.check(applied.activations == 1,"already replaced stance skips application callbacks")
+
 func _end_events(t) -> void:
 	var sim: BattleSimulation = t.duel(Basic)
 	var hero := sim.state.units[0]
@@ -534,6 +644,18 @@ func _trigger_roles(t) -> void:
 
 func _checkpoint_guards(t) -> void:
 	var catalog := preload("res://content/catalog.tres").duplicate() as ContentCatalog
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	for data in [F.Poison,F.Burn,F.Bleed,F.Freeze,preload("res://content/statuses/blind.tres"),preload("res://content/statuses/withering_hex.tres")]:
+		var timed := StatusInstance.new(data,0,1,0.5,1).snapshot("hero")
+		t.check(BattleState.valid_statuses({"hero":[timed]},catalog,["hero"]),data.title + " accepts a positive duration override")
+		timed.duration = 0
+		timed.remaining = 0
+		t.check(not BattleState.valid_statuses({"hero":[timed]},catalog,["hero"]),data.title + " rejects a permanent checkpoint")
+		t.check(not hero.apply_status(data,0,1,0).applied,data.title + " cannot create an unrestorable timer")
+	for data in [preload("res://content/statuses/mark.tres"),preload("res://content/statuses/guard.tres")]:
+		var untimed := hero.apply_status(data,0,1).instance.snapshot("hero")
+		t.check(untimed.duration == 0 and BattleState.valid_statuses({"hero":[untimed]},catalog,["hero"]),data.title + " retains its untimed default")
 	var stun := StatusDefinition.flag(&"timed_stun")
 	stun.stuns = true
 	stun.duration = 2
@@ -717,7 +839,7 @@ func _scaling_safety(t) -> void:
 	var skill := F.skill("Shared",burn)
 	skill.effects.append(bleed)
 	var prepared := skill.prepared({&"Tactics":10})
-	t.check(prepared.effects[0].lifetime() == 4 and prepared.effects[1].lifetime() == 16,"scaled inherited durations stay owner-specific")
+	t.check(prepared.effects[0].lifetime() == 6 and prepared.effects[1].lifetime() == 20,"scaled inherited durations stay owner-specific")
 	t.check(burn.duration_parameter.base == -1 and bleed.duration_parameter == burn.duration_parameter,"source graph remains shared")
 	var payload := HealEffect.new()
 	payload.amount = 0

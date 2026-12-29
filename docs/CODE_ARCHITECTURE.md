@@ -90,7 +90,9 @@ Direct hits use `hit_resolver.gd`. Attempt reactions see the base and conditiona
 
 Aegis mitigation precedes Guard, which is consumed on the next damaging direct hit. Periodic damage bypasses that mitigation as before. Poison stacks tick independently and cleanse removes the newest eligible stacks. Death clears effects. Battle end clears actions and pending orders. BattleState transfers independent status instances across fights, preserving elapsed ticks, remaining duration and application order. Checkpoints use catalog IDs and stable hero IDs. Effects from departed enemies have no actor in the new fight. Restoring a status updates stats without firing application hooks. Modifiers are derived from active instances, so expiry/removal cannot leave a stale contribution.
 
-[ReactionDispatcher](../combat/simulation/reaction_dispatcher.gd) captures listeners for both participants before the first callback of each phase. Removal and refresh invalidate pending listeners. Status priority and application order precede equipped passive rules and registered callbacks. A synchronous chain skips its active ancestors and stops dispatch at depth 32 or 256 executions. Scheduled ticks start new chains. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. Stance exclusivity is enforced when CombatantState applies a status.
+[ReactionDispatcher](../combat/simulation/reaction_dispatcher.gd) captures listeners for both participants before the first callback of each phase. Removal and refresh invalidate pending listeners. Status priority and application order precede equipped passive rules and registered callbacks. A synchronous chain skips its active ancestors. The initial event can reach all eligible listeners. At depth 32 or after 4,096 nested callbacks, the dispatcher blocks new nested events and lets already captured listeners finish. Each new top-level event starts a fresh budget.
+
+Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Stance exclusivity is enforced when CombatantState applies a status.
 
 ### Status indexes and invalidation
 
@@ -110,6 +112,8 @@ See the [stacking guide](CONTENT_AUTHORING.md#choosing-a-stacking-policy) for au
 ActionExecutionModifiers applies flat adjustments, summed increases and multiplied factors in that order. General output precedes the relevant magnitude modifier. Energy and adrenaline are rounded to nonnegative integer costs. Activation speed changes duration before conversion to ticks. Armor penetration is a fraction clamped to 0–1 at impact.
 
 Status snapshots include source binding and trigger counters keyed by stable rule keys. Empowerments also persist remaining uses and numeric modifier values. Register production grants in the catalog's statuses. Restore accepts legacy snapshots without the new fields, clears battle-local activation IDs and recreates independent runtime state without dispatching triggers. Passive counters belong to the equipped battle instance. Status counters travel with the stack.
+
+Runtime applications and checkpoint validation share `StatusDefinition.requires_timer()`. A positive default duration requires a positive timer, even when a skill overrides its length. Authored untimed statuses such as Mark and Guard can still persist without a countdown. Stances, stuns, duration extensions and duration-capped merges always require timers.
 
 ## Presentation and historical events
 

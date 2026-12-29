@@ -16,6 +16,7 @@ tint = Color(0.68235296, 0.92941177, 0.40784314, 1)
 category = 2
 stacking = 2
 duration = 5
+damage_per_second = 2
 priority = 20
 application = 2
 amount_mode = 2

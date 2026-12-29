@@ -33,7 +33,6 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 			var line := effect.describe_for(attack)
 			if effect in recovery and effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT and not effect.amount_formula:
 				line = "Heal self for %d HP on a damaging hit" % effect.amount
-			if effect is PoisonEffect: line = "Poison " + line
 			if effect is DamageEffect and not effect.amount_formula:
 				line = tag(index,str(effect.damage_for(attack))) + " damage"
 				if effect.bonus_status:

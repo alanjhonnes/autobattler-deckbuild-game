@@ -26,12 +26,42 @@ class Count extends StatusBehavior:
 
 func run(t) -> bool:
 	_nested(t)
+	_wide_event(t)
 	_reactions(t)
 	_copy(t)
 	_passive_reset(t)
 	_statuses(t)
 	_validation(t)
 	return true
+
+func _wide_event(t) -> void:
+	var sim: BattleSimulation = t.duel(preload("res://content/skills/basic_attack.tres"))
+	var actor := sim.state.units[0]
+	var holder := sim.state.units[1]
+	var ctx := EffectContext.new(0,actor,holder,null,sim.events)
+	var rule := TriggeredReaction.new()
+	rule.key = &"recover"
+	rule.trigger = CombatReaction.Hook.DAMAGE_TAKEN
+	rule.side = TriggeredReaction.Side.TARGET
+	rule.effects = [HealEffect.new()]
+	var status := StatusDefinition.flag(&"stacked_recovery")
+	status.stacking = StatusDefinition.Stacking.INDEPENDENT
+	status.reactions = [rule]
+	for i in CombatantState.MAX_INDEPENDENT_STACKS:
+		holder.apply_status(status,actor.id)
+	var passive := ReactionState.new(rule)
+	holder.passive_states.append(passive)
+	var nested := TriggeredReaction.new()
+	nested.key = &"secondary_damage"
+	nested.trigger = CombatReaction.Hook.AFTER_HIT
+	nested.recipient = TriggeredReaction.Role.TARGET
+	nested.effects = [IndirectDamageEffect.new()]
+	actor.passive_states.append(ReactionState.new(nested))
+	ctx.indirect_damage(1)
+	t.check(holder.statuses.size() == CombatantState.MAX_INDEPENDENT_STACKS and holder.statuses.all(func(stack): return stack.triggers[0].activations == 1),"every stack receives the damage event")
+	t.check(passive.activations == 1,"a full stack list cannot starve a passive")
+	actor.notify(CombatReaction.Hook.AFTER_HIT,ctx)
+	t.check(holder.statuses.all(func(stack): return stack.triggers[0].activations == 2) and passive.activations == 2,"nested damage also reaches every stack and the passive")
 
 func _nested(t) -> void:
 	var drain := preload("res://content/skills/life_drain.tres")

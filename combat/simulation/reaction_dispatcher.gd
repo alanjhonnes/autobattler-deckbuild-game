@@ -3,11 +3,12 @@ extends RefCounted
 
 ## One synchronous chain, shared by every child context. Scheduled ticks start fresh.
 const MAX_DEPTH := 32
-const MAX_EXECUTIONS := 256
+# Bound recursive work without truncating the listeners of an admitted event.
+const MAX_NESTED_EXECUTIONS := 4096
 var _depth := 0
-var _count := 0
+var _nested_executions := 0
 var _active: Array = []
-var _stopped := false
+var _warned := false
 
 class Listener:
 	var owner: CombatantState
@@ -42,9 +43,15 @@ func _capture(unit: CombatantState, hook: CombatReaction.Hook, listeners: Array[
 
 func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant, first: CombatantState, second: CombatantState = null) -> void:
 	if _depth == 0:
-		_count = 0
-		_stopped = false
-	if _stopped: return
+		_nested_executions = 0
+		_warned = false
+	elif _depth >= MAX_DEPTH or _nested_executions >= MAX_NESTED_EXECUTIONS:
+		# Block only new descendants. Already captured siblings and passives
+		# must still get their turn, even when an earlier branch ran away.
+		if not _warned:
+			_warned = true
+			push_warning("Combat reaction budget exhausted")
+		return
 	var listeners: Array[Listener] = []
 	# Only the removed stance sees its own exit. Live passives still receive
 	# STANCE_EXPIRED separately on natural expiry.
@@ -59,7 +66,6 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 	if listeners.is_empty(): return
 	_depth += 1
 	for listener in listeners:
-		if _stopped: break
 		if hook == CombatReaction.Hook.HIT_ATTEMPT and not context.participants_alive(): break
 		if ending and first.health <= 0: break
 		var departing: bool = ending and listener.status == result
@@ -73,11 +79,7 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 		if cb is ReactionState:
 			if not cb.ready() or not cb.rule.accepts(context,owner,stack,result): continue
 			if cb.rule.once_per_action and (not context.action or context.action.fired_rules.has(token)): continue
-		if _depth > MAX_DEPTH or _count >= MAX_EXECUTIONS:
-			_stopped = true
-			push_warning("Combat reaction budget exhausted")
-			break
-		_count += 1
+		if _depth > 1: _nested_executions += 1
 		_active.append(token)
 		if cb is ReactionState:
 			var committed := false

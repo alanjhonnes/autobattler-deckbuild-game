@@ -40,6 +40,7 @@ func _evaluate(actor: CombatantState, target: CombatantState, ctx: EffectContext
 		actor = roles.get(value.subject)
 		if not actor: return null
 		target = actor
+	if value.caster and not actor and value.field < CombatValue.Field.ENERGY_PAID: return null
 	if value.field in [CombatValue.Field.ENERGY_PAID,CombatValue.Field.ADRENALINE_PAID] and (not ctx or not ctx.action):
 		return null
 	var amount := value.read(actor,target,ctx)

@@ -25,8 +25,14 @@ scaling = SubResource("Scale_0_amount")
 script = ExtResource("damage")
 amount_parameter = SubResource("Parameter_1")
 
+[sub_resource type="Resource" id="Stacks"]
+script = ExtResource("param_type")
+base = 1
+scaling = SubResource("Scale_0_amount")
+
 [sub_resource type="Resource" id="ailment"]
 script = ExtResource("ailment")
+stack_count_parameter = SubResource("Stacks")
 status = ExtResource("status")
 
 [sub_resource type="Resource" id="HitGroup"]

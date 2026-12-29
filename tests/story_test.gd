@@ -12,9 +12,9 @@ func _scaling_curves(t) -> void:
 	build.ranks.Strength = 3
 	var stats := build.stats_for(game.templates.Ranger)
 	var dart := Preview.new(game.rules.venom_dart.skill,build,stats)
-	var rate := dart.values.find_custom(func(v): return v.role==SkillDefinition.Value.Role.RATE)
-	var poison := dart.series(rate,"Wilderness Survival")
-	t.check(poison.size()==21 and poison[0]==3 and poison[1]==3 and poison[2]==4 and poison[20]==9,"poison rounding and endpoints")
+	var stacks := dart.role_index(SkillDefinition.Value.Role.STACKS)
+	var poison := dart.series(stacks,"Wilderness Survival")
+	t.check(poison.size()==21 and poison[0]==1 and poison[4]==1 and poison[5]==2 and poison[20]==3,"poison rounding and endpoints")
 	var attack := Preview.new(game.rules.quick_strike.skill,build,stats)
 	var curve := attack.series(attack.role_index(SkillDefinition.Value.Role.DAMAGE),"Marksmanship")
 	var shot := Preview.new(game.rules.interrupt.skill,build,stats)

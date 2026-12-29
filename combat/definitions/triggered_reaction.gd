@@ -42,8 +42,9 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 		var was_below: bool = result.before < boundary
 		var now_below: bool = result.after < boundary
 		if not ctx.target_alive() or was_below == now_below or crossing_up != was_below: return false
-	if result is EffectContext.HealthChange and result.source_id < 0 and (side == Side.ACTOR or source == Role.ACTOR or recipient == Role.ACTOR): return false
-	if side == Side.ACTOR and owner.id != ctx.actor_id(): return false
+	var actor := ctx.event_actor(result)
+	if not actor and (side == Side.ACTOR or source == Role.ACTOR or recipient == Role.ACTOR): return false
+	if side == Side.ACTOR and owner != actor: return false
 	if side == Side.TARGET and owner.id != ctx.target_id(): return false
 	if ailment_source != AilmentSource.UNFILTERED:
 		if not result is StatusApplicationResult or not result.applied: return false
@@ -93,7 +94,7 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 				if not ctx.empowered(): return false
 	if condition:
 		var event := ctx.reaction_child(result)
-		return condition.matches(ctx.actor(),ctx.target(),event,ctx.condition_roles(owner,stack,result))
+		return condition.matches(actor,ctx.target(),event,ctx.condition_roles(owner,stack,result))
 	return true
 
 func validate() -> PackedStringArray:

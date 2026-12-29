@@ -77,23 +77,28 @@ func links() -> Array[Relationship]:
 const MAX_APPLICATIONS := 256
 
 func resolve(context: EffectContext) -> void:
-	apply_stacks(context,false)
+	apply_stacks(context)
 
-func apply_stacks(context: EffectContext, require_slot: bool) -> void:
+func apply_stacks(context: EffectContext, replacing: StatusInstance = null) -> void:
 	var count := stack_count_parameter.evaluate(context)
 	if not is_finite(count): return
 	var stacks := stack_count_parameter.integer(clampf(count,0,MAX_APPLICATIONS))
 	if stacks <= 0: return
+	# Conversion evaluates against the intact source and exchanges exactly one stack.
+	if replacing: stacks = 1
 	var seconds := lifetime()
 	if duration_parameter.formula:
 		seconds = duration_parameter.evaluate(context,seconds if seconds >= 0 else status.duration)
 		if seconds <= 0: return
-	var amount := potency_parameter.evaluate(context)
+	var amount := application_amount(context)
 	for i in stacks:
 		if not context.participants_alive(): break
-		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,require_slot)
+		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,replacing)
 		if not result.applied: break
 
+
+func application_amount(context: EffectContext) -> float:
+	return potency_parameter.evaluate(context)
 
 func formula_text() -> String:
 	var policy := status.stacking_text() if status else ""
@@ -109,7 +114,7 @@ func describe() -> String:
 	var seconds := lifetime() if lifetime() >= 0 else status.duration
 	var time := String.num(seconds,2).trim_suffix(".0")
 	if status.stuns: return "Stun for %ss" % time + formula_text()
-	var label := status.title if stack_count == 1 or stack_count_parameter.formula else "%d × %s" % [stack_count,status.title]
+	var label := status.title if (stack_count == 1 and not stack_count_parameter.scaling) or stack_count_parameter.formula else "%d × %s" % [stack_count,status.title]
 	var modifiers := status.multiplier_summary(1)
 	if status.category == StatusDefinition.Category.AILMENT and modifiers:
 		return "%s for %ss (%s per stack)" % [label,time,modifiers] + formula_text()

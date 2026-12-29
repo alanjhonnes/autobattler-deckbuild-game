@@ -169,11 +169,10 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				var value = effect.get(key)
 				if not _whole(value):
 					return false
-			if effect.duration == 0 and (definition.stuns or definition.category == StatusDefinition.Category.STANCE): return false
+			if effect.duration == 0 and definition.requires_timer(): return false
 			var extra = effect.get("extension",0)
 			if not _whole(extra) or extra > 2147483647: return false
 			var extends_timer := definition.stacking == StatusDefinition.Stacking.EXTEND_DURATION
-			if (extends_timer or definition.max_duration > 0) and effect.duration == 0: return false
 			if extra and (effect.duration <= 0 or (not extends_timer and definition.category != StatusDefinition.Category.AILMENT)): return false
 			if definition.merges():
 				if effect.potency > definition.potency_limit() or effect.duration + extra > definition.duration_limit(): return false

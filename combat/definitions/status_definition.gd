@@ -23,6 +23,7 @@ const MAX_MERGED_VALUE := 2147483647
 ## Merge policies only. Zero leaves just the numeric safety limit.
 @export var max_potency := 0
 @export var max_duration := 0.0
+@export_range(0, 100000) var damage_per_second := 0
 @export var duration := 0.0
 @export var priority := 0
 @export var show_synergies := false
@@ -51,6 +52,9 @@ var trigger_ranks := {}
 
 func merges() -> bool:
 	return stacking == Stacking.ADD_POTENCY or stacking == Stacking.EXTEND_DURATION
+
+func requires_timer() -> bool:
+	return duration > 0 or max_duration > 0 or stuns or category == Category.STANCE or stacking == Stacking.EXTEND_DURATION
 
 func potency_limit() -> int:
 	return max_potency if max_potency else MAX_MERGED_VALUE

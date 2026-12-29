@@ -34,18 +34,13 @@ func resolve(ctx: EffectContext) -> void:
 					total += damage
 					ctx.spend_stack(stack)
 			Operation.CONVERT:
-				if not destination.status.validate().is_empty(): continue
-				# Replacing the source frees one slot. Preserve it if the destination is full.
-				if not ctx.target().can_add_stack(destination.status,stack): break
-				if ctx.target().battle and not ctx.target().battle.stack_available(): break
-				ctx.spend_stack(stack)
-				if ctx.target_alive(): destination.apply_stacks(ctx,true)
+				destination.apply_stacks(ctx,stack)
 			Operation.DUPLICATE:
 				if stack.timed and stack.remaining <= 0: continue
 				if not ctx.target().can_add_stack(ailment): break
 				if stack_cap and ctx.target().status_index.count(ailment.id) >= stack_cap: break
 				ctx.apply_status(ailment,stack.potency,-1,stack)
-	if total > 0 and ctx.target_alive(): ctx.indirect_damage(total)
+	if total > 0 and ctx.participants_alive(): ctx.indirect_damage(total)
 
 func children() -> Array[SkillEffect]:
 	if destination: return [destination]

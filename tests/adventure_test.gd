@@ -88,7 +88,7 @@ func run(t) -> bool:
 		for i in 20:
 			ranger.adjust(key,1)
 		var dart := ranger.tuned(setup.rules[&"venom_dart"].skill)
-		t.check(dart.effects[0].hit.amount == 36 and dart.effects[0].on_hit[0].damage_per_second == (3 if key == "Marksmanship" else 9),"independent dart scaling")
+		t.check(dart.effects[0].hit.amount == 36 and dart.effects[0].on_hit[0].stack_count == (1 if key == "Marksmanship" else 3),"independent dart scaling")
 	t.check(ranger.remaining() == 0 and setup.snapshot().party[0].max_health == 950,"max ranks")
 	t.check(t.ENCOUNTER.enemies[0].max_health == 460 and t.ENCOUNTER.enemies[0].attack == 16,"enemy resources immutable")
 	for level in [1,10,20]:

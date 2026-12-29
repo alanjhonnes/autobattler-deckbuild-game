@@ -79,7 +79,7 @@ Each effect provides its own description, glossary, validation, scalable paramet
 
 ## Attribute and level scaling
 
-Each scalable field holds a [ScalableParameter](../combat/definitions/scalable_parameter.gd). Edit its `base`, optional `scaling` and optional `formula` in the Inspector. The owner supplies the unit and decides when the value is read. For example, edit `amount_parameter` on DamageEffect or `potency_parameter` on PoisonEffect.
+Each scalable field holds a [ScalableParameter](../combat/definitions/scalable_parameter.gd). Edit its `base`, optional `scaling` and optional `formula` in the Inspector. The owner supplies the unit and decides when the value is read. For example, edit `amount_parameter` on DamageEffect or `stack_count_parameter` on DamageOverTimeEffect. Ailments scale their stack count. Set damage per second and duration on the status. Leave the skill duration at -1 to inherit it or supply a positive override.
 
 Weights use the stable attribute keys declared by professions. The default multiplier is 1 + 0.1 × weighted rank, rounded to an integer. Timing resources explicitly configure the existing reduction curve and floor. Catalog validation rejects unknown attribute keys and nonfinite weights.
 
@@ -231,8 +231,10 @@ Configure [AilmentOperationEffect](../combat/effects/ailment_operation_effect.gd
 | EXTEND | Add seconds without moving the next tick. An extended stack can outlast its original duration through a save. |
 | REFRESH | Restore the original applied duration while keeping the tick phase. |
 | DETONATE | Spend damaging stacks and deal their remaining scheduled damage in one indirect payout per target. Skip non-damaging stacks. No extra tick events fire. |
-| CONVERT | Replace each selected stack with one configured destination application at fresh duration and potency. |
+| CONVERT | Evaluate the destination before spending each source stack. A zero count or duration skips the exchange. Any positive whole count produces exactly one fresh stack. |
 | DUPLICATE | Copy potency, original duration, remaining time and tick phase. A positive stack cap limits the total on that target. |
+
+Conversion commits both stack changes before consumption reactions run. Those reactions see the new stack and cannot take its slot. A failed exchange leaves the source intact. Detonation stops and forfeits its pending damage if a consumption reaction kills the caster.
 
 Conversion and duplication attribute new stacks and their damage to the manipulating unit. Each new stack emits STATUS_APPLIED. Existing trigger limits still apply. Extending or refreshing a timer preserves ownership and emits no application trigger.
 
@@ -265,6 +267,8 @@ Use `STATUS_ENDED` with `side = TARGET` for reactions on the holder. Set `self_e
 Each removed instance fires once. Its rules run first, followed by the holder’s remaining listeners. They see the status already removed. Guard and Mark update stats immediately. Their end reactions run after the hit commits and before the next strike. A counterattack can stop later strikes. Refresh, partial uses, death, cleanup and checkpoint restoration produce no general end event.
 
 The dedicated stance hooks and the empowerment hook still fire independently. For a two-use empowerment, expect two `EMPOWERMENT_CONSUMED` events and one `STATUS_ENDED` if both uses are spent.
+
+If a reaction removes or refreshes an incoming status, the superseded application skips outstanding application and stance-start hooks. On expiry, an absent original caster leaves the actor role unavailable. Holder reactions can still run. On consumption or cleansing, the acting unit remains the event actor.
 
 #### Conditions on reactions
 

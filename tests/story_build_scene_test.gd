@@ -71,7 +71,7 @@ func run() -> void:
 	await process_frame
 	var damage: Label = editor.rows[0][2]
 	check(damage.text=="13 → 12  (-1)" and damage.get_theme_color("font_color")==editor.ROSE,"refund previews damage loss in red")
-	check(editor.rows[1][2].text=="3","refund leaves unrelated values unchanged")
+	check(editor.rows[1][2].text=="1","refund leaves Poison stack count unchanged")
 	down.pressed.emit()
 	check(editor.rows[0][2].text.contains("Min"),"no refund below rank zero")
 	# Allow the refreshed skill list to lay out before targeting a row by position.

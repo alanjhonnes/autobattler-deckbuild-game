@@ -8,7 +8,7 @@
 
 [ext_resource type="Resource" path="res://content/statuses/burn.tres" id="status"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
-[ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="ailment"]
+[ext_resource type="Script" path="res://combat/effects/damage_over_time_effect.gd" id="ailment"]
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scaling_type"]
 [ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
 
@@ -16,7 +16,7 @@
 script = ExtResource("scaling_type")
 weights = {"Fire Mastery":1}
 
-[sub_resource type="Resource" id="Scale_1_damage_per_second"]
+[sub_resource type="Resource" id="Scale_1_stacks"]
 script = ExtResource("scaling_type")
 weights = {"Fire Mastery":1}
 
@@ -31,17 +31,12 @@ amount_parameter = SubResource("Parameter_1")
 
 [sub_resource type="Resource" id="Parameter_2"]
 script = ExtResource("param_type")
-base = 7
-scaling = SubResource("Scale_1_damage_per_second")
-
-[sub_resource type="Resource" id="Parameter_3"]
-script = ExtResource("param_type")
-base = 2
+base = 1
+scaling = SubResource("Scale_1_stacks")
 
 [sub_resource type="Resource" id="ailment"]
 script = ExtResource("ailment")
-potency_parameter = SubResource("Parameter_2")
-duration_parameter = SubResource("Parameter_3")
+stack_count_parameter = SubResource("Parameter_2")
 status = ExtResource("status")
 
 [sub_resource type="Resource" id="HitGroup"]

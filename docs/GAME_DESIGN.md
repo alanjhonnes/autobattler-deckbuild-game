@@ -169,7 +169,7 @@ Each skill is associated with one or more attributes. Individual skill parameter
 | Skill parameter | Scaling attributes |
 | --- | --- |
 | Direct hit damage | Sword Mastery and Fire Mastery |
-| Burning damage per tick | Fire Mastery, Channeling |
+| Burn stacks applied | Fire Mastery, Channeling |
 
 Sword Mastery would increase the direct hit. Fire Mastery would improve both the hit and the burn. The exact scaling curves are open. In preparation, show each parameter's governing attributes and its current value so players can see what an investment would improve.
 
@@ -223,18 +223,18 @@ The reference RPG uses [synergy tags](../../skill-node-roguelike-rpg/scripts/sys
 
 ### Stackable ailments
 
-A landed hit from each of the following skills applies one stack. Bleed and Burn deal damage once per second through the final second, bypassing armor and direct-hit protection. Each Blind stack multiplies direct hit chance by 0.75. Roll per target before block, including damaging spells. A miss leaves Guard and Mark intact and skips on-hit effects. Each Freeze stack multiplies attack and cast speed by 0.8 when starting an action. An action already underway keeps its completion time. Neither ailment affects periodic damage, recovery or cooldowns.
+A landed hit applies one base stack. Skills scale the number of stacks and can override the default duration. Poison deals 2 damage/s for 5 s (10 total per stack) from Venom Dart, Toxic Bite and Venom Strike. Poison, Bleed and Burn deal damage once per second through the final second, bypassing armor and direct-hit protection. Each Blind stack multiplies direct hit chance by 0.75. Roll per target before block, including damaging spells. A miss leaves Guard and Mark intact and skips on-hit effects. Each Freeze stack multiplies attack and cast speed by 0.8 when starting an action. An action already underway keeps its completion time. Neither ailment affects periodic damage, recovery or cooldowns.
 
 Initial tuning values before attribute scaling
 
 | Skill | Profession | Direct damage | Ailment per stack | Duration |
 | --- | --- | --- | --- | --- |
-| Lacerate | Warrior | 240% weapon damage | Bleed deals 2 damage/s | 8 s |
-| Ignite | Sorcerer | 10 | Burn deals 7 damage/s | 2 s |
+| Lacerate | Warrior | 240% weapon damage | Bleed deals 6 damage/s | 10 s |
+| Ignite | Sorcerer | 10 | Burn deals 14 damage/s | 3 s |
 | Blinding Shot | Ranger | 10 | Blind reduces hit chance by 25% | 5 s |
 | Frostbolt | Sorcerer | 10 | Freeze reduces attack and cast speed by 20% | 5 s |
 
-Each costs 6 energy and has a 4 s cooldown. Lacerate uses weapon timing. The other three take 0.5 s to cast with 0.35 s aftercast. Strength scales Lacerate's hit and Tactics scales its Bleed. Fire Mastery scales both parts of Ignite. Marksmanship scales Blinding Shot's hit and Channeling scales Frostbolt's hit. Blind and Freeze percentages stay fixed.
+Each costs 6 energy and has a 4 s cooldown. Lacerate uses weapon timing. The other three take 0.5 s to cast with 0.35 s aftercast. Strength scales Lacerate's hit and Tactics scales its Bleed. Fire Mastery scales both parts of Ignite. Marksmanship scales Blinding Shot's hit and Blind stacks. Channeling scales Frostbolt's hit and Freeze stacks. Blind and Freeze percentages stay fixed.
 
 One icon groups all stacks of the same ailment. Its outline tracks the next expiry. Hover to see the combined effect and the remaining time. For example, two Blind stacks leave 56.25% hit chance before block and two Freeze stacks leave 64% of the unit's previous speeds.
 
@@ -358,7 +358,7 @@ These values describe the source encounters before adventure scaling. Adventure 
 | Encounter | Threat | Preparation |
 | --- | --- | --- |
 | Bombardier & escorts | Two 115 HP escorts attack for 9 each. The 245 HP Bombardier attacks for 19 and opens with a 4 s Barrage for 48 to each living rear hero. Interrupting starts its 9 s cooldown. | Focus the Bombardier to concentrate Mark and Execute. Disrupting Shot can find a charging enemy even when the party is focused elsewhere. |
-| Burrower swarm | Three 105 HP Burrowers bite the first living hero every 1.3 s for 9 each. Each bite adds an independent stack of Poison for 2 damage per second over 4 s. | Try the Warrior’s Sweep for 24 damage to every living enemy and Brace for Guard against the next direct hit, blocking up to 12. Move Purify higher to clear stacks sooner. |
+| Burrower swarm | Three 105 HP Burrowers bite the first living hero every 1.3 s for 9 each. Each bite adds an independent stack of Poison for 2 damage per second over 5 s. | Try the Warrior’s Sweep for 24 damage to every living enemy and Brace for Guard against the next direct hit, blocking up to 12. Move Purify higher to clear stacks sooner. |
 | Shield Wall | Nine guards with 36 HP each strike for 3 every 1.8 seconds. Front, middle and back ranks each contain three guards. | Use Sweep to weaken all nine. Select a guard on the field or in the matching three-by-three panel to focus attacks. |
 
 The practice menu offers party setup and a route with the saved configuration. In Hollow Crossing, the default formation places a Warrior in front with a Ranger and Cleric in the rear against the Hollow Warden. The Ranger marks the enemy and interrupts its charged attack. The Warrior builds adrenaline with basic attacks and spends it on Execute. Compare the first two Executes in the log to see the effect of consuming Mark. Restart clears both sides’ resources, statuses, actions and logs according to the route resource rules.
@@ -371,7 +371,7 @@ The Cleric uses three support skills in this default priority order. These value
 | Purify | Remove up to two newest ailment stacks from the afflicted ally with the lowest health percentage. Skip clean allies before paying. | 6 | 0.35 s | 4 s |
 | Aegis | Protect the first living ally in formation for 6 seconds. Block up to 6 damage per direct hit. | 10 | 0.55 s | 9 s |
 
-Each support spell has a 0.3-second aftercast. Formation order breaks ties. The Cleric falls back to a basic attack. The Warden’s practice attack, Venom Strike, deals 16 direct damage and adds a Poison stack that deals 3 damage each second for 5 seconds. Each stack expires separately and bypasses Aegis. Poison is the only removable ailment in this example.
+Each support spell has a 0.3-second aftercast. Formation order breaks ties. The Cleric falls back to a basic attack. The Warden’s practice attack, Venom Strike, deals 16 direct damage and adds a Poison stack that deals 2 damage each second for 5 seconds. Each stack expires separately and bypasses Aegis. Poison is the only removable ailment in this example.
 
 The practice editor lets players reorder all three heroes and order up to five skills per hero. It offers one copy per skill. Mark, Keen Strike, Quick Strike and Heavy Blow are shared. The remaining skills use the practice requirements below. These restrictions and tuning values are specific to the practice example. The full loadout editor, progression and full encounters remain goals for the first playable. See [code architecture](CODE_ARCHITECTURE.md) for the implementation boundaries.
 
@@ -425,7 +425,7 @@ Execute deals 312% plus 360% against Mark, Sweep 288%, Hammerfall 264%, Keen Str
 
 Practice attack times are 1.60 s for a two-handed sword, 1.30 s for a bow, 1.35 s for a scepter, 1.80 s for a two-handed hammer, 1.50 s for a staff and 1.25 s for a wand. Weapon speed affects basic attacks and weapon skills. Cast times and attribute ranks stay unchanged.
 
-Venom Dart deals 12 damage and applies Poison for 3 damage per second over 4 seconds. A Warrior with Sorcerer can equip both Execute and Fireball. A Cleric with Warrior can use Brace while keeping the scepter.
+Venom Dart deals 12 damage and applies Poison for 2 damage per second over 5 seconds. A Warrior with Sorcerer can equip both Execute and Fireball. A Cleric with Warrior can use Brace while keeping the scepter.
 
 Initial skill tuning adds 10% of the base magnitude per effective rank, rounding the final value once. Authored timing bonuses reduce the indicated cast time or cooldown by 1.5% per rank up to 30%. Costs and aftercast remain unchanged. Quick Strike uses equal weights for Strength and Marksmanship. Refunds are free. Changing secondary refunds the outgoing ranks and returns incompatible skills to the pool, clearing their manual reservations. Primary ranks and compatible loadout entries stay in place.
 

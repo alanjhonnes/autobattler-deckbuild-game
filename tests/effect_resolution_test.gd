@@ -15,13 +15,14 @@ func run(t) -> bool:
 	var heal := HealEffect.new()
 	heal.amount = 15
 	heal.amount_parameter.scaling = rule
-	var poison := PoisonEffect.new()
-	poison.potency_parameter.scaling = rule
+	var poison := DamageOverTimeEffect.new()
+	poison.status = preload("res://content/statuses/poison.tres")
+	poison.stack_count_parameter.scaling = rule
 	var skill := SkillDefinition.new()
 	skill.effects = [hit, heal, poison]
 	skill.tune({&"Strength": 1})
 	t.check(hit.weapon_percent == 137.5 and hit.damage_for(200) == 275, "coefficient retains fractional precision")
-	t.check(heal.amount == 17 and poison.damage_per_second == 3, "integer potency rounds once")
+	t.check(heal.amount == 17 and poison.stack_count == 1 and poison.strength() == 2, "integer potency rounds once")
 	t.check(skill.all_scalings().size() == 3 and skill.scaling_description().contains("137.5%"), "scaling metadata follows tuned values")
 	rule.gain = -1
 	hit.tune({&"Strength": 1})

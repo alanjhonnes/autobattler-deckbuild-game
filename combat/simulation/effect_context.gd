@@ -118,9 +118,16 @@ func reaction_child(result: Variant) -> EffectContext:
 	child.event_amount = _event_amount(result)
 	return child
 
-func _role(role: TriggeredReaction.Role, owner: CombatantState, stack: StatusInstance) -> CombatantState:
+## A scheduled tick can use the holder as execution context without an event actor.
+## For other removals the actor is the unit consuming or cleansing the status.
+func event_actor(result: Variant) -> CombatantState:
+	if result is HealthChange and result.source_id < 0: return null
+	if result is StatusInstance and result.end_reason == StatusInstance.EndReason.EXPIRED and result.source_id < 0: return null
+	return _actor
+
+func _role(role: TriggeredReaction.Role, owner: CombatantState, stack: StatusInstance, result: Variant) -> CombatantState:
 	match role:
-		TriggeredReaction.Role.ACTOR: return _actor
+		TriggeredReaction.Role.ACTOR: return event_actor(result)
 		TriggeredReaction.Role.TARGET: return _target
 		TriggeredReaction.Role.ORIGINAL_TARGET:
 			return battle.unit(action.target_id) if battle and action else _target
@@ -145,14 +152,13 @@ func condition_roles(owner: CombatantState, stack: StatusInstance, result: Varia
 	var origin := _reaction_origin(stack,result)
 	var roles := {}
 	for role in TriggeredReaction.Role.values():
-		roles[role] = _role(role,owner,origin)
-	if result is HealthChange and result.source_id < 0: roles[TriggeredReaction.Role.ACTOR] = null
+		roles[role] = _role(role,owner,origin,result)
 	return roles
 
 func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstance, result: Variant) -> EffectContext:
 	var origin := _reaction_origin(stack,result)
-	var actor := _role(rule.source,owner,origin)
-	var recipient := _role(rule.recipient,owner,origin)
+	var actor := _role(rule.source,owner,origin,result)
+	var recipient := _role(rule.recipient,owner,origin,result)
 	if not actor or actor.health <= 0 or not recipient or recipient.health <= 0: return null
 	var child := EffectContext.new(_tick,actor,recipient,null,_events,action)
 	child._direct = false
@@ -249,17 +255,26 @@ func retime(stack: StatusInstance, ticks: int) -> void:
 
 func spend_stack(stack: StatusInstance) -> void:
 	if not _target.remove_instance(stack,StatusInstance.EndReason.CONSUMED): return
+	_record_spent(stack)
+	status_ended(_target,stack)
+
+func _record_spent(stack: StatusInstance) -> void:
 	var event := _record(BattleEvent.STACKS_CONSUMED)
 	event.status_id = stack.definition.id
 	event.status_title = stack.definition.title
 	event.amount = 1
-	status_ended(_target,stack)
 
-func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, require_slot := false) -> StatusApplicationResult:
+func _current_application(stack: StatusInstance, version: int) -> bool:
+	return stack.version == version and _target.status_index.contains(stack)
+
+func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, replacing: StatusInstance = null) -> StatusApplicationResult:
 	if not status or not is_finite(amount) or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
 	if amount > 0 and not copy:
 		amount = modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
-	var result := _target.apply_status(status, _actor.id, int(amount), seconds,require_slot or copy != null)
+	var result := _target.apply_status(status, _actor.id, int(amount), seconds,copy != null,replacing)
+	if replacing:
+		if not result.applied: return result
+		_record_spent(replacing)
 	var kind := status.application_kind()
 	if result.applied:
 		if copy:
@@ -288,14 +303,22 @@ func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, 
 		StatusDefinition.Amount.POTENCY: event.amount = result.instance.potency if result.applied else amount
 		StatusDefinition.Amount.STACK_COUNT:
 			event.amount = _target.status_index.count(status.id)
+	if not result.applied: return result
+	if replacing: status_ended(_target,replacing)
 	if result.replaced_stance:
 		status_ended(_target,result.replaced_stance)
 		_target.notify(CombatReaction.Hook.STANCE_ENDED,self,result.replaced_stance)
-	if result.applied and status.stuns: interrupt()
-	if result.applied: dispatcher.dispatch(CombatReaction.Hook.STATUS_APPLIED,self,result,_actor,_target)
-	if result.applied and status.category == StatusDefinition.Category.BUFF:
+	# Synchronous reactions can remove or refresh the incoming instance.
+	if (replacing or result.replaced_stance) and not _current_application(result.instance,event.application_version): return result
+	if status.stuns:
+		interrupt()
+		if not _current_application(result.instance,event.application_version): return result
+	dispatcher.dispatch(CombatReaction.Hook.STATUS_APPLIED,self,result,_actor,_target)
+	if status.category not in [StatusDefinition.Category.BUFF,StatusDefinition.Category.STANCE]: return result
+	if not _current_application(result.instance,event.application_version): return result
+	if status.category == StatusDefinition.Category.BUFF:
 		_actor.notify(CombatReaction.Hook.BUFF_APPLIED, self, result)
-	if result.applied and not result.refreshed and status.category == StatusDefinition.Category.STANCE:
+	elif not result.refreshed:
 		_actor.notify(CombatReaction.Hook.STANCE_STARTED, self, result)
 	return result
 

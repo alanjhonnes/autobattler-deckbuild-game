@@ -102,20 +102,28 @@ func can_add_stack(data: StatusDefinition, replacing: StatusInstance = null) -> 
 const Stacking = StatusDefinition.Stacking
 const Outcome = StatusApplicationResult.Outcome
 
-func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0, require_slot := false) -> StatusApplicationResult:
+func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0, require_slot := false, replacing: StatusInstance = null) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
 	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
-	if (data.stuns or data.stacking == Stacking.EXTEND_DURATION) and duration <= 0: return result
+	if replacing:
+		if not status_index.contains(replacing) or duration <= 0: return result
+		if data.stacking != Stacking.INDEPENDENT or replacing.definition.stacking != Stacking.INDEPENDENT: return result
+		if data.category != StatusDefinition.Category.AILMENT or replacing.definition.category != StatusDefinition.Category.AILMENT: return result
+		if data.id == replacing.definition.id: return result
+		require_slot = true
 	if data.merges():
 		potency = mini(potency,data.potency_limit())
 		duration = data.max_duration if duration == 0 else minf(duration,float(data.duration_limit()) / BattleState.HZ)
+	if duration <= 0 and data.requires_timer(): return result
 	var current := status_index.first(data.id)
 	var rotate := false
 	if data.stacking == Stacking.INDEPENDENT:
 		rotate = not require_slot and data.at_limit == StatusDefinition.AtLimit.REFRESH_OLDEST and status_index.count(data.id) == data.max_stacks
-		if not rotate and not can_add_stack(data): return result
+		if not rotate and not can_add_stack(data,replacing): return result
 		if battle and not battle.reserve_stack(): return result
+		# Commit both mutations before any consumption listener can take the slot.
+		if replacing: _detach(replacing,StatusInstance.EndReason.CONSUMED)
 		if not rotate: current = null
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
@@ -154,7 +162,8 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 	result.instance.version = _generation
 	statuses.append(result.instance)
 	status_index.update(result.instance,true)
-	_stats_changed(data)
+	# Clamp resource pools once, against the final combination of modifiers.
+	_stats_changed(data,replacing.definition if replacing else null)
 	result.outcome = Outcome.CREATED
 	result.applied = true
 	return result
@@ -205,11 +214,14 @@ func remove_status(identity: StringName, reason := StatusInstance.EndReason.REMO
 
 func remove_instance(status: StatusInstance, reason := StatusInstance.EndReason.REMOVED) -> bool:
 	if not status_index.contains(status): return false
+	_detach(status,reason)
+	_stats_changed(status.definition)
+	return true
+
+func _detach(status: StatusInstance, reason: StatusInstance.EndReason) -> void:
 	status.end_reason = reason
 	statuses.erase(status)
 	status_index.update(status,false)
-	_stats_changed(status.definition)
-	return true
 
 
 func _stats_changed(data: StatusDefinition = null, previous: StatusDefinition = null) -> void:
