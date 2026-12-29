@@ -28,7 +28,7 @@ func run(t) -> bool:
 			t.check(front.status_value(&"Guard")==12 and front.statuses[0].source_id==1,"checkpoint restores Guard and caster")
 			t.check(front.health == 140 and front.definition.max_health == 230 and state.units[1].health == 0,"preserve injury and death")
 			t.check(front.energy == 9.125 and front.adrenaline == 2 and front.loadout.slots[0].work_remaining == 4.5,"carry across level")
-			t.check(front.definition.attack == 20,"level gain leaves sword damage unchanged")
+			t.check(front.definition.attack == 10,"level gain leaves sword damage unchanged")
 		if i == 10:
 			t.check(front.health == front.definition.max_health and state.units[1].health > 0 and front.energy == front.definition.max_energy and front.adrenaline == 0 and not front.loadout.slots[0].remaining, "rest")
 		state.outcome = "Victory"

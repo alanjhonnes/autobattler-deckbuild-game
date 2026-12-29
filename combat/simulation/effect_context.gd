@@ -164,6 +164,32 @@ func target_alive() -> bool:
 func has_status(status: StringName) -> bool:
 	return _target.has_status(status)
 
+func empowered() -> bool:
+	return action != null and not action.modifiers.matches.is_empty()
+
+func opposed() -> bool:
+	return _actor.hostile != _target.hostile
+
+## Pay the full stack cost or leave the target unchanged. Newer stacks go first.
+func consume_stacks(data: StatusDefinition, count: int) -> bool:
+	if not data or data.category != StatusDefinition.Category.AILMENT or count < 1: return false
+	var selected: Array[StatusInstance] = []
+	for i in range(_target.statuses.size() - 1, -1, -1):
+		var stack := _target.statuses[i]
+		if stack.definition.id != data.id: continue
+		selected.append(stack)
+		if selected.size() == count: break
+	if selected.size() != count: return false
+	for stack in selected:
+		remove_status(stack)
+	var event := _record(BattleEvent.STACKS_CONSUMED)
+	event.status_id = data.id
+	event.status_title = data.title
+	event.amount = count
+	for stack in selected:
+		_target.notify(CombatReaction.Hook.STATUS_ENDED,self,stack)
+	return true
+
 func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0) -> StatusApplicationResult:
 	amount = modifier(EmpowermentModifier.Stat.POTENCY,amount) if amount > 0 else amount
 	if not status: return StatusApplicationResult.new()
@@ -192,6 +218,9 @@ func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0) -> Sta
 			for instance in _target.statuses:
 				if instance.definition.id == status.id: event.amount += 1
 	if result.instance is EmpowermentState: event.amount = result.instance.uses
+	if result.replaced_stance:
+		_target.notify(CombatReaction.Hook.STANCE_ENDED,self,result.replaced_stance)
+	if result.applied and status.stuns: interrupt()
 	if result.applied: dispatcher.dispatch(CombatReaction.Hook.STATUS_APPLIED,self,result,_actor,_target)
 	if result.applied and status.category == StatusDefinition.Category.BUFF:
 		_actor.notify(CombatReaction.Hook.BUFF_APPLIED, self, result)
@@ -259,6 +288,9 @@ const HitResolver = preload("res://combat/simulation/hit_resolver.gd")
 
 func hit(base: float, bonus: float, removed: StringName) -> HitResult:
 	var result := HitResult.new()
+	for stack in _target.statuses:
+		var id := stack.definition.id
+		result.prior_counts[id] = result.prior_counts.get(id,0) + 1
 	result.base = modifier(EmpowermentModifier.Stat.DAMAGE,base)
 	result.bonus = modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus) - result.base if bonus else 0
 	last_hit = result
@@ -283,6 +315,24 @@ func hit(base: float, bonus: float, removed: StringName) -> HitResult:
 		_target.clear_temporary()
 		_record(BattleEvent.DEFEAT)
 	return result
+
+func after_hit(result: HitResult) -> void:
+	if result.landed and _actor.health > 0 and target_alive():
+		dispatcher.dispatch(CombatReaction.Hook.AFTER_HIT,self,result,_actor,_target)
+
+## Damage without a hit roll, mitigation, on-hit effects or weapon adrenaline.
+func indirect_damage(amount: int) -> void:
+	if not target_alive(): return
+	var event := _record(BattleEvent.INDIRECT_DAMAGE)
+	if trigger_status:
+		event.status_icon = trigger_status.definition.icon
+		event.status_tint = trigger_status.definition.tint
+	event.amount = 0 if _target.invincible else clampi(amount,0,_target.health)
+	_target.health -= event.amount
+	if not target_alive():
+		event.lethal = true
+		_target.clear_temporary()
+		_record(BattleEvent.DEFEAT)
 
 func periodic_hit(status: StatusInstance, amount := -1) -> void:
 	var event := BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.PERIODIC_DAMAGE, status.definition.id)

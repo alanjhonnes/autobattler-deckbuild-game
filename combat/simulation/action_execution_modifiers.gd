@@ -36,6 +36,11 @@ func affects(stat: Stat) -> bool:
 func magnitude(stat: Stat, base: float) -> int:
 	return roundi(apply(stat, apply(Stat.OUTPUT, base)))
 
+## Combine refunds before rounding. Never pay back more than the action cost.
+func energy_refund(paid: int) -> int:
+	# A decimal fraction such as 0.29 can be a hair below a whole energy point.
+	return floori(paid * minf(1.0,apply(Stat.ENERGY_REFUND,0)) + 1e-9)
+
 func duration(base: float) -> float:
 	if base <= 0 or not is_finite(base): return base
 	return base / maxf(0.01, apply(Stat.SPEED,1.0))

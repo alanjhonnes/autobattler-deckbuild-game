@@ -148,6 +148,48 @@ Reactions use the originating EffectContext for controlled operations and retain
 
 Only one stance can be active at once. A successful entry and a natural expiry are distinct hooks. Refreshing a stance does not count as entering it again.
 
+### Conditional effects on a hit
+
+Use [ConditionalEffect](../combat/effects/conditional_effect.gd) in `HitEffect.on_hit` to run a list of effects if the hit qualifies. The skill can still fire for its base effect when the condition fails. A miss or block skips the whole list. See [the nine example graphs](../tests/fixtures/combat_mechanics.gd) and [their simulator tests](../tests/combat_mechanics_test.gd). They are test fixtures outside the playable catalog.
+
+| Check | How to configure it | Example |
+| --- | --- | --- |
+| `PRIOR_STACKS` | Set `status` and `minimum` (default 1). The hit records each target's counts before reactions. | Forked Cut adds two Bleed, then one more if Bleed was already present. |
+| `PRIOR_ABSENT` | Set `status`. The branch runs only if the target had zero stacks before the hit. | Reward the first application of Poison. |
+| `EMPOWERED` | Leave `status` empty. Test the grants recorded at action start. | Oathhammer stuns once even when two grants matched. |
+
+For `PRIOR_STACKS`, set `consume` to spend up to the threshold you set. Zero preserves the status. A positive cost removes exactly that many of the newest matching ailment stacks before running the branch. If too few remain, the branch spends nothing and skips its effects. Flashover uses `minimum = 1` and `consume = 1` for Freeze. The combat log records `STACKS_CONSUMED` separately from cleansing.
+
+### Hit order and ailment triggers
+
+1. A hit snapshots status counts on the recipient. `HIT_ATTEMPT` and `HIT_RESOLVED` keep their existing order.
+2. A landed hit runs its own on-hit effects. Each successful stack application dispatches `STATUS_APPLIED`.
+3. `AFTER_HIT` runs after those effects if both units survive. Adder's Patience uses side `ACTOR`, recipient `TARGET`, tag `attack` (includes basics), `once_per_action = true` and `activation_limit = 2`. A sweep spends one use on the first eligible target.
+
+For Salt the Wound, attach a `STATUS_APPLIED` rule to the curse with side `TARGET`, source `STATUS_SOURCE` and recipient `OWNER`. Choose `ailment_source` on the rule.
+
+- `CASTER` accepts an ailment from the current source of the listening status, or the owner of a passive. Unknown sources cannot match.
+- `HOSTILE` accepts an ailment from any opponent of the affected unit. The check runs on the application event at that unit.
+- `UNFILTERED` preserves the general status hook, including non-ailments.
+
+Use [IndirectDamageEffect](../combat/effects/indirect_damage_effect.gd) for an immediate payout. It respects invincibility, bypasses armor and Guard, and records `INDIRECT_DAMAGE` in the log and damage meter. It cannot generate a hit reaction or weapon adrenaline.
+
+Enable `once_per_action` to let each listener spend one use per originating action. An event without an action cannot spend this use. Separate cursed enemies each get their own check. Enable `preserve_on_refresh` to keep a rule's use count and cooldown by key when a new application refreshes the timer and updates the caster. Other rules reset on refresh. Checkpoints retain counters and remaining durations. The per-action record ends with the action.
+
+### Stance endings and stun
+
+Attach `STANCE_ENDED` to the outgoing stance itself. Add the `EXPIRED` condition for natural expiry, `REPLACED` for a manual swap, or omit both to handle either exit. Death, cleanup, same-stance refresh and checkpoint restoration grant nothing. Existing external listeners on `STANCE_EXPIRED` still run only on natural expiry. Leave duration scaling empty for a fixed duration.
+
+For Coiled Spring, put Guard beside the stance in the self skill. On natural expiry grant a skill-only empowerment requiring `attack` and `damage` with `DAMAGE` ×2. This excludes basic attacks.
+
+For stun, set `StatusDefinition.stuns` and a positive duration. Apply the status through `ApplyStatusEffect`. A successful application interrupts an unfinished attack or cast and triggers the usual interrupt reactions. An action due on the current tick completes. During stun, the unit cannot start actions or issue new orders. Existing orders wait and are checked again on expiry.
+
+### AI setup and targeting
+
+Use [EquippedSkillCondition](../combat/ai/equipped_skill_condition.gd) to check the caster's own slots for a compatible skill, even while it is cooling down. Basic attacks never qualify. Require `spell` for Bank the Flame or both `attack` and `damage` for Coiled Spring. Combine with the usual missing-status or no-stance conditions.
+
+For Winter's Debt, put a `TargetRanking` of kind `MISSING_STATUS` referencing Freeze before the focus ranking. When every legal target is frozen, focus and formation order break the tie. Use `MissingStatusCondition` instead when the skill should skip those targets entirely.
+
 ### Passive skills
 
 Each profession references a Resource in `content/passives/`. Give it an ID, title, description and a list of [TriggeredReaction](../combat/definitions/triggered_reaction.gd) Resources. Assign each rule a unique stable key, hook, side, source, recipient, conditions and ordered payloads. A description placeholder such as `{amount}` uses the first payload's display amount from the rule keyed `amount`. See [Opening Shot](../content/passives/opening_shot.tres) for a successful interrupt that checks and applies the same Mark definition.
@@ -163,6 +205,10 @@ The same rules work in StatusDefinition.reactions. Zero cooldown means no delay.
 3. Assign the definition to GrantEmpowermentEffect.status. Place that effect in a skill or reaction. Register the definition with the active catalog for checkpoint restoration. Development examples use only the Sandbox registry.
 4. Set an EMPOWERMENT_CONSUMED reaction to listen for successful consumption. Its CONSUMED condition can restrict the rule to a referenced grant. The context retains the accepted action and the grant's source.
 
+Each matching grant spends a use at action start. Previewing or queuing spends nothing. For one reaction per completed empowered action, use `ACTION_RESOLVED` with condition `EMPOWERED`. The per-grant consumption hook fires earlier and may fire several times.
+
+For Bank the Flame, use the `spell` tag and a single `ENERGY_REFUND` modifier with operation `FLAT` and value `0.5`. The caster pays the full adjusted cost first. On completion, combine refund fractions up to 100%, multiply by the actual payment, round down once and respect maximum energy. A 12-energy Fireball returns 6 across all targets. A discounted 11-energy cast returns 5. Free, canceled and interrupted actions return zero. A completed miss still qualifies.
+
 For nested effects implement children() and links(). Use occurrences() to display each authored occurrence and all_effects() for identity-based tuning. ScalableValue owns the base value, unit, parameter role, rule and setter. Use prepared(ranks) for player and Sandbox tuning. Call private_copy() before other mutations. Use a unique nonempty key for any effect referenced by scouting.
 
 PartySetup reconstructs passive copies from their origin and saves the equipped hero-to-copy mapping. Expedition recruitment grants one copy per recruit and the first boss grants the starter's copy. During restore, the roster and completed bosses establish which copies are available. Older saves without a mapping keep their passive slots empty. Tests use probes and forced outcomes to verify these interfaces.
@@ -175,6 +221,7 @@ Run from the project root with the installed Godot 4.8 console executable.
 $godot = 'C:/projetos/godot/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe'
 & $godot --path . --headless --editor --import --quit
 & $godot --path . --headless --script tests/run_tests.gd -- --suite=extensibility
+& $godot --path . --headless --script tests/run_tests.gd -- --suite=combat_mechanics
 & $godot --path . --headless --script tests/extensibility_scene_test.gd
 ~~~
 

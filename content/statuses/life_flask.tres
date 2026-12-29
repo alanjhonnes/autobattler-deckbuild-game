@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="base"]
 [ext_resource type="Script" path="res://combat/effects/regeneration_behavior.gd" id="behavior"]
 
-[ext_resource type="Resource" path="res://content/vfx/restore.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/vfx/flask_tick.tres" id="visual"]
 
 [sub_resource type="Resource" id="Healing"]
 script = ExtResource("behavior")

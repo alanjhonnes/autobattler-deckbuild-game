@@ -7,7 +7,8 @@ const RAID = preload("res://content/encounters/bombardier.tres")
 func test_weapon_damage(t) -> void:
 	var sword := preload("res://content/weapons/sword.tres")
 	var hammer := preload("res://content/weapons/hammer.tres")
-	for weapon in Setup.CATALOG.weapons:
+	for profession in Setup.CATALOG.professions:
+		var weapon := profession.default_weapon
 		if weapon != hammer:
 			t.check(weapon.attack_damage < hammer.attack_damage, "hammer hits hardest vs " + weapon.title)
 		if weapon != sword:
@@ -23,7 +24,7 @@ func test_weapon_damage(t) -> void:
 			var state := BattleState.new(setup.snapshot())
 			var actor := state.units[0]
 			var target := state.units[3]
-			var expected := 15 if choice == "Bow" else 20
+			var expected := 8 if choice == "Bow" else 10
 			var context := EffectContext.new(0, actor, target, actor.definition.basic_attack, [])
 			actor.definition.basic_attack.effects[0].resolve(context)
 			t.check(context.damage == expected, "basic hit follows equipment across levels")
@@ -31,7 +32,7 @@ func test_weapon_damage(t) -> void:
 			var keen := actor.loadout.slots[0].definition
 			context = EffectContext.new(1, actor, target, keen, [])
 			keen.effects[0].resolve(context)
-			t.check(context.damage == expected + (19 if choice == "Bow" else 25), "marked bonus uses weapon and Tactics")
+			t.check(context.damage == (43 if choice == "Bow" else 54), "marked bonus uses weapon and Tactics")
 			t.check(target.has_status(&"Mark"), "Keen Strike preserves Mark")
 
 
@@ -194,7 +195,7 @@ func test_new_skills(t) -> void:
 	context = EffectContext.new(1,sim.state.units[0],sim.state.units[4],hammer,events)
 	for effect in hammer.effects:
 		effect.resolve(context)
-	t.check(sim.state.units[4].action == null and context.damage == 24,"hammer interrupts and deals damage")
+	t.check(sim.state.units[4].action == null and context.damage == 29,"hammer interrupts and deals damage")
 
 
 func test_weapons(t) -> void:

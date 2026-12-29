@@ -22,7 +22,7 @@ weights = {"Tactics":1}
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
 amount_scaling = SubResource("Scale_0_amount")
-weapon_percent = 100
+weapon_percent = 240
 
 [sub_resource type="Resource" id="ailment"]
 script = ExtResource("ailment")

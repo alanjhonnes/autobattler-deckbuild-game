@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_impact.gd" id="weapon_impact"]
+[ext_resource type="Script" path="res://combat/view/vfx/spark_effect.gd" id="spark_effect"]
+
+[sub_resource type="Resource" id="glow_effect"]
+script = ExtResource("glow_effect")
+key = &"glow"
+radius = 43
+opacity = 0.48
+falloff = 1.8
+
+[sub_resource type="Resource" id="weapon_impact"]
+script = ExtResource("weapon_impact")
+key = &"pierce"
+shape = 9
+
+[sub_resource type="Resource" id="spark_effect"]
+script = ExtResource("spark_effect")
+key = &"spark"
+shape = 1
+count = 5
+velocity = 56
+gravity = 38
+direction = -0.12
+spread = 1.74
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.22
+components = Array[ExtResource("visual_component")]([SubResource("glow_effect"), SubResource("weapon_impact"), SubResource("spark_effect")])

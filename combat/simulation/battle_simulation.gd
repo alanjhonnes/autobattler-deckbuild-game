@@ -48,7 +48,7 @@ func step() -> void:
 			if not state.outcome.is_empty():
 				return
 	for unit in state.units:
-		if unit.health <= 0:
+		if unit.health <= 0 or unit.is_stunned():
 			continue
 		if unit.pending and _handle_pending(unit):
 			if state.outcome:
@@ -198,6 +198,9 @@ func _resolve(actor: CombatantState, action: ActiveAction) -> void:
 	if resolved and actor.health > 0:
 		var resolved_context := EffectContext.new(state.tick, actor, state.units[action.target_id], action.skill, events,action)
 		resolved_context.damage = action.result.damage
+		var refund := action.modifiers.energy_refund(action.energy_paid)
+		if refund > 0:
+			resolved_context.linked(action,true).gain_energy(refund)
 		actor.notify(CombatReaction.Hook.ACTION_RESOLVED, resolved_context, action)
 	actor.end_action(resolved, action)
 	action.slot.resolving = false
@@ -235,6 +238,7 @@ func _tick_statuses(unit: CombatantState) -> void:
 			unit.remove_instance(status,StatusInstance.EndReason.EXPIRED)
 			unit.notify(CombatReaction.Hook.STATUS_ENDED,context,status)
 			if status.definition.category == StatusDefinition.Category.STANCE:
+				unit.notify(CombatReaction.Hook.STANCE_ENDED, context, status)
 				unit.notify(CombatReaction.Hook.STANCE_EXPIRED, context, status)
 			if status is EmpowermentState:
 				var expired := BattleEvent.new(state.tick,unit.id,unit.id,status.definition.title,BattleEvent.GRANT_EXPIRED,status.definition.id)

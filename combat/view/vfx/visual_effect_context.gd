@@ -14,6 +14,8 @@ var start := 0
 var age := 0.0
 var looping := false
 var simple := false
+## Freeze density at first presentation to avoid resizing a burst mid-flight.
+var initial_impacts := -1
 var tint := Color.WHITE
 var power := 0.0
 var foot := Vector2.ZERO
@@ -45,6 +47,7 @@ func reset() -> void:
 	targets.clear()
 	overlays.clear()
 	simple = false
+	initial_impacts = -1
 	uses = 0
 	age = 0
 	elapsed = 0

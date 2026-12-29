@@ -15,6 +15,8 @@ var target_ids: Array[int] = []
 var started: int
 var due: int
 var aftercast_ticks: int
+## Each live listener has its own budget across every recipient and nested effect.
+var fired_rules := {}
 
 
 func _init(selected: SkillSlotState, target: int, tick: int, duration: float) -> void:

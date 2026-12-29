@@ -27,7 +27,7 @@ func record(event: BattleEvent) -> void:
 	var actor := _hero(event.actor_id)
 	var target := _hero(event.target_id)
 	match event.kind:
-		BattleEvent.HIT, BattleEvent.PERIODIC_DAMAGE:
+		BattleEvent.HIT, BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE:
 			if actor and not target:
 				actor.damage += event.amount
 				team.damage += event.amount

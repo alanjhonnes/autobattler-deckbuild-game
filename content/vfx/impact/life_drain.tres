@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/light_effect.gd" id="light_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/spell_impact.gd" id="spell_impact"]
+[ext_resource type="Script" path="res://combat/view/vfx/returning_particles_effect.gd" id="returning_particles_effect"]
+
+[sub_resource type="Resource" id="light_effect"]
+script = ExtResource("light_effect")
+key = &"light"
+radius = 190
+energy = 0.7
+
+[sub_resource type="Resource" id="glow_effect"]
+script = ExtResource("glow_effect")
+key = &"glow"
+radius = 87
+opacity = 0.68
+falloff = 1.8
+
+[sub_resource type="Resource" id="spell_impact"]
+script = ExtResource("spell_impact")
+key = &"siphon"
+shape = 11
+
+[sub_resource type="Resource" id="returning_particles_effect"]
+script = ExtResource("returning_particles_effect")
+key = &"returning"
+count = 11
+curvature = 72
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.58
+components = Array[ExtResource("visual_component")]([SubResource("light_effect"), SubResource("glow_effect"), SubResource("spell_impact"), SubResource("returning_particles_effect")])

@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://combat/effects/scaled_buff.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
 [ext_resource type="Resource" path="res://content/professions/ranger.tres" id="profession"]
-[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/visuals/life_flask.tres" id="visual"]
 [ext_resource type="Resource" path="res://content/statuses/life_flask.tres" id="status"]
 [ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 

@@ -3,12 +3,12 @@
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
 [ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="phase_casting"]
-[ext_resource type="Resource" path="res://content/vfx/impact/crescent.tres" id="phase_impact"]
+[ext_resource type="Resource" path="res://content/vfx/impact/keen_strike.tres" id="phase_impact"]
 
 [resource]
 script = ExtResource("script")
 motif = &"crescent"
-tint = Color(0.8705882352941177, 0.6509803921568628, 1, 1)
+tint = Color(0.56, 0.85, 1, 1)
 power = 0.36
 icon = &"crescent"
 audio_family = &"blade"

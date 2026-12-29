@@ -16,6 +16,7 @@ func resolve(context: EffectContext) -> void:
 		var recovery := context.linked(result,true)
 		for effect in on_damage_self:
 			if recovery.target_alive() and effect.can_target(recovery.target()): effect.resolve(recovery)
+	context.after_hit(result)
 
 func scaling_description() -> PackedStringArray:
 	var parts := hit.scaling_description()

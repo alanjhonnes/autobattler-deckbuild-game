@@ -21,7 +21,8 @@ class Listener:
 		if stack: version = stack.version
 		callback = effect
 
-	func current() -> bool:
+	func current(departing: bool) -> bool:
+		if departing: return owner.health > 0
 		if status: return status in owner.statuses and version == status.version
 		if callback is ReactionState: return callback in owner.passive_states
 		return callback in owner.reactions
@@ -43,20 +44,30 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 		_stopped = false
 	if _stopped: return
 	var listeners: Array[Listener] = []
-	_capture(first,hook,listeners)
-	if second and second != first: _capture(second,hook,listeners)
+	# Only the removed stance sees its own exit. Live passives still receive
+	# STANCE_EXPIRED separately on natural expiry.
+	var departing := hook == CombatReaction.Hook.STANCE_ENDED
+	if departing:
+		var stance := result as StatusInstance
+		for state in stance.triggers:
+			if state.rule.trigger == hook: listeners.append(Listener.new(first,state,stance))
+	else:
+		_capture(first,hook,listeners)
+		if second and second != first: _capture(second,hook,listeners)
 	if listeners.is_empty(): return
 	_depth += 1
 	for listener in listeners:
 		if _stopped: break
-		if not listener.current(): continue
+		if not listener.current(departing): continue
 		var cb := listener.callback
 		var stack := listener.status
 		var owner := listener.owner
 		# A refresh replaces ReactionState but must not re-enter an active rule.
 		var token := [owner.id,stack,cb.rule.key if cb is ReactionState else cb]
 		if token in _active: continue
-		if cb is ReactionState and (not cb.ready() or not cb.rule.accepts(context,owner,stack,result)): continue
+		if cb is ReactionState:
+			if not cb.ready() or not cb.rule.accepts(context,owner,stack,result): continue
+			if cb.rule.once_per_action and (not context.action or context.action.fired_rules.has(token)): continue
 		if _depth > MAX_DEPTH or _count >= MAX_EXECUTIONS:
 			_stopped = true
 			push_warning("Combat reaction budget exhausted")
@@ -64,11 +75,15 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 		_count += 1
 		_active.append(token)
 		if cb is ReactionState:
-			cb.commit()
+			var committed := false
 			for effect in cb.rule.effects:
-				if not listener.current(): break
+				if not listener.current(departing): break
 				var child := context.payload(cb.rule,owner,stack,result)
 				if not child: break
+				if not committed:
+					if cb.rule.once_per_action: context.action.fired_rules[token] = true
+					cb.commit()
+					committed = true
 				if effect.can_target(child.target()): effect.resolve(child)
 		elif cb is StatusBehavior:
 			cb.react(hook,context.reaction_child(result),stack,owner.id,result)

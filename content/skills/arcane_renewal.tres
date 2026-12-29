@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://combat/effects/scaled_buff.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
 [ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="profession"]
-[ext_resource type="Resource" path="res://content/visuals/arcane_barrier.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/visuals/arcane_renewal.tres" id="visual"]
 [ext_resource type="Resource" path="res://content/statuses/arcane_renewal.tres" id="status"]
 [ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 

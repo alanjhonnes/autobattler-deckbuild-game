@@ -153,6 +153,29 @@ func _sounds(lab) -> void:
 	lab._play()
 
 
+func _check_impact(lab, skill: SkillDefinition) -> void:
+	var phases: Array = lab.field.pulses.map(func(p): return p.profile)
+	var primary := SkillVisual.for_skill(skill,lab.state.units[0].definition).impact
+	var recipients := {}
+	for pulse in lab.field.pulses:
+		if pulse.profile != primary: continue
+		check(not recipients.has(pulse.event.target_id),"One impact per recipient for "+skill.title)
+		recipients[pulse.event.target_id] = true
+	check(not recipients.is_empty(),"Primary impact for "+skill.title)
+	var ticks := BattleState.ticks(primary.seconds)
+	check(primary.lifetime(ticks) == ticks,"Bounded tail for "+skill.title)
+	if skill.follows_weapon:
+		check(primary == lab.state.units[0].definition.equipment.visual.impact,"Equipped weapon for "+skill.title)
+	else:
+		check(primary == load("res://content/vfx/impact/%s.tres"%skill.id),"Dedicated profile for "+skill.title)
+	if skill.id in [&"life_drain",&"replenishing_strike"]:
+		var recovery := "drain_recovery" if skill.id == &"life_drain" else "replenishing_strike"
+		var cue := load("res://content/vfx/impact/%s.tres"%recovery)
+		check(phases.count(cue) == 1 and lab.field.pulses.any(func(p):
+			return p.profile == cue and p.event.kind == BattleEvent.HEAL and p.event.target_id == 0
+		),"Caster recovery for "+skill.title)
+
+
 func _run() -> void:
 	var main = preload("res://app/main.tscn").instantiate()
 	main.save_path = ""
@@ -210,6 +233,7 @@ func _run() -> void:
 		lab._impact()
 		check(lab.resolved and lab.state.units[0].action == null,"Resolved "+lab.skills[i].title)
 		check(not lab.field.pulses.is_empty(),"Visible contact for "+lab.skills[i].title)
+		_check_impact(lab,lab.skills[i])
 		if lab.skills[i].id == &"heal":
 			check(lab.view.cards[1].popups[0].text.begins_with("+"),"Healing popup")
 		if lab.skills[i].id == &"mark":
@@ -233,11 +257,13 @@ func _run() -> void:
 		check(lab.events.any(func(e): return e.kind != BattleEvent.START and e.applied),"Real outcome " + skill.title)
 		if skill.id == &"hammerfall": check(lab.events.any(func(e): return e.kind == BattleEvent.INTERRUPT),"Hammerfall interrupt")
 		if skill.id == &"iron_resolve": check(lab.state.units[0].has_status(&"iron_resolve"),"Self stance")
-		if skill.id == &"replenishing_strike":
-			check(lab.field.pulses.any(func(p): return p.event.kind == BattleEvent.HEAL and p.event.target_id == 0 and p.style.motif == &"spiral"),"Dedicated recovery cue")
+		_check_impact(lab,skill)
 		if skill.id == &"life_flask":
-			lab.elapsed += 60
-			lab._refresh()
+			check(lab.field.pulses.size() == 1 and lab.field.pulses[0].profile == preload("res://content/vfx/impact/life_flask.tres"),"Initial flask splash")
+			for second in 8:
+				lab.elapsed += BattleState.HZ
+				lab._refresh()
+				check(lab.field.pulses.size() == 1 and lab.field.pulses[0].profile == preload("res://content/vfx/impact/flask_tick.tres"),"Only a glint on flask tick %d"%(second+1))
 			check(lab.events.any(func(e): return e.kind == BattleEvent.HEAL and e.amount > 0),"Real status clock")
 	print("Previewed ",lab.skills.size()," skills in both modes")
 	lab.closed.emit()

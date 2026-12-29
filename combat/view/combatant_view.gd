@@ -193,7 +193,7 @@ func react(event: BattleEvent) -> void:
 	if event.target_id == unit.id and event.kind in [BattleEvent.STATUS, BattleEvent.PROTECT]:
 		impact = event.tick
 		return
-	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE]:
+	if event.target_id != unit.id or event.kind not in [BattleEvent.INTERRUPT, BattleEvent.HIT, BattleEvent.HEAL, BattleEvent.CLEANSE, BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE]:
 		return
 	if not event.missed and event.kind in [BattleEvent.HIT, BattleEvent.INTERRUPT]:
 		stagger = event.tick
@@ -207,7 +207,7 @@ func react(event: BattleEvent) -> void:
 	elif event.kind == BattleEvent.CLEANSE:
 		message = "✦"
 		message_color = MINT
-	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
+	elif event.kind in [BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE]:
 		message = "−%d" % event.amount
 		message_color = PURPLE
 	elif event.missed:
@@ -229,7 +229,7 @@ func react(event: BattleEvent) -> void:
 	popup.born = event.tick
 	popup.text = message
 	popup.color = message_color
-	popup.source = event.status_id if event.kind == BattleEvent.PERIODIC_DAMAGE else event.skill_id
+	popup.source = event.status_id if event.kind in [BattleEvent.PERIODIC_DAMAGE,BattleEvent.INDIRECT_DAMAGE] and event.status_id else event.skill_id
 	popup.width = _popup_width(message)
 	var visual := _damage_visual(event)
 	if visual:
@@ -245,7 +245,7 @@ func react(event: BattleEvent) -> void:
 
 
 func _damage_visual(event: BattleEvent) -> SkillVisual:
-	if event.kind != BattleEvent.HIT and event.kind != BattleEvent.PERIODIC_DAMAGE:
+	if event.kind not in [BattleEvent.HIT, BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE]:
 		return null
 	var styles: Dictionary = skill_styles[event.actor_id] if event.actor_id >= 0 and event.actor_id < skill_styles.size() else {}
 	if event.kind == BattleEvent.HIT:

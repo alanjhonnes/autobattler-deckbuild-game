@@ -3,6 +3,7 @@ extends Control
 @onready var feedback := get_node("/root/Feedback")
 
 signal menu
+signal started
 
 const Run = preload("res://expedition/run.gd")
 const Atlas = preload("res://expedition/atlas.gd")
@@ -127,6 +128,7 @@ func _toggle(i: int) -> void:
 
 func _begin() -> void:
 	game.start(config_seed,count,difficulty,flags,starter,"",starting_secondary,starting_weapon,starting_bar,starting_passive)
+	started.emit()
 	selected = -1
 	inspected = starter
 	map_zoom = 1.0

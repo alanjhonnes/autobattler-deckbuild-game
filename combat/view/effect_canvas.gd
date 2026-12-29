@@ -7,6 +7,7 @@ const GOLD := Color("ffdc7d")
 const VENOM := Color("aeed68")
 const INK := Color("100e24")
 const PEARL := Color("fffbea")
+const CROWD_THRESHOLD := 5
 
 var halo := GradientTexture2D.new()
 var artwork := Transform2D.IDENTITY
@@ -96,6 +97,176 @@ func _slash(p: Vector2, angle: float, length: float, bend: float, width: float, 
 			_stroke[i] = p+axis*length*u+normal*(h-bend)
 		draw_colored_polygon(_stroke,Color(tint if layer == 0 else PEARL,alpha*(.78 if layer == 0 else 1.0)))
 
+
+# Move the head and tail independently. Sample both sides at identical
+# positions along the blade so even a torn edge cannot cross the cutting edge.
+func blade(p: Vector2, angle: float, facing: float, reach: float, bend: float, width: float,
+		tint: Color, t: float, sweep: float, ragged: float) -> void:
+	var head := lerpf(.53,1.0,1.0-pow(1.0-minf(t/sweep,1.0),2))
+	var tail := .95*smoothstep(sweep*.5,1.0,t)
+	var a := tint.a*(1.0-smoothstep(sweep*.8,1.0,t))
+	if a < .01: return
+	var axis := Vector2.from_angle(angle)
+	var normal := axis.orthogonal()
+	axis.x *= facing
+	normal.x *= facing
+	var path := PackedVector2Array()
+	path.resize(48)
+	var hot := tint.lerp(PEARL,.75)
+	for layer in 4:
+		for i in 25:
+			var f := i/24.0
+			var u := lerpf(tail,head,f)*2-1
+			var at := p+axis*reach*u-normal*bend*u*u
+			var taper := sin(PI*f)*width
+			var tear := ragged*(.45+.55*sin(i*4.58))
+			var inner := 0.0
+			var outer := 0.0
+			match layer:
+				0: # Colored wake with an uneven back edge.
+					inner = -.48
+					outer = 1.5+tear*2.4
+				1:
+					inner = -.36
+					outer = .82+tear
+				2:
+					inner = -.38
+					outer = .18
+				3: # A hairline separated from the outer edge.
+					inner = -.91
+					outer = -.79
+			path[i] = at+normal*inner*taper
+			if i > 0 and i < 24: path[48-i] = at+normal*outer*taper
+		var shade := tint if layer < 2 else hot
+		if layer == 2: shade = PEARL
+		draw_colored_polygon(path,Color(shade,a*(.38 if layer == 0 else .97)))
+	var tip := head*2-1
+	var end := p+axis*reach*tip-normal*bend*tip*tip
+	glow(end,34,tint,.68*a)
+	star(end,10*a,Color(PEARL,a),1.55)
+
+
+# Absolute trajectories keep a paused or stepped preview deterministic.
+func fragments(p: Vector2, t: float, tint: Color, part: SparkEffect, facing: float, seed_angle: float, ctx: VisualEffectContext) -> void:
+	var bonus := ctx.bonus()
+	var reach := part.bonus_velocity if bonus and part.bonus_velocity else part.velocity
+	var amount := part.bonus_count if bonus and part.bonus_count else part.count
+	if part.shape == SparkEffect.Shape.EMBER and ctx.initial_impacts >= CROWD_THRESHOLD:
+		amount = mini(amount,9)
+		reach *= .72
+	var a := tint.a*(1.0-smoothstep(.45,1,t))
+	if a < .01: return
+	if part.shape == SparkEffect.Shape.DROPLET:
+		# The splash itself must survive even with no particle allowance.
+		var rise := 1.0-pow(1.0-t,3)
+		var base := p+Vector2(0,34-42*rise+35*t*t)
+		glow(base,79,tint,.64*a)
+		_ring(base,15+58*rise,Color(tint,a),3.5*a,.36)
+		for side: float in [-1.0,1.0]:
+			var edge := Vector2(side*(20+44*rise),-48*rise)
+			var lip := base+edge
+			var crest := base+Vector2(side*17,-67)*rise
+			var curl := base+Vector2(side*39,-21)*rise
+			if rise > .01:
+				draw_colored_polygon(PackedVector2Array([base,crest,curl,lip,base+edge*.34+Vector2(0,18)]),Color(tint,.63*a))
+			_slash(base+edge*.52,edge.angle(),edge.length()*.55,side*14,5*a,tint,a)
+			draw_circle(crest,4*a,Color(PEARL,a))
+		star(base-Vector2(0,21),13*a,Color(PEARL,a),1.55)
+	for i in reserve(amount):
+		var phase := seed_angle+i*2.39996
+		var theta := part.direction+part.spread*(fposmod(phase/TAU,1.0)-.5)
+		var axis := Vector2.from_angle(theta)
+		var speed := reach*(.72+.28*sin(i*17.73+seed_angle))
+		var drift := part.origin_span*sin(phase*3.7)+axis*speed*t*(1.75-.75*t)
+		drift.x *= facing
+		axis.x *= facing
+		var at := p+drift+Vector2(0,part.gravity*t*t)
+		var size := (2.8+1.4*sin(i*13.5))*a
+		var bright := Color(PEARL,a)
+		var shade := Color(tint,a)
+		match part.shape:
+			SparkEffect.Shape.SHARD:
+				# At the end of the fade a subpixel kite can collapse to a line.
+				if size < .5: continue
+				axis = axis.rotated(.26*sin(phase)*t)
+				var wing := axis.orthogonal()*size*.6
+				var back := at-axis*(7+speed*.19)*(1.0-t)
+				draw_colored_polygon(PackedVector2Array([back,at+wing,at+axis*size,at-wing]),shade)
+				draw_line(back,at,bright,1.1)
+			SparkEffect.Shape.EMBER:
+				glow(at,5*size,tint,.72*a)
+				draw_line(at-axis*size*3.5,at,Color(GOLD,a),size)
+				draw_circle(at,size*.5,bright)
+			SparkEffect.Shape.DROPLET:
+				draw_circle(at,size*1.35,shade)
+				draw_circle(at-Vector2.ONE*size*.33,size*.57,bright)
+			SparkEffect.Shape.GLINT:
+				glow(at,18,tint,.65*a)
+				star(at,2*size,bright,1.4)
+
+
+func simple_contact(ctx: VisualEffectContext, covered: bool) -> void:
+	var a := 1.0-minf(1,ctx.age)
+	# Do not layer another silhouette over a detailed hit at the same point.
+	if not covered and ctx.profile:
+		for part in ctx.profile.components:
+			if part is SlashEffect and part.sweep > 0:
+				var sign_x := -1.0 if ctx.source.x > ctx.point.x else 1.0
+				for i in mini(part.count,2):
+					var at: Vector2 = ctx.point+part.spacing*(i-(part.count-1)*.5)
+					_slash(at,part.angle*sign_x,50*part.length,part.bend,5,ctx.tint,a)
+				return
+			if part is ExplosionEffect and part.flame_front:
+				star(ctx.point,part.radius*.55*a,Color(GOLD,a))
+				return
+			if part is SparkEffect and part.shape == SparkEffect.Shape.DROPLET:
+				_ring(ctx.point,20+40*ctx.age,Color(ctx.tint,a),2,.45)
+				return
+	glow(ctx.point,24,ctx.tint,.4*a)
+
+
+func fire_burst(p: Vector2, t: float, tint: Color, radius: float, initial_impacts: int) -> void:
+	var a := tint.a*(1.0-smoothstep(.14,.86,t))
+	if a < .01: return
+	var crowded := initial_impacts >= CROWD_THRESHOLD
+	if crowded:
+		radius *= .68
+		a *= .82
+	var r := radius*(.25+.75*(1.0-pow(1.0-t,6)))
+	var center := p-Vector2(0,31*t*t)
+	glow(center,r*1.65,tint,.91*a)
+	# Each front is a triangle fan. Reuse the trail buffers and submit all
+	# four fronts in one draw, with a warmer inside and a cooling rim.
+	var steps := 24 if crowded else 48
+	const HEAT := [Color("a92c26"),Color("ff5916"),Color("ffb42c"),PEARL]
+	_vertices.resize(4*(steps+1))
+	_colors.resize(_vertices.size())
+	_indices.resize(4*steps*3)
+	for layer in 4:
+		var scale_factor := 1.0-layer*(.18+.14*t)
+		var start := layer*(steps+1)
+		_vertices[start] = center
+		_colors[start] = Color(PEARL,a)
+		for i in steps:
+			var angle := TAU*i/steps
+			var wave := sin(angle*7+t*5+layer*.6)+.61*cos(angle*11-t*8)+.43*sin(angle*19)
+			var ray := Vector2.from_angle(angle)
+			ray.y *= .86
+			var j := start+1+i
+			_vertices[j] = center+ray*r*scale_factor*(1.0+.15*wave)
+			_colors[j] = Color(HEAT[layer],a*(.59+.12*layer))
+			var k := (layer*steps+i)*3
+			_indices[k] = start
+			_indices[k+1] = j
+			_indices[k+2] = start+1+(i+1)%steps
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_indices,_vertices,_colors)
+	for i in (0 if crowded else 7):
+		var axis := Vector2.from_angle(i*TAU/7+t*.52)
+		var at := center+axis*r*(.69+.55*t)
+		var side := axis.orthogonal()*r*.16
+		var tip := at+axis*r*(.36+.17*sin(i*3.8))-side*(1.0+t)
+		draw_colored_polygon(PackedVector2Array([at-side,at+side,at+axis*r*.21,tip]),Color(GOLD,a*.85))
+	star(center,r*.82*(1.0-t),Color(PEARL,a),.74)
 
 func _ring(p: Vector2, radius: float, color: Color, width: float, squash := .25) -> void:
 	draw_set_transform_matrix(artwork * Transform2D(0,Vector2(1,squash),0,p))

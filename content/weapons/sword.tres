@@ -7,7 +7,7 @@
 script = ExtResource("script")
 id = &"Two-handed sword"
 title = "Two-handed sword"
-attack_damage = 20
+attack_damage = 10
 attack_time = 1.6
 shape = 0
 ranged = false

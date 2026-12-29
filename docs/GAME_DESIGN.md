@@ -126,7 +126,7 @@ Only the hero chosen at the start of an Expedition receives the extra skill by d
 | --- | --- | --- | --- |
 | **Lion's Fortitude** → Execute | Below 70% HP | 3 adrenaline, 10 s | 30 HP plus 3 per Strength rank |
 | Disrupting Shot → **Life Flask** → Mark | Below 70% HP | 5 energy, 12 s | 40 HP plus 4 per Wilderness Survival rank over eight one-second ticks |
-| Hammerfall → Rally → Sacred Ward → **Replenishing Strike** | Below 90% HP | 5 energy, 5 s | Normal basic attack damage. A damaging hit heals 10 HP plus 1 per Valor rank, including on a killing blow. |
+| Hammerfall → Rally → Sacred Ward → **Replenishing Strike** | Below 90% HP | 5 energy, 5 s | 240% weapon damage. A damaging hit heals 10 HP plus 1 per Valor rank, including on a killing blow. |
 | Arcane Barrier → **Arcane Renewal** → Fireball → Flame Lance | Below 80% HP | 5 energy, 12 s | For 8 seconds, heal for 50% of energy spent on subsequent successful skills, plus 5 percentage points per Channeling rank. |
 
 The AI checks the caster's health. Arcane Renewal pays out once per completed cast, even if it affects several targets. Free actions, interrupted or canceled skills and the buff itself give no healing. Active effects and remaining cooldowns carry over between fights.
@@ -229,7 +229,7 @@ Initial tuning values before attribute scaling
 
 | Skill | Profession | Direct damage | Ailment per stack | Duration |
 | --- | --- | --- | --- | --- |
-| Lacerate | Warrior | 100% weapon damage | Bleed deals 2 damage/s | 8 s |
+| Lacerate | Warrior | 240% weapon damage | Bleed deals 2 damage/s | 8 s |
 | Ignite | Sorcerer | 10 | Burn deals 7 damage/s | 2 s |
 | Blinding Shot | Ranger | 10 | Blind reduces hit chance by 25% | 5 s |
 | Frostbolt | Sorcerer | 10 | Freeze reduces attack and cast speed by 20% | 5 s |
@@ -414,14 +414,14 @@ Basic attacks deal 100% of equipped weapon damage at every level. The two-handed
 
 | Weapon | Damage | Basic DPS |
 | --- | ---: | ---: |
-| Two-handed sword | 20 | 12.50 |
-| Two-handed hammer | 22 | 12.22 |
-| Bow | 15 | 11.54 |
-| Staff | 16 | 10.67 |
-| Wand | 13 | 10.40 |
-| Scepter | 12 | 8.89 |
+| Two-handed sword | 10 | 6.25 |
+| Two-handed hammer | 11 | 6.11 |
+| Bow | 8 | 6.15 |
+| Staff | 8 | 5.33 |
+| Wand | 7 | 5.60 |
+| Scepter | 6 | 4.44 |
 
-Execute deals 130% plus 150% against Mark, Sweep 120%, Hammerfall 110%, Keen Strike 100% plus 115% against Mark, Quick Strike 85%, Heavy Blow 260% and Replenishing Strike 100%. Apply the attribute multiplier for each component before rounding its damage. Disrupting Shot remains an interrupt with no hit.
+Execute deals 312% plus 360% against Mark, Sweep 288%, Hammerfall 264%, Keen Strike 240% plus 276% against Mark, Quick Strike 204%, Heavy Blow 624%, and Replenishing Strike and Lacerate 240% each. Apply the attribute multiplier for each component before rounding its damage. Disrupting Shot remains an interrupt with no hit.
 
 Practice attack times are 1.60 s for a two-handed sword, 1.30 s for a bow, 1.35 s for a scepter, 1.80 s for a two-handed hammer, 1.50 s for a staff and 1.25 s for a wand. Weapon speed affects basic attacks and weapon skills. Cast times and attribute ranks stay unchanged.
 

@@ -14,6 +14,8 @@ var missed := false
 var amount := 0
 var blocked := 0
 var mitigations: Array[Dictionary] = []
+## Per recipient, before any hit attempt or reaction can change the stacks.
+var prior_counts: Dictionary[StringName, int] = {}
 
 func raw_damage() -> int:
 	return maxi(0, base + bonus)

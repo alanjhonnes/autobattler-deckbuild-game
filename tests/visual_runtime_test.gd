@@ -38,6 +38,18 @@ func _resources() -> void:
 	part.count = -1
 	check(not phase.valid(),"Negative count")
 	part.count = 3
+	part.direction = NAN
+	check(not phase.valid(),"Non-finite fragment direction")
+	part.direction = 0
+	part.origin_span = Vector2(INF,0)
+	check(not phase.valid(),"Non-finite fragment origin")
+	part.origin_span = Vector2.ZERO
+	var blade := SlashEffect.new()
+	blade.sweep = 1.1
+	check(not blade.valid(),"Sweep outside phase")
+	blade.sweep = .4
+	blade.ragged = -1
+	check(not blade.valid(),"Negative edge roughness")
 	phase.components.append(part)
 	check(not phase.valid(),"Duplicate keys")
 	phase.components = [TrailEffect.new()]
@@ -84,8 +96,13 @@ func _pools() -> void:
 	p.overlays.append(SkillVisual.new())
 	p.targets.append(Vector2.ONE)
 	p.simple = true
+	p.start = 91
+	p.key = 12
+	p.initial_impacts = 18
 	runtime.release(p)
 	var next := runtime.take(Phase.CONTACT)
+	check(next.start == 0 and next.key == 0,"No fragment seed carried across pooled contacts")
+	check(next.initial_impacts == -1,"No crowd setting carried across pooled contacts")
 	check(next == p and not next.event and not next.simple and next.overlays.is_empty() and next.targets.is_empty(),"Reset pooled references")
 
 func _dispatch(lab) -> void:

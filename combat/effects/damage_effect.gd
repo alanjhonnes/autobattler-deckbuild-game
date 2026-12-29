@@ -30,7 +30,7 @@ func gameplay_tags() -> Array[StringName]:
 	return [GameplayTag.DAMAGE]
 
 func resolve(context: EffectContext) -> void:
-	resolve_hit(context)
+	context.after_hit(resolve_hit(context))
 
 func produces_hit() -> bool:
 	return true

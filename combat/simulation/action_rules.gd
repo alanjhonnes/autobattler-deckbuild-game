@@ -13,6 +13,7 @@ static func preview(actor: CombatantState, slot: SkillSlotState) -> ActionEligib
 	q.adrenaline = roundi(q.modifiers.apply(EmpowermentModifier.Stat.ADRENALINE, skill.adrenaline_cost))
 	q.duration = q.modifiers.duration(actor.activation_time(skill))
 	if actor.health <= 0: return q.reject("Hero defeated", ActionEligibility.Failure.DEFEATED)
+	if actor.is_stunned(): return q.reject("Stunned", ActionEligibility.Failure.BUSY)
 	if not slot.is_ready(): return q.reject("Skill on cooldown", ActionEligibility.Failure.COOLDOWN)
 	if actor.definition.primary:
 		var requirement := skill.requirement(actor.definition.primary, actor.definition.secondary, actor.definition.equipment)

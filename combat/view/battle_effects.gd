@@ -258,6 +258,8 @@ func _frame(tick: float) -> void:
 			if runtime.impacts >= runtime.budget.impacts: break
 	else:
 		for p in _details: _detail(p)
+	for p in _details:
+		if p.initial_impacts < 0: p.initial_impacts = runtime.impacts
 	_details.clear()
 	for unit in state.units:
 		_revisions[unit.id] = unit.stats.revision
@@ -446,7 +448,7 @@ func _over() -> void:
 			if p.event.target_id < state.party_size: $Bursts.soul(p.point,p.age,SOUL)
 			else: $Bursts.defeat(p.point,p.age)
 		elif p.simple:
-			if not runtime.solo: $Bursts.glow(p.point,24,p.tint,.4*(1.0-minf(1,p.age)))
+			if not runtime.solo: $Bursts.simple_contact(p,_contacts.has(p.point))
 		else:
 			$Bursts.paint(p,Layer.FOREGROUND)
 			if p.event.blocked > 0 and not runtime.solo:

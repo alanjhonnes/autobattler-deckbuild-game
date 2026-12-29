@@ -328,7 +328,59 @@ func _revival() -> void:
 	check(field.reviving.is_empty() and field.lit == 0,"revival fades before combat")
 
 
+func _impact_frames() -> void:
+	# Isolate the foreground from the moving arena and character animations.
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(384,384)
+	viewport.transparent_bg = true
+	root.add_child(viewport)
+	var canvas := preload("res://combat/view/effect_canvas.gd").new()
+	viewport.add_child(canvas)
+	canvas.runtime = VisualEffectRuntime.new()
+	canvas.runtime.budget = VisualEffectBudget.new()
+	var ctx := VisualEffectContext.new()
+	ctx.phase = VisualEffectContext.Phase.CONTACT
+	ctx.point = Vector2(192,192)
+	ctx.elapsed = 5
+	ctx.key = 33
+	canvas.draw.connect(func(): canvas.paint(ctx,VisualComponent.Layer.FOREGROUND))
+	var silhouettes := {}
+	for skill: SkillDefinition in preload("res://content/catalog.tres").skills:
+		var id := String(skill.id)
+		# Replenishing Strike retains its weapon, with a signature caster cue.
+		var style := skill.visual
+		if id == "replenishing_strike": style = preload("res://content/vfx/replenishing_strike.tres")
+		ctx.colors(style)
+		ctx.profile = style.impact
+		ctx.duration = BattleState.ticks(ctx.profile.seconds)
+		var reference: Image
+		for cap in [64,64,0]:
+			if not cap: ctx.tint = Color.WHITE
+			canvas.runtime.budget.particles = cap
+			canvas.runtime.begin(0,1)
+			canvas.queue_redraw()
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var frame := viewport.get_texture().get_image()
+			check(frame.get_used_rect().size.x > 32,id+" keeps a visible primary shape")
+			if not reference:
+				reference = frame
+			elif cap:
+				check(frame.get_data() == reference.get_data(),id+" repeats the same paused frame")
+			else:
+				if ctx.profile.components.any(func(part): return part is SparkEffect):
+					check(canvas.runtime.suppressed > 0 and canvas.runtime.particles == 0,id+" drops optional particles")
+				frame.convert(Image.FORMAT_LA8)
+				var signature := hash(frame.get_data())
+				check(not silhouettes.has(signature),id+" has distinct geometry from "+str(silhouettes.get(signature,"other skills")))
+				silhouettes[signature] = id
+	viewport.queue_free()
+
+
 func _run() -> void:
+	if DisplayServer.get_name() != "headless":
+		await _impact_frames()
 	scene = load("res://app/battle.tscn").instantiate()
 	root.add_child(scene)
 	scene.set_process(false)

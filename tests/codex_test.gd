@@ -71,7 +71,7 @@ func run() -> void:
 		for binding in skill.bindings():
 			if binding.rule: check(detail.contains(binding.label()),"typed scaling for "+String(id))
 	var execute_text: String = page._scaling(book.entries[&"execute"].skill)
-	check(execute_text.contains("130% weapon damage") and execute_text.contains("150% weapon damage"),"Execute percentages")
+	check(execute_text.contains("312% weapon damage") and execute_text.contains("360% weapon damage"),"Execute percentages")
 	page._select(&"execute")
 	await capture("all")
 	page._category(&"Sorcerer")

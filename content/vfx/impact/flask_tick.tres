@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/spark_effect.gd" id="spark_effect"]
+
+[sub_resource type="Resource" id="spark"]
+script = ExtResource("spark_effect")
+key = &"spark"
+shape = 4
+direction = -1.57
+spread = 0.47
+count = 3
+velocity = 60
+origin_span = Vector2(32, 5)
+gravity = 0
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.3
+components = Array[ExtResource("visual_component")]([SubResource("spark")])

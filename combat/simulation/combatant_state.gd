@@ -79,6 +79,11 @@ func has_status(id: StringName) -> bool:
 		if status.definition.id == id: return true
 	return false
 
+func is_stunned() -> bool:
+	for status in statuses:
+		if status.definition.stuns: return true
+	return false
+
 
 func in_category(category: StatusDefinition.Category) -> Array[StatusInstance]:
 	var result: Array[StatusInstance] = []
@@ -91,11 +96,13 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 	var result := StatusApplicationResult.new()
 	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
+	if data.stuns and duration <= 0: return result
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
 		for stance in in_category(StatusDefinition.Category.STANCE):
 			if stance.definition.id != data.id:
 				remove_instance(stance,StatusInstance.EndReason.REPLACED)
+				result.replaced_stance = stance
 			else:
 				stance.elapsed = 0
 	if data.stacking != StatusDefinition.Stacking.INDEPENDENT:
@@ -107,7 +114,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 				existing.definition = data
 				_generation += 1
 				existing.version = _generation
-				existing.reset_triggers()
+				existing.reset_triggers(true)
 				existing.source_hero = ""
 				existing.skill_id = &""
 				existing.binding_id = &""

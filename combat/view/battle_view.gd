@@ -357,7 +357,9 @@ func _description(event: BattleEvent) -> String:
 			return "%s expires on %s" % [event.skill,name]
 		BattleEvent.APPLY_STACK:
 			return "%s applied to %s   ·   ×%d" % [event.status_title,name,event.amount]
-		BattleEvent.PERIODIC_DAMAGE:
+		BattleEvent.STACKS_CONSUMED:
+			return "%s consumes %d %s on %s" % [event.skill,event.amount,event.status_title,name]
+		BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE:
 			return "%s deals %d damage to %s" % [event.status_title,event.amount,name]
 		BattleEvent.CLEANSE:
 			return "%s removes %d %s stacks from %s" % [event.skill,event.amount,CleanseEffect.category_name(event.category if event.category >= 0 else StatusDefinition.Category.AILMENT),name]

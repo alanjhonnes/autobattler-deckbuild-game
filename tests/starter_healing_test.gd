@@ -87,7 +87,7 @@ func paladin(t) -> void:
 	var energy := actor.energy
 	t.check(sim.start(actor,slot,enemy) and actor.energy == energy-5, "strike cost")
 	sim.advance(4)
-	t.check(enemy.health == enemy.definition.max_health-actor.definition.attack and actor.health == 115, "basic damage and Valor healing")
+	t.check(enemy.health == enemy.definition.max_health-roundi(actor.definition.attack * 2.4) and actor.health == 115, "Replenishing Strike damage and Valor healing")
 	t.check(not slot.is_ready(), "strike recovery")
 	sim.advance(5)
 	enemy.apply_status(preload("res://content/statuses/guard.tres"),enemy.id,100)

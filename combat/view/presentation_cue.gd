@@ -20,7 +20,7 @@ func matches(e: BattleEvent) -> bool:
 	for test in conditions:
 		match test:
 			Condition.LANDED: if e.kind != BattleEvent.HIT or not e.landed: return false
-			Condition.DAMAGE: if e.kind not in [BattleEvent.HIT,BattleEvent.PERIODIC_DAMAGE] or e.amount <= 0: return false
+			Condition.DAMAGE: if e.kind not in [BattleEvent.HIT,BattleEvent.PERIODIC_DAMAGE,BattleEvent.INDIRECT_DAMAGE] or e.amount <= 0: return false
 			Condition.BONUS: if e.bonus <= 0: return false
 			Condition.LETHAL: if not e.lethal: return false
 			Condition.ABSORBED: if not e.landed or not e.blocked: return false
@@ -30,7 +30,7 @@ func matches(e: BattleEvent) -> bool:
 			Condition.APPLIED: if not e.applied or e.refreshed: return false
 			Condition.REFRESHED: if not e.refreshed: return false
 			Condition.REJECTED: if e.applied: return false
-			Condition.CONSUMED: if e.kind != BattleEvent.CONSUME: return false
+			Condition.CONSUMED: if e.kind not in [BattleEvent.CONSUME,BattleEvent.STACKS_CONSUMED]: return false
 			Condition.EXPIRED: if e.kind not in [BattleEvent.EXPIRE,BattleEvent.GRANT_EXPIRED]: return false
 	return true
 
@@ -48,5 +48,5 @@ func valid() -> bool:
 	return event in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.INTERRUPT,BattleEvent.PROTECT,BattleEvent.STATUS,
 		BattleEvent.APPLY_STACK,BattleEvent.PERIODIC_DAMAGE,BattleEvent.CLEANSE,BattleEvent.GRANT,BattleEvent.REFRESH,
 		BattleEvent.CONSUME,BattleEvent.GRANT_EXPIRED,BattleEvent.EXPIRE,BattleEvent.PASSIVE,BattleEvent.START,BattleEvent.CANCEL,
-		BattleEvent.DEFEAT] and anchor in Anchor.values() and source in Anchor.values() and scope in Scope.values() and (
+		BattleEvent.DEFEAT,BattleEvent.INDIRECT_DAMAGE,BattleEvent.STACKS_CONSUMED] and anchor in Anchor.values() and source in Anchor.values() and scope in Scope.values() and (
 		is_finite(delay) and delay >= 0 and (visual or audio_family) and (not visual or visual.valid_style()) and audio_family in SkillVisual.AUDIO)

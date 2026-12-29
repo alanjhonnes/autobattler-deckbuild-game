@@ -32,6 +32,7 @@ func application_kind() -> StringName:
 enum Amount { NONE, POTENCY, STACK_COUNT }
 @export var amount_mode := Amount.NONE
 @export var report_expiry := false
+@export var stuns := false
 @export var reactions: Array[TriggeredReaction] = []
 @export var behaviors: Array[StatusBehavior] = []
 @export var modifiers: Dictionary[CombatStat.Type, float] = {}
@@ -78,6 +79,7 @@ func validate() -> PackedStringArray:
 	if category < 0 or category >= Category.size(): errors.append("unknown status category")
 	if stacking < 0 or stacking >= Stacking.size(): errors.append("unknown stacking policy")
 	if not is_finite(duration) or duration < 0: errors.append("invalid status duration")
+	if stuns and duration <= 0: errors.append("Stun needs a positive duration")
 	var keys := {}
 	for rule in reactions:
 		if not rule or keys.has(rule.key):

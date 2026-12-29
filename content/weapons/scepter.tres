@@ -7,7 +7,7 @@
 script = ExtResource("script")
 id = &"Scepter"
 title = "Scepter"
-attack_damage = 12
+attack_damage = 6
 attack_time = 1.35
 shape = 2
 ranged = true

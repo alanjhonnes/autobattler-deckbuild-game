@@ -13,12 +13,14 @@ func scalable_values() -> Array[Value]:
 	return [Value.new(seconds() if status else 0.0, duration_scaling, func(v: float): duration = v, Value.Unit.SECONDS,Value.Role.DURATION)]
 
 func describe() -> String:
-	return "Stance · %s for %.1fs. Replaces your active stance." % [status.modifier_summary(), seconds()]
+	var summary := status.modifier_summary()
+	if not summary: summary = status.title
+	var text := "Stance · %s for %.1fs. Replaces your active stance." % [summary, seconds()]
+	if status.reactions and status.description: text += " " + status.description
+	return text
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if not status or status.category != StatusDefinition.Category.STANCE:
 		errors.append("Missing stance status")
-	if not duration_scaling:
-		errors.append("Invalid stance duration scaling")
 	return errors

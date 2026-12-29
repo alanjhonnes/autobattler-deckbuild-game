@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="effect"]
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="scale"]
 [ext_resource type="Resource" path="res://content/professions/warrior.tres" id="profession"]
-[ext_resource type="Resource" path="res://content/visuals/heal.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/visuals/lions_fortitude.tres" id="visual"]
 [ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 
 [sub_resource type="Resource" id="Self"]

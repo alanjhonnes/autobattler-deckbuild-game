@@ -4,7 +4,7 @@
 
 [ext_resource type="Resource" path="res://content/vfx/cast/fire_circle.tres" id="phase_casting"]
 [ext_resource type="Resource" path="res://content/vfx/flight/flame_16.tres" id="phase_projectile"]
-[ext_resource type="Resource" path="res://content/vfx/impact/flame.tres" id="phase_impact"]
+[ext_resource type="Resource" path="res://content/vfx/impact/ignite.tres" id="phase_impact"]
 
 [resource]
 script = ExtResource("script")

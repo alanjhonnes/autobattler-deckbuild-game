@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="script"]
 
 [ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="phase_casting"]
-[ext_resource type="Resource" path="res://content/vfx/impact/claw.tres" id="phase_impact"]
+[ext_resource type="Resource" path="res://content/vfx/impact/venom_strike.tres" id="phase_impact"]
 
 [resource]
 script = ExtResource("script")

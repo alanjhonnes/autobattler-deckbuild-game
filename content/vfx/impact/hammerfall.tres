@@ -1,0 +1,51 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/ripple_effect.gd" id="ripple_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/light_effect.gd" id="light_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_impact.gd" id="weapon_impact"]
+[ext_resource type="Script" path="res://combat/view/vfx/spark_effect.gd" id="spark_effect"]
+
+[sub_resource type="Resource" id="ripple_effect"]
+script = ExtResource("ripple_effect")
+key = &"ripple"
+layer = 0
+anchor = 1
+radius = 18
+expansion = 98
+
+[sub_resource type="Resource" id="light_effect"]
+script = ExtResource("light_effect")
+key = &"light"
+radius = 267
+energy = 0.7
+
+[sub_resource type="Resource" id="glow_effect"]
+script = ExtResource("glow_effect")
+key = &"glow"
+radius = 87
+opacity = 0.68
+falloff = 1.8
+
+[sub_resource type="Resource" id="weapon_impact"]
+script = ExtResource("weapon_impact")
+key = &"fracture"
+shape = 5
+
+[sub_resource type="Resource" id="spark_effect"]
+script = ExtResource("spark_effect")
+key = &"spark"
+shape = 1
+count = 19
+velocity = 146
+gravity = 9
+direction = -1.57
+spread = 1.55
+origin_span = Vector2(48, 6)
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.44
+components = Array[ExtResource("visual_component")]([SubResource("ripple_effect"), SubResource("light_effect"), SubResource("glow_effect"), SubResource("weapon_impact"), SubResource("spark_effect")])

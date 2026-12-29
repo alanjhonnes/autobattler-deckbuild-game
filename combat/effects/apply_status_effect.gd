@@ -27,6 +27,7 @@ func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if not status or stack_count < 1 or strength() < 0 or not is_finite(lifetime()) or (lifetime() != -1 and lifetime() <= 0):
 		errors.append("Invalid status, potency, duration or stack count")
+	if status and status.stuns and lifetime() == 0: errors.append("Stun duration must be positive")
 	return errors
 
 func gameplay_tags() -> Array[StringName]:
@@ -52,10 +53,17 @@ func resolve(context: EffectContext) -> void:
 
 
 func describe() -> String:
+	var seconds := lifetime() if lifetime() >= 0 else status.duration
+	var time := String.num(seconds,2).trim_suffix(".0")
+	if status.stuns: return "Stun for %ss" % time
+	var label := status.title if stack_count == 1 else "%d × %s" % [stack_count,status.title]
 	var modifiers := status.multiplier_summary(1)
 	if status.category == StatusDefinition.Category.AILMENT and modifiers:
-		return "%s for %ss (%s per stack)" % [status.title,String.num(status.duration,2).trim_suffix(".0"),modifiers]
-	return "Apply " + status.title
+		return "%s for %ss (%s per stack)" % [label,time,modifiers]
+	if status.category == StatusDefinition.Category.AILMENT and seconds > 0:
+		var damage := " (%d/s per stack)" % strength() if strength() and status.behaviors.any(func(b): return b is PeriodicDamageBehavior) else ""
+		return "%s for %ss%s" % [label,time,damage]
+	return "Apply " + label
 
 
 func preview_text(_attack: float, modifiers: ActionExecutionModifiers) -> String:

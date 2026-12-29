@@ -137,15 +137,19 @@ func show_menu(active_tool := "") -> void:
 	menu.resume.connect(_resume)
 	menu.expedition.connect(_expedition)
 	menu.story.connect(_story)
+	menu.new_story.connect(_story.bind(true))
+	menu.new_expedition.connect(_expedition.bind(true))
 	menu.story_active = story != null and not story.data.is_empty()
 	if not story and save_path:
 		menu.story_active = FileAccess.file_exists(save_path+".story") or FileAccess.file_exists(save_path+".story.bak")
 	menu.expedition_active = expedition_screen != null
 	if save_path and not expedition_screen:
 		for suffix in [".expedition",".expedition.bak"]:
+			if FileAccess.file_exists(save_path+suffix):
+				menu.expedition_active = true
 			var saved := Store.read(save_path+suffix)
 			if saved.has("phase"):
-				menu.expedition_active = saved.phase not in ["victory","defeat"]
+				menu.expedition_finished = saved.phase in ["victory","defeat"]
 				break
 	menu.speed = speed
 	menu.save_error = save_error or knowledge.save_error
@@ -169,21 +173,32 @@ func _show_tool(key: String) -> void:
 const Campaign = preload("res://story/campaign.gd")
 var story: Campaign
 
-func _story() -> void:
+func _story(fresh := false) -> void:
 	var page := preload("res://app/story/controller.gd").new()
-	if not story:
+	var slot := save_path+".story" if save_path else ""
+	if fresh:
+		page.game = Campaign.new()
+		page.game.path = slot
+	elif not story:
 		story = Campaign.new()
-		if not story.load_slot(save_path+".story" if save_path else ""):
+		if not story.load_slot(slot):
 			page.invalid = true
 			story = null
-	page.game = story
+	if not fresh:
+		page.game = story
 	page.speed = speed
-	page.menu.connect(show_menu)
+	page.menu.connect(_leave_story)
 	_show(page)
 
 
-func _expedition() -> void:
-	if expedition_screen:
+func _leave_story() -> void:
+	if screen.game and not screen.game.data.is_empty():
+		story = screen.game
+	show_menu()
+
+
+func _expedition(fresh := false) -> void:
+	if expedition_screen and not fresh:
 		remove_child(screen)
 		screen.queue_free()
 		screen = expedition_screen
@@ -194,11 +209,22 @@ func _expedition() -> void:
 			screen.fight.restore_ambience()
 		return
 	var page := preload("res://app/expedition_controller.gd").new()
-	page.game.load_slot(save_path+".expedition" if save_path else "")
+	var slot := save_path+".expedition" if save_path else ""
+	if fresh:
+		page.game.path = slot
+		page.started.connect(_discard_expedition, CONNECT_ONE_SHOT)
+	else:
+		page.game.load_slot(slot)
 	page.knowledge = knowledge
 	page.speed = speed
 	page.menu.connect(_leave_expedition)
 	_show(page)
+
+
+func _discard_expedition() -> void:
+	if expedition_screen:
+		expedition_screen.queue_free()
+		expedition_screen = null
 
 
 func _leave_expedition() -> void:

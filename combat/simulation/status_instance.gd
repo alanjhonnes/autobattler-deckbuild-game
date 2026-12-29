@@ -8,10 +8,17 @@ var binding_id: StringName
 var activation_id := 0
 var triggers: Array[ReactionState] = []
 
-func reset_triggers() -> void:
+func reset_triggers(refresh := false) -> void:
+	var previous := {}
+	if refresh:
+		for state in triggers: previous[state.rule.key] = state
 	triggers.clear()
 	for rule in definition.reactions:
-		triggers.append(ReactionState.new(rule))
+		var state := ReactionState.new(rule)
+		if rule.preserve_on_refresh and previous.has(rule.key):
+			state.activations = previous[rule.key].activations
+			state.remaining = previous[rule.key].remaining
+		triggers.append(state)
 
 var definition: StatusDefinition
 var source_id: int

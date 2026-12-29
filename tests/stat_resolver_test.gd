@@ -22,9 +22,9 @@ func run(t) -> bool:
 	buff.stat_modifiers = [mod(Stat.ATTACK, Op.INCREASED, 0.3), mod(Stat.ATTACK, Op.MULTIPLY, 1.5),
 		mod(Stat.ATTACK, Op.INCREASED, 0.2), mod(Stat.ARMOR, Op.OVERRIDE, 40, 3)]
 	hero.apply_status(buff, 0)
-	t.check(hero.stats.attack_value() == 56.25, "flat before additive percentages and independent multiplier")
+	t.check(hero.stats.attack_value() == 33.75, "flat before additive percentages and independent multiplier")
 	var trace := hero.stats.breakdown(Stat.ATTACK)
-	t.check(trace.base == 20 and trace.flat_total == 25 and trace.sources.size() == 4 and trace.value == hero.stats.attack_value(), "breakdown reconciles equipment and buffs")
+	t.check(trace.base == 10 and trace.flat_total == 15 and trace.sources.size() == 4 and trace.value == hero.stats.attack_value(), "breakdown reconciles equipment and buffs")
 	var curse := StatusDefinition.flag(&"curse")
 	curse.stat_modifiers = [mod(Stat.ARMOR, Op.OVERRIDE, 5, 2), mod(Stat.BLOCK_CHANCE, Op.FLAT, 1.4)]
 	hero.apply_status(curse, 0)
@@ -32,7 +32,7 @@ func run(t) -> bool:
 	trace = hero.stats.breakdown(Stat.ARMOR)
 	t.check(trace.sources[trace.override_index].id == buff.id and trace.value == 40, "breakdown identifies winning override")
 	hero.remove_status(buff.id)
-	t.check(hero.stats.get_value(Stat.ARMOR) == 5 and hero.stats.attack_value() == 25, "removing one source preserves others")
+	t.check(hero.stats.get_value(Stat.ARMOR) == 5 and hero.stats.attack_value() == 15, "removing one source preserves others")
 	hero.clear_temporary()
 	t.check(hero.stats.get_value(Stat.ARMOR) == 90, "temporary overrides clear")
 	var pools := StatusDefinition.flag(&"capacity")
@@ -53,7 +53,7 @@ func run(t) -> bool:
 	var tip := Tips.describe(rule.skill, hero.definition, rule, false, "", hero.stats)
 	var context := EffectContext.new(0, hero, sim.state.units[3], rule.skill, sim.events)
 	rule.skill.effects[0].resolve(context)
-	t.check(context.damage == 34 and tip.body.contains("34 damage +39") and Tips.describe(rule.skill, hero.definition, rule, false).body.contains("26 damage +30"), "live preview agrees with impact, base preview isolated")
+	t.check(context.damage == 41 and tip.body.contains("41 damage +47") and Tips.describe(rule.skill, hero.definition, rule, false).body.contains("31 damage +36"), "live preview agrees with impact, base preview isolated")
 	hero.apply_status(preload("res://content/statuses/hunters_fury.tres"), 0)
 	tip = Tips.describe(rule.skill, hero.definition, rule, false, "", hero.stats)
 	t.check(tip.cost.contains("%.2fs activation" % hero.activation_time(rule.skill)) and hero.activation_time(rule.skill) < 1, "live weapon timing")

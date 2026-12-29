@@ -6,6 +6,9 @@ signal codex
 signal tool_selected(key: String)
 signal expedition
 signal story
+signal new_story
+signal new_expedition
+var expedition_finished := false
 var story_active := false
 var expedition_active := false
 var unread := 0
@@ -71,7 +74,7 @@ func _buttons() -> void:
 		var entries := [
 			["Party", "Configure party", configure.emit],
 			["Play", "Quick start", play.emit],
-			["Expedition", "Resume Expedition" if expedition_active else "New Expedition", expedition.emit],
+			["Expedition", "Expedition Results" if expedition_finished else ("Resume Expedition" if expedition_active else "New Expedition"), expedition.emit],
 			["Codex", "Skill Codex" + ("    ·    %d new" % unread if unread else ""), codex.emit],
 			["Settings", "Settings & controls", _toggle_settings],
 			["Quit", "Quit game", get_tree().quit]
@@ -81,15 +84,38 @@ func _buttons() -> void:
 			entries[0] = ["Resume","Resume battle",resume.emit]
 		if OS.is_debug_build():
 			entries.insert(5, ["Tools", "Tools", _open_tools])
-		entries.insert(2, ["Story","Continue Story" if story_active else "Story mode",story.emit])
+		entries.insert(2, ["Story","Continue Story" if story_active else "New Story",story.emit])
 		var spacing := mini(60, 370 / entries.size())
 		for i in entries.size():
 			var entry: Array = entries[i]
 			var item := button($Buttons,entry[0],entry[1],Rect2(92,327+spacing*i,400,spacing-5),entry[2],i==0)
 			item.add_theme_font_size_override("font_size",19)
+			if (entry[0] == "Story" and story_active) or (entry[0] == "Expedition" and expedition_active):
+				item.size.x = 212
+				item.add_theme_font_size_override("font_size",17)
+				var title := "New " + String(entry[0])
+				var fresh := button($Buttons,"New"+entry[0],title,Rect2(312,item.position.y,180,spacing-5),_confirm_new.bind(entry[0]))
+				fresh.add_theme_font_size_override("font_size",17)
 			if i == 0:
 				item.grab_focus()
 	$Art.queue_redraw()
+
+
+func _confirm_new(mode: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "New " + mode
+	dialog.dialog_text = "Choosing a hero will replace your current story."
+	if mode == "Expedition":
+		dialog.dialog_text = "Beginning a new expedition will replace your expedition progress and unlocks."
+	dialog.ok_button_text = "Continue to setup"
+	dialog.confirmed.connect(new_story.emit if mode == "Story" else new_expedition.emit)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free()
+	)
+	add_child(dialog)
+	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus()
 
 
 func _open_tools() -> void:

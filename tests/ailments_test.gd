@@ -74,7 +74,7 @@ func _test_stacks(t, data: StatusDefinition) -> void:
 func _test_scaling(t) -> void:
 	var lacerate := LACERATE.duplicate(true) as SkillDefinition
 	lacerate.tune({"Strength":10,"Tactics":5})
-	t.check(lacerate.effects[0].hit.weapon_percent == 200 and lacerate.effects[0].on_hit[0].damage_per_second == 3,"Strength and Tactics scale independently")
+	t.check(lacerate.effects[0].hit.weapon_percent == 480 and lacerate.effects[0].on_hit[0].damage_per_second == 3,"Strength and Tactics scale independently")
 	var ignite := IGNITE.duplicate(true) as SkillDefinition
 	ignite.tune({"Fire Mastery":10})
 	t.check(ignite.effects[0].hit.amount == 20 and ignite.effects[0].on_hit[0].damage_per_second == 14,"Fire Mastery scales hit and burn")

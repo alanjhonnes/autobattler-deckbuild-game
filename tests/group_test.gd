@@ -53,7 +53,7 @@ func run(t) -> bool:
 	u[3].health = 1
 	sim.start(warrior,warrior.loadout.get_slot(1),u[3])
 	sim.advance(2)
-	t.check(warrior.adrenaline == 1 and u[4].health == 81 and u[5].health == 81,"sweep earns one reward")
+	t.check(warrior.adrenaline == 1 and u[4].health == 76 and u[5].health == 76,"sweep earns one reward")
 	t.check(sim.state.focus_id == -1 and not sim.state.outcome,"one foe down, battle continues")
 	for fight in [RAID,SWARM,setup.snapshot()]:
 		var baseline := []

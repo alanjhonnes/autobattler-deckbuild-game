@@ -1,0 +1,48 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="visual_component"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="visual_phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/ripple_effect.gd" id="ripple_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/light_effect.gd" id="light_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/glow_effect.gd" id="glow_effect"]
+[ext_resource type="Script" path="res://combat/view/vfx/spell_impact.gd" id="spell_impact"]
+[ext_resource type="Script" path="res://combat/view/vfx/spark_effect.gd" id="spark_effect"]
+
+[sub_resource type="Resource" id="ripple_effect"]
+script = ExtResource("ripple_effect")
+key = &"ripple"
+layer = 0
+anchor = 1
+radius = 18
+expansion = 98
+
+[sub_resource type="Resource" id="light_effect"]
+script = ExtResource("light_effect")
+key = &"light"
+radius = 267
+energy = 0.7
+
+[sub_resource type="Resource" id="glow_effect"]
+script = ExtResource("glow_effect")
+key = &"glow"
+radius = 87
+opacity = 0.68
+falloff = 1.8
+
+[sub_resource type="Resource" id="spell_impact"]
+script = ExtResource("spell_impact")
+key = &"nova"
+shape = 0
+
+[sub_resource type="Resource" id="spark_effect"]
+script = ExtResource("spark_effect")
+key = &"spark"
+shape = 2
+count = 13
+velocity = 102
+gravity = 38
+
+[resource]
+script = ExtResource("visual_phase")
+seconds = 0.35
+components = Array[ExtResource("visual_component")]([SubResource("ripple_effect"), SubResource("light_effect"), SubResource("glow_effect"), SubResource("spell_impact"), SubResource("spark_effect")])

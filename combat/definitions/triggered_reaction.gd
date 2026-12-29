@@ -3,8 +3,10 @@ extends Resource
 
 enum Role { OWNER, ACTOR, TARGET, STATUS_SOURCE, ORIGINAL_TARGET }
 enum Side { ACTOR, TARGET, EITHER }
+enum AilmentSource { UNFILTERED, CASTER, HOSTILE }
 enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIED, REFRESHED,
-	CONSUMED, ENERGY_SPENT, ADRENALINE_SPENT, OTHER_ACTIVATION, CURSED_ENEMY, WEAKER, EXPIRED }
+	CONSUMED, ENERGY_SPENT, ADRENALINE_SPENT, OTHER_ACTIVATION, CURSED_ENEMY, WEAKER, EXPIRED,
+	REPLACED, EMPOWERED }
 @export var key: StringName
 @export var trigger: CombatReaction.Hook = CombatReaction.Hook.UNSET
 @export var side := Side.ACTOR
@@ -17,10 +19,21 @@ enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIE
 @export var effects: Array[SkillEffect] = []
 @export var cooldown := 0.0
 @export var activation_limit := 0
+@export var once_per_action := false
+@export var preserve_on_refresh := false
+## CASTER and HOSTILE restrict STATUS_APPLIED to successful ailment applications.
+@export var ailment_source := AilmentSource.UNFILTERED
 
 func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, result: Variant) -> bool:
 	if side == Side.ACTOR and owner.id != ctx.actor_id(): return false
 	if side == Side.TARGET and owner.id != ctx.target_id(): return false
+	if ailment_source != AilmentSource.UNFILTERED:
+		if not result is StatusApplicationResult or not result.applied: return false
+		if result.instance.definition.category != StatusDefinition.Category.AILMENT: return false
+		if ailment_source == AilmentSource.CASTER:
+			var caster := stack.source_id if stack else owner.id
+			if caster < 0 or caster != ctx.actor_id(): return false
+		elif not ctx.opposed(): return false
 	if not required_tags.is_empty() or not excluded_tags.is_empty():
 		if not GameplayTag.matches(ctx.tags(),required_tags,excluded_tags): return false
 	for condition in conditions:
@@ -56,6 +69,10 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 				if ctx.target_status_value(grant.status.id) >= grant.strength(): return false
 			Condition.EXPIRED:
 				if not result is StatusInstance or result.end_reason != StatusInstance.EndReason.EXPIRED: return false
+			Condition.REPLACED:
+				if not result is StatusInstance or result.end_reason != StatusInstance.EndReason.REPLACED: return false
+			Condition.EMPOWERED:
+				if not ctx.empowered(): return false
 	return true
 
 func validate() -> PackedStringArray:
@@ -64,6 +81,8 @@ func validate() -> PackedStringArray:
 		errors.append("Invalid trigger key, hook or roles")
 	if cooldown < 0 or not is_finite(cooldown) or activation_limit < 0: errors.append("Invalid trigger limits")
 	if not GameplayTag.valid(required_tags,excluded_tags): errors.append("Conflicting trigger tags")
+	if ailment_source not in AilmentSource.values() or (ailment_source != AilmentSource.UNFILTERED and trigger != CombatReaction.Hook.STATUS_APPLIED):
+		errors.append("Ailment source requires a status application")
 	if (Condition.PRESENT in conditions or Condition.ABSENT in conditions) and not status:
 		errors.append("Missing trigger status")
 	if Condition.WEAKER in conditions and (effects.is_empty() or not effects[0] is ApplyStatusEffect or not effects[0].status):

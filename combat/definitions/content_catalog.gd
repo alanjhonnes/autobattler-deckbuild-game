@@ -123,6 +123,8 @@ func validate() -> PackedStringArray:
 						if status not in statuses: errors.append(rule.resource_path + ": AI status not registered")
 			for ranking in rule.rankings:
 				if not ranking: errors.append(rule.resource_path + ": null ranking")
+				elif ranking.kind == TargetRanking.Kind.MISSING_STATUS and (not ranking.status or ranking.status not in statuses):
+					errors.append(rule.resource_path + ": missing or unregistered ranking status")
 
 	if not loadout or not loadout.accepts(loadout.active_slots):
 		errors.append("catalog.loadout: invalid limit")

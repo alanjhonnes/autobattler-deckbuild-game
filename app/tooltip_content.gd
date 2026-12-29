@@ -39,6 +39,8 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 	var energy := preview.energy if preview else skill.energy_cost
 	var adrenaline := preview.adrenaline if preview else skill.adrenaline_cost
 	if energy: costs.append("%d energy" % energy)
+	if preview and preview.modifiers and preview.modifiers.energy_refund(energy):
+		costs.append("%d returned on completion" % preview.modifiers.energy_refund(energy))
 	if adrenaline: costs.append("%d adrenaline" % adrenaline)
 	if costs.is_empty():
 		costs.append("Free")
@@ -71,8 +73,8 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 		var status := link.status.title
 		match link.kind:
 			SkillEffect.Relation.PRODUCES: glossary.append("Applies %s to the target." % status)
-			SkillEffect.Relation.EXPLOITS: glossary.append("Grants bonus damage and leaves %s on the target." % status)
-			SkillEffect.Relation.CONSUMES: glossary.append("Removes %s from the target to deal bonus damage." % status)
+			SkillEffect.Relation.EXPLOITS: glossary.append("Uses %s without removing it." % status)
+			SkillEffect.Relation.CONSUMES: glossary.append("Consumes %s for an additional effect." % status)
 	if hero and (not skill.profession or not hero.primary or hero.primary.id != skill.profession.id):
 		requirements = hero.title + "  /  " + requirements
 	return {"kind":requirements, "title":skill.title, "icon":skill.visual.duplicate(),
