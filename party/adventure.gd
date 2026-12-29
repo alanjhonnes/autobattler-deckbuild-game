@@ -119,29 +119,13 @@ func restore(data: Dictionary) -> bool:
 	for hero in start.formation:
 		if start.builds[hero].primary.id != saved.builds[hero].primary.id:
 			return false
+	if not BattleState.valid_statuses(data.get("statuses",{}),saved.catalog,saved.formation): return false
 	var carry: Dictionary = data.resources
 	if count == 0 or TABLE.camp(count):
 		if not carry.is_empty():
 			return false
 	else:
-		if carry.size() != saved.formation.size():
-			return false
-		var alive := false
-		for unit in saved.snapshot().party:
-			var hero = carry.get(String(unit.instance_id))
-			var stats := CombatantState.Stats.new(unit)
-			if not hero is Dictionary or not _integer(hero.get("hp"),stats.max_health) or not _integer(hero.get("adrenaline"),stats.max_adrenaline):
-				return false
-			alive = alive or hero.hp > 0
-			if typeof(hero.get("energy")) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(hero.energy) or hero.energy < 0 or hero.energy > stats.max_energy:
-				return false
-			if not hero.get("cooldowns") is Dictionary:
-				return false
-			for slot in CombatantState.new(unit,0,false).loadout.slots:
-				var ticks = hero.cooldowns.get(slot.binding_id)
-				if typeof(ticks) not in [TYPE_INT, TYPE_FLOAT] or not slot.valid_saved_timer(ticks):
-					return false
-		if not alive:
+		if not BattleState.valid_party_resources(saved.snapshot(),saved.catalog,data.get("statuses",{}),carry,"cooldowns",true):
 			return false
 	if not data.get("fallen",[]) is Array:
 		return false
@@ -150,8 +134,6 @@ func restore(data: Dictionary) -> bool:
 		if not key is String or key not in saved.formation or key in defeated:
 			return false
 		defeated.append(key)
-	if not BattleState.valid_statuses(data.get("statuses",{}),saved.catalog,saved.formation):
-		return false
 	statuses = data.get("statuses",{}).duplicate(true)
 	fallen = defeated
 	initial = start.serialize()

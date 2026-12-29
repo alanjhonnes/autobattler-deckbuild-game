@@ -60,6 +60,19 @@ func serialize() -> Dictionary:
 	return {"classes":professions,"active":active,"hp":vitals,"fallen":fallen,"timers":timers,"xp":xp,"setup":setup.serialize(),"starting_passive":setup.starting_passive,"statuses":statuses.duplicate(true)}
 
 func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
+	var candidate := new()
+	if not candidate._restore(data,starter_reward,unlocked): return false
+	setup = candidate.setup
+	active = candidate.active
+	professions = candidate.professions
+	fallen = candidate.fallen
+	statuses = candidate.statuses
+	vitals = candidate.vitals
+	timers = candidate.timers
+	xp = candidate.xp
+	return true
+
+func _restore(data: Dictionary, starter_reward: bool, unlocked: Array) -> bool:
 	if not data.get("classes") is Array or data.classes.is_empty() or not data.get("active") is Array:
 		return false
 	for id in data.classes:
@@ -96,22 +109,21 @@ func restore(data: Dictionary, starter_reward := false, unlocked := []) -> bool:
 		var stats = data.hp[key]
 		if not setup.roster.has(key) or not stats is Array or stats.size() != 3:
 			return false
-		for n in stats:
-			if typeof(n) not in [TYPE_FLOAT,TYPE_INT] or n < 0:
-				return false
-		if stats[0] < 1:
+		if not BattleState.valid_vitals(stats[0],stats[1],stats[2]) or stats[0] < 1:
 			return false
 	for key in data.timers:
 		if not key is String:
 			return false
+		var skill: SkillDefinition
 		if key.begins_with("basic/"):
-			if not setup.roster.has(key.trim_prefix("basic/")):
-				return false
-		elif not key.begins_with("copy/") or not setup.copies.has(key.trim_prefix("copy/")):
-			return false
-		var ticks = data.timers[key]
-		if typeof(ticks) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(ticks) or ticks < 0:
-			return false
+			var hero: String = key.trim_prefix("basic/")
+			if not setup.roster.has(hero): return false
+			skill = setup.roster[hero].basic_attack
+		elif key.begins_with("copy/"):
+			var copy: String = key.trim_prefix("copy/")
+			if not setup.copies.has(copy): return false
+			skill = setup.copies[copy].rule.skill
+		if not skill or not SkillSlotState.valid_timer(data.timers[key],skill): return false
 	if typeof(data.get("xp")) not in [TYPE_FLOAT,TYPE_INT] or int(data.xp) != data.xp:
 		return false
 	if not data.get("fallen",[]) is Array:

@@ -25,13 +25,25 @@ func tags() -> Array[StringName]:
 	if _tags.is_empty(): _tags = definition.gameplay_tags(binding_id == &"basic")
 	return _tags
 
-func valid_saved_timer(ticks: float) -> bool:
-	if not is_finite(ticks) or ticks < 0: return false
-	var formula := definition.cooldown_parameter.formula
-	if not formula: return ticks <= BattleState.ticks(definition.cooldown)
-	# The caster state that started this timer is unavailable after battle.
-	if formula.maximum >= 0: return ticks <= BattleState.ticks(formula.maximum)
-	return ticks <= 9007199254740991 # largest safe integer in a serialized double
+func valid_saved_timer(ticks: Variant) -> bool:
+	return valid_timer(ticks,definition)
+
+# Saves contain remaining work, not the ranks or caster values at action end.
+static func valid_timer(ticks: Variant, skill: SkillDefinition) -> bool:
+	if typeof(ticks) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(ticks) or ticks < 0 or ticks > 9007199254740991:
+		return false
+	var param := skill.cooldown_parameter
+	if param.formula:
+		return param.formula.maximum < 0 or ticks <= BattleState.ticks(param.formula.maximum)
+	return param.scaling != null or ticks <= BattleState.ticks(param.base)
+
+static func valid_bindings(timers: Variant, unit: CombatantState) -> bool:
+	if not timers is Dictionary: return false
+	var slots := unit.loadout.slots
+	if timers.size() != slots.size(): return false
+	for slot in slots:
+		if not slot.valid_saved_timer(timers.get(slot.binding_id)): return false
+	return true
 
 func start_cooldown(seconds := definition.cooldown) -> void:
 	_fraction = 0.0

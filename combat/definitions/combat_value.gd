@@ -4,9 +4,12 @@ extends Resource
 enum Field { HP, MAX_HP, MISSING_HP, HP_RATIO, ENERGY, ADRENALINE, ARMOR, STACKS, DISTINCT_AILMENTS, SHORTEST, LONGEST, ENERGY_PAID, ADRENALINE_PAID, EVENT_AMOUNT }
 @export var field := Field.HP
 @export var caster := false
+## Explicit subjects are only available inside trigger conditions.
+@export_enum("Default:-1","Owner:0","Event actor:1","Event target:2","Status source:3","Original target:4") var subject := -1
 @export var status: StatusDefinition
 
-func valid(action_allowed: bool, event_allowed: bool) -> bool:
+func valid(action_allowed: bool, event_allowed: bool, roles_allowed := false) -> bool:
+	if subject != -1 and (not roles_allowed or subject not in TriggeredReaction.Role.values() or field >= Field.ENERGY_PAID): return false
 	if field not in Field.values(): return false
 	if field in [Field.STACKS,Field.SHORTEST,Field.LONGEST] and not status: return false
 	if field in [Field.ENERGY_PAID,Field.ADRENALINE_PAID]: return action_allowed
@@ -26,22 +29,13 @@ func read(actor: CombatantState, target: CombatantState, ctx: EffectContext = nu
 		Field.ENERGY_PAID: return ctx.action.energy_paid if ctx and ctx.action else 0
 		Field.ADRENALINE_PAID: return ctx.action.adrenaline_paid if ctx and ctx.action else 0
 		Field.EVENT_AMOUNT: return ctx.event_amount if ctx else 0
-		Field.DISTINCT_AILMENTS:
-			var ids := {}
-			for stack in unit.in_category(StatusDefinition.Category.AILMENT): ids[stack.definition.id] = true
-			return ids.size()
-	var count := 0
-	var ticks := 0
-	for stack in unit.statuses:
-		if stack.definition.id != status.id: continue
-		if count == 0: ticks = stack.remaining
-		elif field == Field.SHORTEST: ticks = mini(ticks,stack.remaining)
-		else: ticks = maxi(ticks,stack.remaining)
-		count += 1
-	return count if field == Field.STACKS else float(ticks) / BattleState.HZ
+		Field.DISTINCT_AILMENTS: return unit.status_index.ailments
+		Field.STACKS: return unit.status_index.count(status.id)
+	return float(unit.status_index.duration(status.id,field == Field.SHORTEST)) / BattleState.HZ
 
 func describe() -> String:
 	if field >= Field.ENERGY_PAID: return String(Field.keys()[field]).to_lower().replace("_"," ")
 	var name := "caster " if caster else "target "
+	if subject >= 0: name = ["owner ","event actor ","event target ","status source ","original target "][subject]
 	if status: name += status.title + " "
 	return name + String(Field.keys()[field]).to_lower().replace("_"," ")

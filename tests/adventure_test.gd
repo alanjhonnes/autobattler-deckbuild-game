@@ -38,6 +38,14 @@ func run(t) -> bool:
 			t.check(Store.write(path,run_state.serialize()), "write autosave")
 			var restored := Run.new(setup)
 			t.check(restored.restore(Store.read(path)) and restored.completed == i+1 and restored.xp == run_state.xp,"resume exactly once")
+			if i == 3:
+				var invalid := restored.serialize()
+				var entry: Dictionary = invalid.resources[String(front.definition.instance_id)]
+				entry.cooldowns[front.loadout.slots[0].binding_id] = -1
+				t.check(not restored.restore(invalid) and restored.completed == 4,"bad timer leaves Adventure checkpoint intact")
+				invalid = restored.serialize()
+				invalid.resources[String(front.definition.instance_id)].energy = NAN
+				t.check(not restored.restore(invalid),"Adventure rejects nonfinite energy")
 			run_state = restored
 		if run_state.at_camp:
 			camps.append(i+1)

@@ -6,6 +6,9 @@ func listens_to(_hook: CombatReaction.Hook) -> bool:
 
 @export var interval := 1.0
 
+func due(elapsed: int) -> bool:
+	return elapsed % maxi(1,BattleState.ticks(interval)) == 0
+
 func tick(context: EffectContext, status: StatusInstance) -> void:
 	var ticks := maxi(1, BattleState.ticks(interval))
 	if status.elapsed % ticks == 0:

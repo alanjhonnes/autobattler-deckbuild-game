@@ -1,7 +1,8 @@
 class_name StatusInstance
 extends RefCounted
 
-enum EndReason { ACTIVE, EXPIRED, REMOVED, REPLACED, CONSUMED, DEATH, CLEANUP }
+enum EndReason { ACTIVE, EXPIRED, REMOVED, REPLACED, CONSUMED, DEATH, CLEANUP, DEPLETED, CLEANSED }
+var end_notified := false
 var end_reason := EndReason.ACTIVE
 var version := 0
 var binding_id: StringName

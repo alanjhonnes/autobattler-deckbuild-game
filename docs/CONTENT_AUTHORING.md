@@ -191,15 +191,36 @@ Give [MultiHitEffect](../combat/effects/multi_hit_effect.gd) a count from 1 thro
 
 Payment and empowerment use occur once at start. One action owns all hit results and earns at most one normal completion, cooldown, refund and adrenaline award. Repeated strikes share an activation ID. Nesting repeat wrappers is invalid.
 
+#### Choosing a stacking policy
+
+Set `StatusDefinition.stacking`. The default settings preserve existing skills. Use ordinary `REFRESH` for stances and empowerments. Use independent timed stacks for ailment operations such as duplication and conversion.
+
+| Setting | When the same status is present |
+| --- | --- |
+| `UNIQUE` | Ignore the duplicate. |
+| `REFRESH` | Use the incoming potency, source and duration. |
+| `REPLACE_WEAKER` | Refresh only for higher potency or equal potency with a longer duration than the remaining timer. An untimed status wins a duration tie against any finite timer. |
+| `EXTEND_DURATION` | Add time to the remaining duration. Keep the original potency, source and next scheduled tick. Requires a timed status. |
+| `ADD_POTENCY` | Sum the potency, keep the longer of the remaining and incoming durations, and preserve the original source and tick schedule. |
+| `INDEPENDENT` | Create a stack with its own timer. Set `max_stacks` and `at_limit` to control what happens at the limit. |
+
+For either merge policy, set `max_potency` and `max_duration` (seconds) independently. Zero means no authored limit. Both caps apply from the first application. A positive duration cap bounds an otherwise untimed Add Potency effect. Use a behavior that reads potency, such as absorption or periodic damage. A flat stat modifier contributes once per instance regardless of potency.
+
+If Hero A’s Burn deals 10 damage per second with 3 seconds left and Hero B applies 6 damage per second for 4 seconds, Extend Duration yields 10 per second for 7 seconds. Add Potency yields 16 per second for 4 seconds before caps. Hero B receives application credit. Hero A keeps periodic damage, kill credit and the original skill and rank snapshot.
+
+Accepted repeat applications on a single instance and oldest-stack refreshes emit one `STATUS_APPLIED` with `refreshed = true`. This includes merges already at both caps. They do not end the status. Set `preserve_on_refresh` on rules whose cooldown and use count should survive. Rejected attempts grant no application rewards.
+
+For independent stacks, `at_limit = REJECT` is the default. Set `at_limit = REFRESH_OLDEST` with a positive `max_stacks` to rotate stacks. At the authored limit, the earliest application takes the incoming potency, duration and owner, restarts its periodic schedule and becomes newest. Given A, B, C in order, the first refresh yields B, C, A. The next refresh selects B, and a cleanse immediately after that removes B first. Conversion and duplication always require a free destination slot.
+
 #### Stack limits and expiry
 
 Set `StatusDefinition.max_stacks` on an independent status to limit how many stacks of that status a recipient can hold across all sources. Zero leaves the following simulation limits in force.
 
 - One `ApplyStatusEffect` can apply up to 256 stacks per resolution. Larger authored bases fail validation. Larger calculated counts are capped.
 - One recipient can hold 512 independent stacks across all statuses.
-- All combatants share a budget of 4,096 new independent stacks per simulation tick. Removing a stack frees a slot on its recipient, but does not refund that tick’s budget.
+- All combatants share a budget of 4,096 independent applications, including oldest-stack refreshes, per simulation tick. Removing a stack frees a slot on its recipient, but does not refund that tick’s budget.
 
-Extra stacks are rejected without triggering `STATUS_APPLIED`. Conversion checks destination capacity before spending a source stack. Timed statuses last at least one tick for any positive duration. A final damage tick still fires, but duplication skips a stack with no time remaining.
+Applications beyond simulation safety limits are rejected without triggering `STATUS_APPLIED`. Conversion checks destination capacity before spending a source stack. Timed statuses last at least one tick for any positive duration. A final damage tick still fires, but duplication skips a stack with no time remaining.
 
 #### Ailment changes
 
@@ -228,6 +249,37 @@ Attach these hooks to TriggeredReaction. Use the TARGET side for defensive react
 | KILL | One fatal transition attributed to its known source. An absent previous enemy receives no credit. |
 
 DAMAGE_TAKEN and BLOCK cannot use once_per_action. Use a cooldown or activation limit to restrict them. A crossing below 50% fires on 50 → 49 HP out of 100, stays quiet at 49 → 40, and can fire again after healing to 50. The simulator completes reactions before the next strike. Use EVENT_AMOUNT for the actual HP change, including capped lethal damage.
+
+#### When a status ends
+
+Use `STATUS_ENDED` with `side = TARGET` for reactions on the holder. Set `self_end_only` on a status to react only to its own departure. Leave it off to observe other statuses on the holder too. Select a status to filter by ID. An empty `end_reasons` list accepts all five reasons.
+
+| Reason | Example |
+| --- | --- |
+| EXPIRED | The timer runs out after its final tick. |
+| CONSUMED | A hit spends Mark, a skill spends an ailment stack or an empowerment spends its final use. |
+| DEPLETED | Guard absorbs damage and is spent. |
+| CLEANSED | Cleanse removes a stack. |
+| REPLACED | A different stance takes over. |
+
+Each removed instance fires once. Its rules run first, followed by the holder’s remaining listeners. They see the status already removed. Guard and Mark update stats immediately. Their end reactions run after the hit commits and before the next strike. A counterattack can stop later strikes. Refresh, partial uses, death, cleanup and checkpoint restoration produce no general end event.
+
+The dedicated stance hooks and the empowerment hook still fire independently. For a two-use empowerment, expect two `EMPOWERMENT_CONSUMED` events and one `STATUS_ENDED` if both uses are spent.
+
+#### Conditions on reactions
+
+Set `TriggeredReaction.condition` to a `CombatCondition`. The existing event filters and this condition must all pass before the rule spends a use or starts its cooldown. Conditions read live values when the listener runs. Keep per-hit snapshots for on-hit branches.
+
+For example, give a defensive passive `DAMAGE_TAKEN`, side TARGET and recipient OWNER. Set the condition to ALL with two comparisons.
+
+- Choose OWNER and HP_RATIO below 0.4.
+- Choose ACTOR and STACKS of Poison at least 3.
+
+The passive can then grant Guard when the injured hero has less than 40% health and the attacker has three or more Poison stacks.
+
+Each input can select the listener owner, event actor, event target, status source or original action target. The status source comes from the listening status, or from the event’s status for a passive. Without an action the original target defaults to the event target. Default subjects retain the caster flag. Paid costs and event amounts belong to the action or event and use the default subject.
+
+A missing source cannot satisfy a comparison, even inside NOT. A separate branch in ANY can still match. Explicit subjects are only available to trigger conditions.
 
 ### Conditional effects on a hit
 

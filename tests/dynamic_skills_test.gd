@@ -9,6 +9,9 @@ const Side = TriggeredReaction.Side
 const Basic = preload("res://content/skills/basic_attack.tres")
 
 func run(t) -> bool:
+	_end_events(t)
+	_trigger_roles(t)
+	_checkpoint_guards(t)
 	_lethal_transitions(t)
 	_stack_safety(t)
 	_all_anchor(t)
@@ -416,6 +419,169 @@ func _queue_and_save(t) -> void:
 	var resumed := BattleState.new(restored.current())
 	restored.apply_resources(resumed)
 	t.check(resumed.units[0].loadout.slots[0].work_remaining == work,"checkpoint preserves dynamic fractional recharge")
+
+const End = StatusInstance.EndReason
+const Role = TriggeredReaction.Role
+
+func _end_events(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var ctx := EffectContext.new(0,hero,foe,null,sim.events)
+	var guard := preload("res://content/statuses/guard.tres").duplicate() as StatusDefinition
+	var rule := TriggeredReaction.new()
+	rule.key = &"retaliation"
+	rule.trigger = Hook.STATUS_ENDED
+	rule.side = Side.TARGET
+	rule.self_end_only = true
+	rule.end_reasons = [End.DEPLETED]
+	rule.recipient = Role.ACTOR
+	rule.effects = [IndirectDamageEffect.new()]
+	guard.reactions = [rule]
+	var barrier := foe.apply_status(guard,1,3).instance
+	var heal := HealEffect.new()
+	heal.amount = 1
+	var passive := _listen(foe,Hook.STATUS_ENDED,Side.TARGET,heal)
+	passive.rule.end_reasons = [End.DEPLETED]
+	hero.health = 1
+	var strikes := MultiHitEffect.new()
+	strikes.strike = DamageEffect.new()
+	strikes.resolve(ctx)
+	t.check(hero.health == 0 and foe.health == 144,"retaliation follows committed damage and cancels the second hit")
+	ctx.status_ended(foe,barrier)
+	t.check(barrier.triggers[0].activations == 1 and passive.activations == 1,"removed and remaining listeners each fire once")
+	sim = t.duel(Basic)
+	hero = sim.state.units[0]
+	foe = sim.state.units[1]
+	ctx = EffectContext.new(0,hero,foe,null,sim.events)
+	passive = _listen(foe,Hook.STATUS_ENDED,Side.EITHER,heal)
+	passive.rule.end_reasons = [End.CLEANSED]
+	foe.apply_status(F.Bleed,0)
+	foe.apply_status(F.Bleed,0)
+	ctx.cleanse(2)
+	t.check(passive.activations == 2,"one cleanse event per removed instance")
+	var mark := StatusDefinition.flag(&"marked")
+	foe.apply_status(mark,0)
+	ctx.hit(3,1,mark.id)
+	t.check(passive.activations == 2,"consumption excluded by cleanse filter")
+	passive.rule.end_reasons = [End.CONSUMED]
+	foe.apply_status(mark,0)
+	ctx.hit(3,1,mark.id)
+	t.check(passive.activations == 3,"mark consumption notifies the holder")
+	var grant := F.grant(&"boost",F.Stat.DAMAGE,1)
+	grant.uses = 2
+	hero.apply_status(grant,0)
+	var uses := _listen(hero,Hook.EMPOWERMENT_CONSUMED,Side.ACTOR,heal)
+	var ended := _listen(hero,Hook.STATUS_ENDED,Side.ACTOR,heal)
+	var action := ActiveAction.new(hero.loadout.slots[0],1,0,1)
+	var self_ctx := EffectContext.new(0,hero,hero,Basic,sim.events,action)
+	for i in 2:
+		action.modifiers = EmpowermentRuntime.preview(hero,[],false)
+		EmpowermentRuntime.consume(hero,action,self_ctx)
+		t.check(uses.activations == i+1 and ended.activations == i,"empowerment fires per use and ends on final use")
+	self_ctx.apply_status(F.adder().effects[0].status)
+	self_ctx.apply_status(F.coiled().effects[0].status)
+	t.check(ended.activations == 2,"replacing a stance emits the general end once")
+	hero.clear_temporary()
+	t.check(ended.activations == 2,"cleanup is silent")
+
+func _comparison(subject: int, field: Field, threshold: float) -> CombatCondition:
+	var gate := CombatCondition.new()
+	gate.value = _value(field)
+	gate.value.subject = subject
+	gate.threshold = threshold
+	gate.test = CombatCondition.Test.EQUAL
+	return gate
+
+func _trigger_roles(t) -> void:
+	var skill := F.spell("Wave",1,[])
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var first := sim.state.units[1]
+	var second := sim.state.units[2]
+	hero.health = 120
+	first.health = 100
+	second.health = 80
+	var action := ActiveAction.new(hero.loadout.slots[0],1,0,1)
+	var ctx := EffectContext.new(0,hero,second,skill,sim.events,action)
+	var gate := CombatCondition.new()
+	gate.test = CombatCondition.Test.ALL
+	gate.children = [_comparison(Role.OWNER,Field.HP,second.health),_comparison(Role.ACTOR,Field.HP,120),
+		_comparison(Role.TARGET,Field.HP,80),_comparison(Role.ORIGINAL_TARGET,Field.HP,100),
+		_comparison(Role.STATUS_SOURCE,Field.HP,120)]
+	var listener := _listen(second,Hook.STATUS_APPLIED,Side.TARGET)
+	listener.rule.condition = gate
+	listener.rule.cooldown = 2
+	t.check(listener.rule.validate().is_empty() and not gate.valid(),"explicit subjects are limited to trigger conditions")
+	ctx.apply_status(F.Poison,1)
+	t.check(listener.activations == 1,"secondary target, source and original target resolve separately")
+	var missing := CombatCondition.new()
+	missing.test = CombatCondition.Test.NOT
+	missing.children = [_comparison(Role.STATUS_SOURCE,Field.HP,0)]
+	var loss := _listen(second,Hook.DAMAGE_TAKEN,Side.TARGET)
+	loss.rule.cooldown = 1
+	loss.rule.condition = missing
+	ctx.indirect_damage(2)
+	t.check(loss.activations == 0 and loss.remaining == 0,"NOT cannot turn an absent source into a match or spend cooldown")
+	var any := CombatCondition.new()
+	any.test = CombatCondition.Test.ANY
+	any.children = [missing,_comparison(-1,Field.EVENT_AMOUNT,3)]
+	loss.rule.condition = any
+	ctx.indirect_damage(3)
+	t.check(loss.activations == 1 and loss.remaining == BattleState.HZ,"ANY can match an independent event amount")
+	listener.rule.condition = any
+	t.check(not listener.rule.validate().is_empty(),"application hooks cannot read a damage amount")
+
+func _checkpoint_guards(t) -> void:
+	var catalog := preload("res://content/catalog.tres").duplicate() as ContentCatalog
+	var stun := StatusDefinition.flag(&"timed_stun")
+	stun.stuns = true
+	stun.duration = 2
+	catalog.statuses = catalog.statuses.duplicate()
+	catalog.statuses.append(stun)
+	var stack := StatusInstance.new(stun,0,0,2,1).snapshot("hero")
+	var saved := {"hero":[stack]}
+	t.check(BattleState.valid_statuses(saved,catalog,["hero"]),"timed stun can be restored")
+	stack.remaining = 0
+	stack.duration = 0
+	t.check(not BattleState.valid_statuses(saved,catalog,["hero"]),"permanent stun cannot be restored")
+	var rule := TriggeredReaction.new()
+	rule.key = &"limited"
+	rule.trigger = Hook.STATUS_ENDED
+	rule.effects = [HealEffect.new()]
+	rule.activation_limit = 1
+	stun.reactions = [rule]
+	stack.duration = 120
+	stack.remaining = 120
+	stack.triggers["limited"] = [2,0]
+	t.check(not BattleState.valid_statuses(saved,catalog,["hero"]),"saved trigger cannot exceed activation limit")
+	var skill := F.spell("Rebuild",1,[])
+	skill.cooldown = 6
+	skill.cooldown_parameter.scaling = AttributeScaling.new()
+	var slot := SkillSlotState.new(skill)
+	var work := BattleState.ticks(8) + 0.5
+	t.check(slot.valid_saved_timer(work),"old timer can exceed newly tuned duration")
+	slot.work_remaining = work
+	slot.advance_cooldown(480)
+	t.check(slot.work_remaining == 0.5 and not slot.is_ready(),"partial tick survives a shorter cooldown")
+	slot.advance_cooldown(1)
+	t.check(slot.is_ready(),"cooldown finishes on original tick")
+	slot.start_cooldown()
+	t.check(slot.work_remaining == BattleState.ticks(6),"next use gets updated duration")
+	var unit := CombatantDefinition.new()
+	unit.basic_attack = Basic
+	var preset := SkillRule.new()
+	preset.skill = skill
+	unit.priorities = [preset,preset]
+	unit.copy_ids = [&"one",&"two"]
+	var member := CombatantState.new(unit,0,false)
+	var timers := {"basic":0,"copy/one":work,"copy/two":1.5}
+	t.check(SkillSlotState.valid_bindings(timers,member),"two copies accept independent fractional work")
+	timers.erase("copy/one")
+	timers["copy/three"] = work
+	t.check(not SkillSlotState.valid_bindings(timers,member),"unknown copy cannot replace a missing binding")
+	for invalid in [-1,INF,NAN,"120"]:
+		t.check(not slot.valid_saved_timer(invalid),"reject malformed cooldown")
 
 func _lethal_transitions(t) -> void:
 	var capacity := StatusDefinition.flag(&"capacity")

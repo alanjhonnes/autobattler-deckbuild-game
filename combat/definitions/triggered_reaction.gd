@@ -7,6 +7,12 @@ enum AilmentSource { UNFILTERED, CASTER, HOSTILE }
 enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIED, REFRESHED,
 	CONSUMED, ENERGY_SPENT, ADRENALINE_SPENT, OTHER_ACTIVATION, CURSED_ENEMY, WEAKER, EXPIRED,
 	REPLACED, EMPOWERED }
+const End = StatusInstance.EndReason
+const END_REASONS := [End.EXPIRED,End.CONSUMED,End.DEPLETED,End.CLEANSED,End.REPLACED]
+const AMOUNT_HOOKS := [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK,CombatReaction.Hook.KILL,CombatReaction.Hook.AILMENT_TICK,CombatReaction.Hook.HEALTH_CROSSING,CombatReaction.Hook.HIT_RESOLVED,CombatReaction.Hook.AFTER_HIT]
+@export var end_reasons: Array[StatusInstance.EndReason] = []
+@export var self_end_only := false
+@export var condition: CombatCondition
 @export var key: StringName
 @export var trigger: CombatReaction.Hook = CombatReaction.Hook.UNSET
 @export var side := Side.ACTOR
@@ -27,6 +33,10 @@ enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIE
 @export var ailment_source := AilmentSource.UNFILTERED
 
 func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, result: Variant) -> bool:
+	if trigger == CombatReaction.Hook.STATUS_ENDED:
+		if not result is StatusInstance or (self_end_only and stack != result): return false
+		if end_reasons and result.end_reason not in end_reasons: return false
+		if status and result.definition.id != status.id: return false
 	if trigger == CombatReaction.Hook.HEALTH_CROSSING:
 		var boundary: float = health_threshold * result.maximum
 		var was_below: bool = result.before < boundary
@@ -44,8 +54,8 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 		elif not ctx.opposed(): return false
 	if not required_tags.is_empty() or not excluded_tags.is_empty():
 		if not GameplayTag.matches(ctx.tags(),required_tags,excluded_tags): return false
-	for condition in conditions:
-		match condition:
+	for filter in conditions:
+		match filter:
 			Condition.LANDED:
 				if not result is HitResult or not result.landed: return false
 			Condition.DAMAGED:
@@ -81,6 +91,9 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 				if not result is StatusInstance or result.end_reason != StatusInstance.EndReason.REPLACED: return false
 			Condition.EMPOWERED:
 				if not ctx.empowered(): return false
+	if condition:
+		var event := ctx.reaction_child(result)
+		return condition.matches(ctx.actor(),ctx.target(),event,ctx.condition_roles(owner,stack,result))
 	return true
 
 func validate() -> PackedStringArray:
@@ -95,10 +108,16 @@ func validate() -> PackedStringArray:
 		errors.append("Missing trigger status")
 	if Condition.WEAKER in conditions and (effects.is_empty() or not effects[0] is ApplyStatusEffect or not effects[0].status):
 		errors.append("Strength comparison requires a status payload")
-	for condition in conditions:
-		if condition not in Condition.values(): errors.append("Unknown trigger condition")
+	if (end_reasons or self_end_only) and trigger != CombatReaction.Hook.STATUS_ENDED:
+		errors.append("End filters require STATUS_ENDED")
+	for reason in end_reasons:
+		if reason not in END_REASONS: errors.append("Invalid status end reason")
+	if condition and not condition.valid(true,trigger in AMOUNT_HOOKS,[],true):
+		errors.append("Invalid trigger condition")
+	for filter in conditions:
+		if filter not in Condition.values(): errors.append("Unknown trigger condition")
 	if once_per_action and trigger in [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK]:
 		errors.append("Damage and block rules always run per event")
 	if not is_finite(health_threshold) or health_threshold < 0 or health_threshold > 1: errors.append("Invalid health threshold")
-	errors.append_array(SkillDefinition.validate_graph(effects,trigger in [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK,CombatReaction.Hook.KILL,CombatReaction.Hook.AILMENT_TICK,CombatReaction.Hook.HEALTH_CROSSING,CombatReaction.Hook.HIT_RESOLVED,CombatReaction.Hook.AFTER_HIT]))
+	errors.append_array(SkillDefinition.validate_graph(effects,trigger in AMOUNT_HOOKS))
 	return errors

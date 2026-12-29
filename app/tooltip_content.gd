@@ -18,6 +18,8 @@ static func status_info(effect: StatusInstance, count: int, potency: int, visual
 			var interval := "second" if behavior.interval == 1 else "%s seconds" % str(behavior.interval)
 			var total := " in total" if count > 1 else ""
 			parts.append("Deals %d damage per second%s. Ticks every %s." % [potency,total,interval])
+	if data.stacking_text():
+		parts.append("Potency %d. %s" % [potency,data.stacking_text()])
 	var modifiers := data.modifier_summary(count)
 	if modifiers:
 		parts.append(modifiers)

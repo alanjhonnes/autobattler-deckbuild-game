@@ -23,12 +23,14 @@ class Listener:
 
 	func current(departing: bool) -> bool:
 		if departing: return owner.health > 0
-		if status: return status in owner.statuses and version == status.version
+		if status: return owner.status_index.contains(status) and version == status.version
 		if callback is ReactionState: return callback in owner.passive_states
 		return callback in owner.reactions
 
 func _capture(unit: CombatantState, hook: CombatReaction.Hook, listeners: Array[Listener]) -> void:
-	for status in unit.ordered_statuses():
+	var candidates := unit.status_index.listeners(hook)
+	if CombatantState.Stats.profile: CombatantState.Stats.candidates += candidates.size()
+	for status in candidates:
 		for behavior in status.definition.behaviors:
 			if behavior.listens_to(hook): listeners.append(Listener.new(unit,behavior,status))
 		for state in status.triggers:
@@ -46,12 +48,12 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 	var listeners: Array[Listener] = []
 	# Only the removed stance sees its own exit. Live passives still receive
 	# STANCE_EXPIRED separately on natural expiry.
-	var departing := hook == CombatReaction.Hook.STANCE_ENDED
-	if departing:
-		var stance := result as StatusInstance
-		for state in stance.triggers:
-			if state.rule.trigger == hook: listeners.append(Listener.new(first,state,stance))
-	else:
+	var ending := hook in [CombatReaction.Hook.STANCE_ENDED, CombatReaction.Hook.STATUS_ENDED]
+	if ending:
+		var removed := result as StatusInstance
+		for state in removed.triggers:
+			if state.rule.trigger == hook: listeners.append(Listener.new(first,state,removed))
+	if hook != CombatReaction.Hook.STANCE_ENDED:
 		_capture(first,hook,listeners)
 		if second and second != first: _capture(second,hook,listeners)
 	if listeners.is_empty(): return
@@ -59,6 +61,8 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 	for listener in listeners:
 		if _stopped: break
 		if hook == CombatReaction.Hook.HIT_ATTEMPT and not context.participants_alive(): break
+		if ending and first.health <= 0: break
+		var departing: bool = ending and listener.status == result
 		if not listener.current(departing): continue
 		var cb := listener.callback
 		var stack := listener.status

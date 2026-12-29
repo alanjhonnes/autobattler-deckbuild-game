@@ -5,6 +5,12 @@ const Modifier = preload("res://combat/definitions/stat_modifier.gd")
 
 var unit: CombatantDefinition
 var _statuses: Array[StatusInstance]
+# Optional counters for headless combat benchmarks. Leave disabled in play.
+static var profile := false
+static var sorts := 0
+static var candidates := 0
+static var resolutions := 0
+static var scans := 0
 var revision := 0
 var _cache: Dictionary[CombatStat.Type, float] = {}
 var _bases: Dictionary[CombatStat.Type, float] = {}
@@ -39,10 +45,21 @@ func invalidate() -> void:
 	revision += 1
 	_cache.clear()
 
+# Presentation tracks every visible mutation. Only evict affected stat values.
+func status_changed(data: StatusDefinition, previous: StatusDefinition = null) -> void:
+	revision += 1
+	_evict(data)
+	if previous and previous != data: _evict(previous)
+
+func _evict(data: StatusDefinition) -> void:
+	for key in data.modifiers: _cache.erase(key)
+	for entry in data.stat_modifiers: _cache.erase(entry.stat)
+
 func get_value(key: CombatStat.Type) -> float:
 	var base := base_value(key)
 	if not _cache.has(key) or _bases[key] != base:
 		_bases[key] = base
+		if profile: resolutions += 1
 		_cache[key] = _resolve(key, base, 0)
 	return _cache[key]
 

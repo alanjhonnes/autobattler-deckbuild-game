@@ -5,7 +5,10 @@ const Modifier = preload("res://combat/definitions/stat_modifier.gd")
 @export var stat_modifiers: Array[Modifier] = []
 
 enum Category { TAG, BUFF, AILMENT, CURSE, STANCE, EMPOWERMENT }
-enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
+# Append only. Existing .tres files store these as numbers.
+enum Stacking { UNIQUE, REFRESH, INDEPENDENT, REPLACE_WEAKER, EXTEND_DURATION, ADD_POTENCY }
+enum AtLimit { REJECT, REFRESH_OLDEST }
+const MAX_MERGED_VALUE := 2147483647
 @export var visual: SkillVisual
 @export var id: StringName
 @export var title: String
@@ -16,6 +19,10 @@ enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
 ## Optional gameplay limit per recipient for independently timed stacks.
 ## Zero leaves only the simulation safety limits.
 @export_range(0,512) var max_stacks := 0
+@export var at_limit := AtLimit.REJECT
+## Merge policies only. Zero leaves just the numeric safety limit.
+@export var max_potency := 0
+@export var max_duration := 0.0
 @export var duration := 0.0
 @export var priority := 0
 @export var show_synergies := false
@@ -41,6 +48,28 @@ enum Amount { NONE, POTENCY, STACK_COUNT }
 var trigger_ranks := {}
 @export var behaviors: Array[StatusBehavior] = []
 @export var modifiers: Dictionary[CombatStat.Type, float] = {}
+
+func merges() -> bool:
+	return stacking == Stacking.ADD_POTENCY or stacking == Stacking.EXTEND_DURATION
+
+func potency_limit() -> int:
+	return max_potency if max_potency else MAX_MERGED_VALUE
+
+func duration_limit() -> int:
+	return BattleState.ticks(max_duration) if max_duration else MAX_MERGED_VALUE
+
+func stacking_text() -> String:
+	var parts := PackedStringArray()
+	match stacking:
+		Stacking.REPLACE_WEAKER: parts.append("Higher potency wins. Ties keep the longer duration.")
+		Stacking.EXTEND_DURATION: parts.append("Adds duration. Keeps potency and the original caster.")
+		Stacking.ADD_POTENCY: parts.append("Adds potency. Keeps the longer duration and the original caster.")
+		Stacking.INDEPENDENT:
+			if max_stacks: parts.append("Up to %d stacks." % max_stacks)
+			if at_limit == AtLimit.REFRESH_OLDEST: parts.append("At the limit, refreshes the oldest stack with the new application.")
+	if max_potency: parts.append("Maximum potency %d." % max_potency)
+	if max_duration: parts.append("Maximum duration %ss." % max_duration)
+	return " ".join(parts)
 
 func modifier_summary(stacks := 1) -> String:
 	var parts := PackedStringArray()
@@ -81,6 +110,13 @@ func validate() -> PackedStringArray:
 	if category == Category.EMPOWERMENT and not self is EmpowermentDefinition: errors.append("Expected empowerment definition")
 	if max_stacks < 0 or max_stacks > CombatantState.MAX_INDEPENDENT_STACKS or (max_stacks and stacking != Stacking.INDEPENDENT):
 		errors.append("Invalid independent stack limit")
+	if at_limit not in AtLimit.values() or (at_limit == AtLimit.REFRESH_OLDEST and (stacking != Stacking.INDEPENDENT or max_stacks <= 0)):
+		errors.append("Refresh oldest needs a positive independent stack limit")
+	if max_potency < 0 or max_potency > MAX_MERGED_VALUE or not is_finite(max_duration) or max_duration < 0 or max_duration > float(MAX_MERGED_VALUE)/BattleState.HZ:
+		errors.append("Invalid merge limit")
+	if not merges() and (max_potency or max_duration): errors.append("Merge limits require a merge policy")
+	if stacking == Stacking.EXTEND_DURATION and duration <= 0: errors.append("Extending requires a timed status")
+	if category == Category.EMPOWERMENT and stacking != Stacking.REFRESH: errors.append("Empowerments require refresh stacking")
 	if category == Category.STANCE and (duration <= 0 or stacking != Stacking.REFRESH):
 		errors.append("Stances require a positive duration and refresh stacking")
 	if category < 0 or category >= Category.size(): errors.append("unknown status category")

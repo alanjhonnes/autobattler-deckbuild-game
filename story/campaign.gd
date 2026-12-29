@@ -264,24 +264,19 @@ func _lock() -> void:
 	data.attempt += 1
 	data.group = Region.lineup(data.site,data.wave,randi(),data.mission)
 
-func encounter() -> EncounterDefinition:
-	var site := current_mission()
-	var fight := EncounterDefinition.new()
-	fight.id = StringName("story/%s/%d" % [data.site,data.attempt])
-	fight.block_seed = String(fight.id)
-	fight.title = site.name
-	fight.enemy_level = site.level
-	for id in data.active:
-		fight.party.append(templates[data.heroes[id].job])
+# Use the same acquisition order when validating duplicate skill bindings.
+func _build_party(fight: EncounterDefinition, saved: Dictionary) -> void:
+	for id in saved.active:
+		fight.party.append(templates[saved.heroes[id].job])
 	var setup := Setup.new(fight)
 	fight.party.clear()
 	fight.loadout = LoadoutPolicy.new()
 	fight.loadout.active_slots = ACTIVE_SLOTS
-	for i in data.active.size():
-		var id: String = data.active[i]
-		var hero: Dictionary = data.heroes[id]
+	for i in saved.active.size():
+		var id: String = saved.active[i]
+		var hero: Dictionary = saved.heroes[id]
 		var key := setup.formation[i]
-		setup.builds[key] = build_for(id)
+		setup.builds[key] = _build_for(hero)
 		if not hero.passive:
 			setup.passive_slots.erase(key)
 		setup.bars[key].clear()
@@ -294,6 +289,15 @@ func encounter() -> EncounterDefinition:
 		unit.instance_id = StringName(id)
 		unit.title = hero.job if id == HERO else id
 		fight.party.append(unit)
+
+func encounter() -> EncounterDefinition:
+	var site := current_mission()
+	var fight := EncounterDefinition.new()
+	fight.id = StringName("story/%s/%d" % [data.site,data.attempt])
+	fight.block_seed = String(fight.id)
+	fight.title = site.name
+	fight.enemy_level = site.level
+	_build_party(fight,data)
 	for kind in data.group:
 		var enemy := Region.ENEMIES[kind].duplicate() as CombatantDefinition
 		enemy.title = site.get("titles",{}).get(kind,enemy.title)
@@ -449,15 +453,9 @@ func valid(d: Dictionary) -> bool:
 	if d.group != Region.lineup(d.site,d.wave,0,mission) and d.group != Region.lineup(d.site,d.wave,1,mission):
 		return false
 	for id in d.active:
-		if not d.heroes.has(id) or d.active.count(id) != 1:
-			return false
-		if d.wave > 0:
-			var vitals = d.vitals.get(id)
-			if not vitals is Dictionary or not vitals.get("timers") is Dictionary:
-				return false
-			if not _count(vitals.get("hp")) or not _count(vitals.get("adrenaline")) or typeof(vitals.get("energy")) not in [TYPE_INT,TYPE_FLOAT]:
-				return false
-			for time in vitals.timers.values():
-				if typeof(time) not in [TYPE_INT,TYPE_FLOAT]:
-					return false
-	return true
+		if not d.heroes.has(id) or d.active.count(id) != 1: return false
+	if d.wave > 0:
+		var fight := EncounterDefinition.new()
+		_build_party(fight,d)
+		return BattleState.valid_party_resources(fight,Setup.CATALOG,d.get("statuses",{}),d.vitals,"timers",false)
+	return d.vitals.is_empty()

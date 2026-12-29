@@ -16,7 +16,7 @@ static func resolve(context: EffectContext, target: CombatantState, result: HitR
 	# Use a snapshot because mitigation can consume a status.
 	for status in target.ordered_statuses():
 		for behavior in status.definition.behaviors:
-			if status not in target.statuses: break
+			if not target.status_index.contains(status): break
 			var remaining := maxi(0, result.raw_damage() - result.blocked)
 			result.blocked += clampi(behavior.mitigate(context, status, result, remaining), 0, remaining)
 

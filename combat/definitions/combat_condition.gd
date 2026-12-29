@@ -8,25 +8,40 @@ enum Test { AT_LEAST, ABOVE, AT_MOST, BELOW, EQUAL, ALL, ANY, NOT }
 ## Resource avoids a self-referencing typed array in the script default.
 @export var children: Array[Resource] = []
 
-func valid(action_allowed := false, event_allowed := false, path: Array = []) -> bool:
+func valid(action_allowed := false, event_allowed := false, path: Array = [], roles_allowed := false) -> bool:
 	if self in path or test not in Test.values(): return false
 	if test < Test.ALL:
-		return children.is_empty() and is_finite(threshold) and value and value.valid(action_allowed,event_allowed)
+		return children.is_empty() and is_finite(threshold) and value and value.valid(action_allowed,event_allowed,roles_allowed)
 	if children.is_empty() or (test == Test.NOT and children.size() != 1): return false
 	for child in children:
-		if not child is CombatCondition or not child.valid(action_allowed,event_allowed,path + [self]): return false
+		if not child is CombatCondition or not child.valid(action_allowed,event_allowed,path + [self],roles_allowed): return false
 	return true
 
 func snapshot(ctx: EffectContext) -> void:
 	if value: ctx.strike_values[value] = value.read(ctx.actor(),ctx.target(),ctx)
 	for child in children: child.snapshot(ctx)
 
-func matches(actor: CombatantState, target: CombatantState, ctx: EffectContext = null) -> bool:
-	if test == Test.NOT: return not children[0].matches(actor,target,ctx)
+func matches(actor: CombatantState, target: CombatantState, ctx: EffectContext = null, roles: Dictionary = {}) -> bool:
+	return _evaluate(actor,target,ctx,roles) == true
+
+# null means unavailable. Negation must not turn a missing subject into a match.
+func _evaluate(actor: CombatantState, target: CombatantState, ctx: EffectContext, roles: Dictionary) -> Variant:
+	if test == Test.NOT:
+		var result: Variant = children[0]._evaluate(actor,target,ctx,roles)
+		return null if result == null else not result
 	if test in [Test.ALL,Test.ANY]:
+		var missing := false
 		for child in children:
-			if child.matches(actor,target,ctx) == (test == Test.ANY): return test == Test.ANY
-		return test == Test.ALL
+			var result: Variant = child._evaluate(actor,target,ctx,roles)
+			if result == null: missing = true
+			elif result == (test == Test.ANY): return result
+		return null if missing else test == Test.ALL
+	if value.subject != -1:
+		actor = roles.get(value.subject)
+		if not actor: return null
+		target = actor
+	if value.field in [CombatValue.Field.ENERGY_PAID,CombatValue.Field.ADRENALINE_PAID] and (not ctx or not ctx.action):
+		return null
 	var amount := value.read(actor,target,ctx)
 	match test:
 		Test.AT_LEAST: return amount >= threshold

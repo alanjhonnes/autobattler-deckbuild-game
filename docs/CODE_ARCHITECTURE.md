@@ -92,6 +92,17 @@ Aegis mitigation precedes Guard, which is consumed on the next damaging direct h
 
 [ReactionDispatcher](../combat/simulation/reaction_dispatcher.gd) captures listeners for both participants before the first callback of each phase. Removal and refresh invalidate pending listeners. Status priority and application order precede equipped passive rules and registered callbacks. A synchronous chain skips its active ancestors and stops dispatch at depth 32 or 256 executions. Scheduled ticks start new chains. Action completion runs once after all recipients and before cooldown/aftercast completion. Buff application returns whether an application succeeded or refreshed. Registration order is deterministic and nested dispatch is bounded. Stance exclusivity is enforced when CombatantState applies a status.
 
+### Status indexes and invalidation
+
+[CombatantState](../combat/simulation/combatant_state.gd) updates the canonical application order and a private [status index](../combat/simulation/status_index.gd) before notifying listeners. Indexes live only for the current encounter. Restore rebuilds them from instances in saved order. Rotation removes the old entry, assigns a new sequence number and appends the refreshed instance. The version check invalidates stale listeners while the instance remains live.
+
+- Use `count`, `contains` and `first` for direct lookups. Use `matching` or `in_category` to work with a copy. Hit snapshots copy counts. Shortest and longest timer queries scan only the matching bucket because timers change every tick.
+- Ordered iteration and hook candidate lists return read-only snapshots. A mutation discards cached snapshots without changing an outer iteration. Hook buckets store instances. Dispatch reads their current rules and captures the version before callbacks. Custom behaviors still run their live subscription check. Prepared definitions are treated as immutable.
+- Stat changes evict keys from both the old and new modifier sets. Presentation revisions advance even for a status without modifiers. Resource caps update before callbacks. Full restore and cleanup invalidate every key.
+- `StatusApplicationResult.outcome` distinguishes rejection, creation, refresh, merge and rotation. Merges preserve source metadata and update the existing timer. The event actor remains the incoming caster. Save validation checks merge caps, extension ticks and order.
+
+See the [stacking guide](CONTENT_AUTHORING.md#choosing-a-stacking-policy) for authoring rules and the [combat benchmark report](COMBAT_BENCHMARK.md) for measurements and limits. Run `godot --headless --path . --script tools/combat_benchmark.gd -- --verify` to compare the eight event and state signatures.
+
 ### Empowerment and reaction state
 
 [EmpowermentDefinition](../combat/definitions/empowerment_definition.gd) specializes StatusDefinition with a distinct category and refresh stacking. [EmpowermentRuntime](../combat/simulation/empowerment_runtime.gd) matches scope and tags, previews all matching bonuses, then spends one use of each matched version after payment. A grant refreshed by another callback cannot lose a use to an older snapshot. A cast keeps its captured modifiers through expiry. Triggered effects and periodic ticks run independently of the next-action bonuses.
@@ -145,6 +156,14 @@ Main supplies an Adventure session to Battle. Adventure owns the starting setup,
 Camp restores resources through fresh combat-state initialization. Party effects follow the saved status lifecycle. Enemy state is local to each fight. Recap/travel do not advance combat timers. BattleSimulation.advance returns unused time so a slow frame can cross result/travel phases without losing time. Pause/menu suspension stop those clocks. Defeat/final victory close the route; restart uses its initial snapshot.
 
 Party setup uses schema version 3. Each profession selection stores a primary ID independently of the original hero key. Version 2 parties derive primaries from their original hero definitions and gain the new reserve skills. Run envelopes remain version 2 and accept either nested party version. Restore rejects any change of primary between departure and checkpoint. The default path is user://practice_party_v2.json and its .run companion. Version 1 is unsupported, and old files remain outside the new loading/writing paths. Restore validates candidates before replacing live state. SaveStore writes a temporary file, verifies it, backs up a valid previous file and renames. Menu tests use isolated paths.
+
+### Combat checkpoint validation
+
+Adventure and Story reconstruct the party and its saved statuses in a temporary battle before checking resource caps and each hero’s skill bindings. Expedition allows skills to move between heroes and keeps timers for reserve copies. It validates those timers against the owned copies and basic attacks against hero IDs. An invalid checkpoint fails before replacing live state.
+
+All three modes store remaining cooldown work in ticks, including fractional recharge. A build change preserves the current timer. The next use calculates a fresh duration at action end. Reject negative, nonfinite and unsafe numeric values. Enforce fixed durations and explicit formula maxima. Saves do not store historical ranks, so the current tuned duration cannot bound a scaled timer. Uncapped formulas have the same limitation.
+
+Status checks cover stack limits, identity, sources, durations, extensions, rank snapshots, reaction counters and empowerment uses. A stun or stance must have positive duration. Restoring the snapshot runs no application or removal reactions.
 
 ## Inspection controls
 

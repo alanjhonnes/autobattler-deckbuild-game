@@ -224,24 +224,31 @@ func _finish_defeats(first_event: int) -> void:
 
 
 func _tick_statuses(unit: CombatantState) -> void:
+	if unit.statuses.is_empty(): return
 	for status in unit.ordered_statuses():
-		if status not in unit.statuses: continue
+		if not unit.status_index.contains(status): continue
 		status.elapsed += 1
 		if status.timed: status.remaining -= 1
+		# Most periodic stacks have no work between scheduled ticks.
+		if not (status.timed and status.remaining <= 0):
+			var behaviors := status.definition.behaviors
+			if behaviors.is_empty(): continue
+			if behaviors.size() == 1 and behaviors[0].get_script() == preload("res://combat/effects/periodic_damage_behavior.gd"):
+				if not (behaviors[0] as PeriodicDamageBehavior).due(status.elapsed): continue
 		# A prior enemy or benched caster has no slot in this encounter.
 		var source := state.units[status.source_id] if status.source_id >= 0 else unit
 		var first_event := events.size()
 		var version := status.version
 		var context := EffectContext.new(state.tick, source, unit, null, events)
 		for behavior in status.definition.behaviors:
-			if status not in unit.statuses or status.version != version: break
+			if not unit.status_index.contains(status) or status.version != version: break
 			behavior.tick(context, status)
 			if unit.health <= 0:
 				_check_end(unit, status.source_id)
 				return
-		if status.version == version and status.timed and status.remaining <= 0 and status in unit.statuses:
+		if status.version == version and status.timed and status.remaining <= 0 and unit.status_index.contains(status):
 			unit.remove_instance(status,StatusInstance.EndReason.EXPIRED)
-			unit.notify(CombatReaction.Hook.STATUS_ENDED,context,status)
+			context.status_ended(unit,status)
 			if status.definition.category == StatusDefinition.Category.STANCE:
 				unit.notify(CombatReaction.Hook.STANCE_ENDED, context, status)
 				unit.notify(CombatReaction.Hook.STANCE_EXPIRED, context, status)

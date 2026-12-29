@@ -45,6 +45,12 @@ func run(t) -> bool:
 	t.check(restored.party.fallen == ["Warrior"],"revival survives rewards, recruitment and reload")
 	t.check(restored.party.active.size()==3 and restored.party.setup.formation.size()==7,"unlimited reserves")
 	var setup := restored.party.setup
+	var invalid := restored.party.serialize().duplicate(true)
+	invalid.timers["basic/Warrior"] = -1
+	t.check(not restored.party.restore(invalid) and restored.party.setup == setup,"bad timer leaves Expedition roster intact")
+	invalid = restored.party.serialize().duplicate(true)
+	invalid.hp.Warrior[1] = NAN
+	t.check(not restored.party.restore(invalid),"Expedition rejects nonfinite energy")
 	var source: String = setup.formation[1]
 	var copy: StringName = setup.bars[source][0]
 	restored.party.timers["copy/"+String(copy)] = 7.5

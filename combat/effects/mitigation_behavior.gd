@@ -13,7 +13,7 @@ func mitigate(context: EffectContext, status: StatusInstance, result: HitResult,
 		if remaining <= 0: return 0
 		result.guard_blocked += blocked
 		result.guard_used = true
-		context.remove_status(status)
+		context.remove_status(status,StatusInstance.EndReason.DEPLETED)
 	else:
 		result.protection_source = status.source_id
 	result.mitigations.append({"status_id": status.definition.id, "status_title": status.definition.title, "consumed": consume, "source_id": status.source_id, "amount": blocked})

@@ -137,6 +137,17 @@ func _vault(t) -> void:
 		var state := BattleState.new(game.encounter())
 		state.outcome = "Victory" if i==0 else "Defeat"
 		game.resolve(game.data.attempt,state)
+		if i == 0:
+			t.check(game.valid(game.data),"valid Vault checkpoint")
+			var invalid := game.data.duplicate(true)
+			invalid.vitals.Hero.timers.basic = -1
+			t.check(not game.valid(invalid),"Story rejects negative timer")
+			invalid = game.data.duplicate(true)
+			invalid.vitals.Hero.energy = INF
+			t.check(not game.valid(invalid),"Story rejects nonfinite energy")
+			invalid = game.data.duplicate(true)
+			invalid.vitals.Hero.timers["copy/unknown"] = 2.5
+			t.check(not game.valid(invalid),"Story rejects invalid binding")
 	t.check(game.data.gold==10 and game.data.heroes.Hero.xp==22 and not game.completed("road","vault"),"vault defeat keeps only earned rewards")
 	game._recruit("Mira")
 	game._recruit("Rowan")

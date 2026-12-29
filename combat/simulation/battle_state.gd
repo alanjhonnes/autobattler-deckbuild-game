@@ -87,15 +87,40 @@ static func _definitions(catalog: ContentCatalog) -> Dictionary:
 static func _whole(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(value) and value >= 0 and value == int(value)
 
+static func valid_vitals(hp: Variant, energy: Variant, adrenaline: Variant, stats: CombatantState.Stats = null) -> bool:
+	if not _whole(hp) or not _whole(adrenaline): return false
+	if typeof(energy) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(energy) or energy < 0: return false
+	return not stats or (hp <= stats.max_health and energy <= stats.max_energy and adrenaline <= stats.max_adrenaline)
+
+# Both fixed-roster formats restore into a temporary battle so status modifiers
+# participate in resource caps. Call after validating the status snapshots.
+static func valid_party_resources(fight: EncounterDefinition, catalog: ContentCatalog, saved: Dictionary, resources: Dictionary, timer_key: String, allow_fallen: bool) -> bool:
+	if resources.size() != fight.party.size(): return false
+	var candidate := BattleState.new(fight)
+	candidate.restore_statuses(saved,catalog)
+	var alive := false
+	for i in candidate.party_size:
+		var unit := candidate.units[i]
+		var hero = resources.get(String(unit.definition.instance_id))
+		if not hero is Dictionary or not valid_vitals(hero.get("hp"),hero.get("energy"),hero.get("adrenaline"),unit.stats): return false
+		if not allow_fallen and hero.hp == 0: return false
+		alive = alive or hero.hp > 0
+		if not SkillSlotState.valid_bindings(hero.get(timer_key),unit): return false
+	return alive
+
 static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Array) -> bool:
 	if not saved is Dictionary:
 		return false
 	var definitions := _definitions(catalog)
+	var attributes := {}
+	for profession in catalog.professions:
+		for attribute in profession.attributes: attributes[String(attribute)] = true
 	for hero in saved:
 		if hero not in heroes or not saved[hero] is Array:
 			return false
 		var order := 0
 		var counts := {}
+		var has_stance := false
 		var independent := 0
 		for effect in saved[hero]:
 			if not effect is Dictionary or not effect.get("id") is String or effect.id not in definitions:
@@ -107,8 +132,15 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 			var ranks = effect.get("trigger_ranks",{})
 			if not ranks is Dictionary: return false
 			for key in ranks:
-				if typeof(key) not in [TYPE_STRING,TYPE_STRING_NAME] or not _whole(ranks[key]): return false
-			if definition.stacking == StatusDefinition.Stacking.INDEPENDENT:
+				if typeof(key) not in [TYPE_STRING,TYPE_STRING_NAME] or not attributes.has(key) or not _whole(ranks[key]): return false
+				if catalog.progression and ranks[key] > catalog.progression.prices.size(): return false
+			if definition.category == StatusDefinition.Category.STANCE:
+				if has_stance: return false
+				has_stance = true
+			if definition.stacking != StatusDefinition.Stacking.INDEPENDENT:
+				if counts.has(effect.id): return false
+				counts[effect.id] = 1
+			else:
 				independent += 1
 				if independent > CombatantState.MAX_INDEPENDENT_STACKS: return false
 				counts[effect.id] = counts.get(effect.id,0) + 1
@@ -121,6 +153,7 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				for value in counters:
 					if not _whole(value): return false
 				var rule: TriggeredReaction = rules[key]
+				if counters[0] == 0 and counters[1] > 0: return false
 				if counters[1] > BattleState.ticks(rule.cooldown) or (rule.activation_limit and counters[0] > rule.activation_limit): return false
 			if definition is EmpowermentDefinition:
 				if not _whole(effect.get("uses")) or effect.uses < 1 or effect.uses > definition.uses: return false
@@ -134,11 +167,16 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 					if bonus[0] == EmpowermentModifier.Stat.ENERGY_REFUND and (bonus[2] <= 0 or bonus[2] > 1): return false
 			for key in ["potency","elapsed","remaining","duration","order"]:
 				var value = effect.get(key)
-				if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or value < 0 or value != int(value):
+				if not _whole(value):
 					return false
+			if effect.duration == 0 and (definition.stuns or definition.category == StatusDefinition.Category.STANCE): return false
 			var extra = effect.get("extension",0)
 			if not _whole(extra) or extra > 2147483647: return false
-			if extra and (definition.category != StatusDefinition.Category.AILMENT or effect.duration <= 0): return false
+			var extends_timer := definition.stacking == StatusDefinition.Stacking.EXTEND_DURATION
+			if (extends_timer or definition.max_duration > 0) and effect.duration == 0: return false
+			if extra and (effect.duration <= 0 or (not extends_timer and definition.category != StatusDefinition.Category.AILMENT)): return false
+			if definition.merges():
+				if effect.potency > definition.potency_limit() or effect.duration + extra > definition.duration_limit(): return false
 			if effect.order <= order or effect.remaining > effect.duration + extra or (effect.duration > 0 and effect.remaining == 0):
 				return false
 			order = int(effect.order)

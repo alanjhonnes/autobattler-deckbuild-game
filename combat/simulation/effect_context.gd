@@ -115,6 +115,7 @@ func reaction_child(result: Variant) -> EffectContext:
 	child._direct = false
 	child.damage = damage
 	child.last_hit = result if result is HitResult else last_hit
+	child.event_amount = _event_amount(result)
 	return child
 
 func _role(role: TriggeredReaction.Role, owner: CombatantState, stack: StatusInstance) -> CombatantState:
@@ -129,9 +130,27 @@ func _role(role: TriggeredReaction.Role, owner: CombatantState, stack: StatusIns
 			return battle.unit(stack.source_id) if battle else null
 	return owner
 
+func _event_amount(result: Variant) -> int:
+	if result is HitResult: return result.blocked if result.chance_block else result.amount
+	if result is HealthChange: return result.amount
+	return 0
+
+func _reaction_origin(stack: StatusInstance, result: Variant) -> StatusInstance:
+	if stack: return stack
+	if result is StatusApplicationResult: return result.instance
+	if result is HealthChange: return result.status
+	return result as StatusInstance
+
+func condition_roles(owner: CombatantState, stack: StatusInstance, result: Variant) -> Dictionary:
+	var origin := _reaction_origin(stack,result)
+	var roles := {}
+	for role in TriggeredReaction.Role.values():
+		roles[role] = _role(role,owner,origin)
+	if result is HealthChange and result.source_id < 0: roles[TriggeredReaction.Role.ACTOR] = null
+	return roles
+
 func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstance, result: Variant) -> EffectContext:
-	var origin := stack if stack else result as StatusInstance
-	if not origin and result is StatusApplicationResult: origin = result.instance
+	var origin := _reaction_origin(stack,result)
 	var actor := _role(rule.source,owner,origin)
 	var recipient := _role(rule.recipient,owner,origin)
 	if not actor or actor.health <= 0 or not recipient or recipient.health <= 0: return null
@@ -139,8 +158,7 @@ func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstan
 	child._direct = false
 	child.dispatcher = dispatcher
 	child.trigger_result = result
-	if result is HitResult: child.event_amount = result.blocked if result.chance_block else result.amount
-	elif result is HealthChange: child.event_amount = result.amount
+	child.event_amount = _event_amount(result)
 	child.trigger_status = stack
 	child._reaction_owner_id = owner.id
 	if not stack: child._passive = owner.loadout.passive
@@ -207,21 +225,18 @@ func opposed() -> bool:
 ## Pay the full stack cost or leave the target unchanged. Newer stacks go first.
 func consume_stacks(data: StatusDefinition, count: int) -> bool:
 	if not data or data.category != StatusDefinition.Category.AILMENT or count < 1: return false
-	var selected: Array[StatusInstance] = []
-	for i in range(_target.statuses.size() - 1, -1, -1):
-		var stack := _target.statuses[i]
-		if stack.definition.id != data.id: continue
-		selected.append(stack)
-		if selected.size() == count: break
-	if selected.size() != count: return false
+	var selected := _target.status_index.matching(data.id)
+	if selected.size() < count: return false
+	selected.reverse()
+	selected.resize(count)
 	for stack in selected:
-		remove_status(stack)
+		_target.remove_instance(stack,StatusInstance.EndReason.CONSUMED)
 	var event := _record(BattleEvent.STACKS_CONSUMED)
 	event.status_id = data.id
 	event.status_title = data.title
 	event.amount = count
 	for stack in selected:
-		_target.notify(CombatReaction.Hook.STATUS_ENDED,self,stack)
+		status_ended(_target,stack)
 	return true
 
 func retime(stack: StatusInstance, ticks: int) -> void:
@@ -233,17 +248,18 @@ func retime(stack: StatusInstance, ticks: int) -> void:
 	event.detail = "%s (%.2fs remaining)" % [stack.definition.title,float(stack.remaining)/BattleState.HZ]
 
 func spend_stack(stack: StatusInstance) -> void:
-	remove_status(stack)
+	if not _target.remove_instance(stack,StatusInstance.EndReason.CONSUMED): return
 	var event := _record(BattleEvent.STACKS_CONSUMED)
 	event.status_id = stack.definition.id
 	event.status_title = stack.definition.title
 	event.amount = 1
-	_target.notify(CombatReaction.Hook.STATUS_ENDED,self,stack)
+	status_ended(_target,stack)
 
-func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false) -> StatusApplicationResult:
-	if amount > 0 and not copy: amount = modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
-	if not status or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
-	var result := _target.apply_status(status, _actor.id, int(amount), seconds)
+func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, require_slot := false) -> StatusApplicationResult:
+	if not status or not is_finite(amount) or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
+	if amount > 0 and not copy:
+		amount = modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
+	var result := _target.apply_status(status, _actor.id, int(amount), seconds,require_slot or copy != null)
 	var kind := status.application_kind()
 	if result.applied:
 		if copy:
@@ -251,11 +267,12 @@ func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, 
 			result.instance.extension_ticks = copy.extension_ticks
 			result.instance.remaining = copy.remaining
 			result.instance.elapsed = copy.elapsed
-		result.instance.skill_id = _skill.id if _skill else (_passive.id if _passive else &"")
-		if trigger_status: result.instance.skill_id = trigger_status.skill_id
-		if action:
-			result.instance.activation_id = action.activation_id
-			if _direct: result.instance.binding_id = action.binding_id
+		if result.outcome != StatusApplicationResult.Outcome.MERGED:
+			result.instance.skill_id = _skill.id if _skill else (_passive.id if _passive else &"")
+			if trigger_status: result.instance.skill_id = trigger_status.skill_id
+			if action:
+				result.instance.activation_id = action.activation_id
+				if _direct: result.instance.binding_id = action.binding_id
 		if result.instance is EmpowermentState:
 			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
 	var event := _record(kind)
@@ -268,12 +285,11 @@ func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, 
 	event.refreshed = result.refreshed
 	if kind == BattleEvent.STATUS: event.detail = status.title
 	match status.amount_mode:
-		StatusDefinition.Amount.POTENCY: event.amount = amount
+		StatusDefinition.Amount.POTENCY: event.amount = result.instance.potency if result.applied else amount
 		StatusDefinition.Amount.STACK_COUNT:
-			for instance in _target.statuses:
-				if instance.definition.id == status.id: event.amount += 1
-	if result.instance is EmpowermentState: event.amount = result.instance.uses
+			event.amount = _target.status_index.count(status.id)
 	if result.replaced_stance:
+		status_ended(_target,result.replaced_stance)
 		_target.notify(CombatReaction.Hook.STANCE_ENDED,self,result.replaced_stance)
 	if result.applied and status.stuns: interrupt()
 	if result.applied: dispatcher.dispatch(CombatReaction.Hook.STATUS_APPLIED,self,result,_actor,_target)
@@ -321,8 +337,27 @@ func protect(reduction: int, duration: float) -> void:
 func poison(amount: int, seconds: int) -> void:
 	apply_status(preload("res://content/statuses/poison.tres"), amount, seconds)
 
-func remove_status(status: StatusInstance) -> void:
-	_target.remove_instance(status,StatusInstance.EndReason.CONSUMED)
+func status_ended(holder: CombatantState, status: StatusInstance) -> void:
+	if status.end_notified or status.end_reason not in TriggeredReaction.END_REASONS: return
+	status.end_notified = true
+	holder.notify(CombatReaction.Hook.STATUS_ENDED,self,status)
+
+# Mitigation and Mark consumption must update stats before the hit commits.
+# Their reactions may start another hit, so detach the queue before notifying.
+var _hit_removals: Array[StatusInstance] = []
+
+func remove_status(status: StatusInstance, reason := StatusInstance.EndReason.CONSUMED) -> void:
+	if not _target.remove_instance(status,reason): return
+	if reason == StatusInstance.EndReason.DEPLETED:
+		_hit_removals.append(status)
+	else:
+		status_ended(_target,status)
+
+func _flush_hit_removals() -> void:
+	if _hit_removals.is_empty(): return
+	var ended := _hit_removals
+	_hit_removals = []
+	for stack in ended: status_ended(_target,stack)
 
 func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> StatusRemovalResult:
 	var result := StatusRemovalResult.new()
@@ -331,10 +366,10 @@ func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> Statu
 	candidates.reverse()
 	for status in candidates:
 		if result.removed.size() == count: break
-		if status not in _target.statuses: continue
-		_target.remove_instance(status)
+		if not _target.status_index.contains(status): continue
+		_target.remove_instance(status,StatusInstance.EndReason.CLEANSED)
 		result.removed.append(status)
-		_target.notify(CombatReaction.Hook.STATUS_ENDED,self,status)
+		status_ended(_target,status)
 	if not result.removed.is_empty():
 		var event := _record(BattleEvent.CLEANSE)
 		event.amount = result.removed.size()
@@ -345,9 +380,7 @@ const HitResolver = preload("res://combat/simulation/hit_resolver.gd")
 
 func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> HitResult:
 	var result := HitResult.new()
-	for stack in _target.statuses:
-		var id := stack.definition.id
-		result.prior_counts[id] = result.prior_counts.get(id,0) + 1
+	result.prior_counts = _target.status_index.counts()
 	result.base = modifier(EmpowermentModifier.Stat.DAMAGE,base,dynamic)
 	result.bonus = modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus,dynamic) - result.base if bonus else 0
 	last_hit = result
@@ -361,12 +394,15 @@ func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> Hi
 		result.missed = true
 	HitResolver.resolve(self, _target, result)
 	if not participants_alive():
+		_flush_hit_removals()
 		result.landed = false
 		result.amount = 0
 		return result
 	var event := _record(BattleEvent.HIT)
 	if result.landed and not removed.is_empty():
-		_target.remove_status(removed,StatusInstance.EndReason.CONSUMED)
+		for stack in _target.status_index.matching(removed):
+			if _target.remove_instance(stack,StatusInstance.EndReason.CONSUMED):
+				_hit_removals.append(stack)
 		event.detail = removed
 	var change := _commit_health(result.amount,_actor.id,event.kind)
 	result.overkill = result.amount - change.amount
@@ -375,6 +411,7 @@ func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> Hi
 	event.capture_hit(result)
 	if _direct: action.result.hit(_target.id,result)
 	damage += result.amount
+	_flush_hit_removals()
 	if result.chance_block:
 		_target.notify(CombatReaction.Hook.BLOCK,self,result)
 	_damage_events(change)

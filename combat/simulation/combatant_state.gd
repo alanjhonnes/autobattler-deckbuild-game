@@ -36,6 +36,8 @@ var no_cooldowns := false
 var energy: float
 var adrenaline := 0
 var statuses: Array[StatusInstance] = []
+const Index = preload("res://combat/simulation/status_index.gd")
+var status_index := Index.new()
 var status_sequence := 0
 var reactions: Array[CombatReaction] = []
 var passive_states: Array[ReactionState] = []
@@ -77,44 +79,44 @@ func health_ratio() -> float:
 	return float(health) / max_health
 
 
-func has_status(id: StringName) -> bool:
-	for status in statuses:
-		if status.definition.id == id: return true
-	return false
+func has_status(identity: StringName) -> bool:
+	return status_index.count(identity) > 0
 
 func is_stunned() -> bool:
-	for status in statuses:
-		if status.definition.stuns: return true
-	return false
-
+	return status_index.stuns > 0
 
 func in_category(category: StatusDefinition.Category) -> Array[StatusInstance]:
-	var result: Array[StatusInstance] = []
-	for status in statuses:
-		if status.definition.category == category: result.append(status)
-	return result
-
+	return status_index.category(category)
 
 const MAX_INDEPENDENT_STACKS := 512
 
 func can_add_stack(data: StatusDefinition, replacing: StatusInstance = null) -> bool:
 	if data.stacking != StatusDefinition.Stacking.INDEPENDENT: return true
-	if not data.max_stacks and statuses.size() < MAX_INDEPENDENT_STACKS: return true
-	var total := 0
-	var matching := 0
-	for stack in statuses:
-		if stack == replacing or stack.definition.stacking != StatusDefinition.Stacking.INDEPENDENT: continue
-		total += 1
-		if stack.definition.id == data.id: matching += 1
+	var total := status_index.independent
+	var matching := status_index.count(data.id)
+	if replacing and status_index.contains(replacing) and replacing.definition.stacking == StatusDefinition.Stacking.INDEPENDENT:
+		total -= 1
+		if replacing.definition.id == data.id: matching -= 1
 	return total < MAX_INDEPENDENT_STACKS and (not data.max_stacks or matching < data.max_stacks)
 
-func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0) -> StatusApplicationResult:
+const Stacking = StatusDefinition.Stacking
+const Outcome = StatusApplicationResult.Outcome
+
+func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0, require_slot := false) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
 	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
-	if data.stuns and duration <= 0: return result
-	if data.stacking == StatusDefinition.Stacking.INDEPENDENT:
-		if not can_add_stack(data) or (battle and not battle.reserve_stack()): return result
+	if (data.stuns or data.stacking == Stacking.EXTEND_DURATION) and duration <= 0: return result
+	if data.merges():
+		potency = mini(potency,data.potency_limit())
+		duration = data.max_duration if duration == 0 else minf(duration,float(data.duration_limit()) / BattleState.HZ)
+	var current := status_index.first(data.id)
+	var rotate := false
+	if data.stacking == Stacking.INDEPENDENT:
+		rotate = not require_slot and data.at_limit == StatusDefinition.AtLimit.REFRESH_OLDEST and status_index.count(data.id) == data.max_stacks
+		if not rotate and not can_add_stack(data): return result
+		if battle and not battle.reserve_stack(): return result
+		if not rotate: current = null
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
 		for stance in in_category(StatusDefinition.Category.STANCE):
@@ -123,58 +125,96 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 				result.replaced_stance = stance
 			else:
 				stance.elapsed = 0
-	if data.stacking != StatusDefinition.Stacking.INDEPENDENT:
-		for existing in statuses:
-			if existing.definition.id == data.id:
-				result.instance = existing
-				if data.stacking == StatusDefinition.Stacking.UNIQUE: return result
-				if (existing is EmpowermentState) != (data is EmpowermentDefinition): return result
-				existing.definition = data
-				_generation += 1
-				existing.version = _generation
-				existing.reset_triggers(true)
-				existing.source_hero = ""
-				existing.skill_id = &""
-				existing.binding_id = &""
-				existing.activation_id = 0
-				if existing is EmpowermentState:
-					existing.replenish()
-					existing.elapsed = 0
-				existing.potency = potency
-				existing.source_id = source
-				existing.reset_duration(duration)
-				_stats_changed()
-				result.applied = true
-				result.refreshed = true
-				return result
+	if current:
+		result.instance = current
+		if data.stacking == Stacking.UNIQUE: return result
+		if (current is EmpowermentState) != (data is EmpowermentDefinition): return result
+		if data.stacking == Stacking.REPLACE_WEAKER:
+			if potency < current.potency: return result
+			if potency == current.potency and (not current.timed or (duration > 0 and BattleState.ticks(duration) <= current.remaining)): return result
+		if data.merges():
+			_merge(current,potency,BattleState.ticks(duration))
+			current.reset_triggers(true)
+			result.outcome = Outcome.MERGED
+		else:
+			_refresh(current,data,source,potency,duration,rotate)
+			result.outcome = Outcome.ROTATED if rotate else Outcome.REFRESHED
+		_generation += 1
+		current.version = _generation
+		result.applied = true
+		result.refreshed = true
+		return result
 	status_sequence += 1
 	_generation += 1
 	if data is EmpowermentDefinition:
 		result.instance = EmpowermentState.new(data,source,potency,duration,status_sequence)
 		result.instance.replenish()
 	else:
-		result.instance = StatusInstance.new(data, source, potency, duration, status_sequence)
+		result.instance = StatusInstance.new(data,source,potency,duration,status_sequence)
 	result.instance.version = _generation
 	statuses.append(result.instance)
-	_stats_changed()
+	status_index.update(result.instance,true)
+	_stats_changed(data)
+	result.outcome = Outcome.CREATED
 	result.applied = true
 	return result
 
+func _merge(stack: StatusInstance, potency: int, ticks: int) -> void:
+	# Keep the prepared definition, ownership, elapsed tick phase and application order.
+	var data := stack.definition
+	if data.stacking == Stacking.EXTEND_DURATION:
+		stack.remaining = mini(data.duration_limit(),stack.remaining + ticks)
+		stack.extension_ticks = maxi(0,stack.remaining - stack.duration_ticks)
+	else:
+		stack.potency = mini(data.potency_limit(),stack.potency + potency)
+		if stack.timed and (ticks == 0 or ticks > stack.remaining):
+			stack.timed = ticks > 0
+			stack.remaining = ticks
+			stack.duration_ticks = ticks
+			stack.extension_ticks = 0
+	_stats_changed(data)
+
+func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potency: int, seconds: float, rotate: bool) -> void:
+	var previous := stack.definition
+	if rotate:
+		status_index.update(stack,false)
+		statuses.erase(stack)
+		status_sequence += 1
+		stack.order = status_sequence
+		stack.elapsed = 0
+		statuses.append(stack)
+	stack.definition = data
+	stack.source_id = source
+	stack.source_hero = ""
+	stack.skill_id = &""
+	stack.binding_id = &""
+	stack.activation_id = 0
+	if stack is EmpowermentState:
+		stack.replenish()
+		stack.elapsed = 0
+	stack.potency = potency
+	stack.reset_duration(seconds)
+	stack.reset_triggers(true)
+	if rotate: status_index.update(stack,true)
+	elif previous != data: _rebuild_index()
+	_stats_changed(data,previous)
 
 func remove_status(identity: StringName, reason := StatusInstance.EndReason.REMOVED) -> void:
-	for status in statuses.duplicate():
-		if status.definition.id == identity: remove_instance(status,reason)
+	for status in status_index.matching(identity): remove_instance(status,reason)
 
 
-func remove_instance(status: StatusInstance, reason := StatusInstance.EndReason.REMOVED) -> void:
-	if status not in statuses: return
+func remove_instance(status: StatusInstance, reason := StatusInstance.EndReason.REMOVED) -> bool:
+	if not status_index.contains(status): return false
 	status.end_reason = reason
 	statuses.erase(status)
-	_stats_changed()
+	status_index.update(status,false)
+	_stats_changed(status.definition)
+	return true
 
 
-func _stats_changed() -> void:
-	stats.invalidate()
+func _stats_changed(data: StatusDefinition = null, previous: StatusDefinition = null) -> void:
+	if data: stats.status_changed(data,previous)
+	else: stats.invalidate()
 	# Increasing capacity never grants resources. A lower cap discards only excess.
 	health = mini(health, max_health)
 	energy = minf(energy, max_energy)
@@ -182,10 +222,11 @@ func _stats_changed() -> void:
 
 
 func ordered_statuses() -> Array[StatusInstance]:
-	var ordered := statuses.duplicate()
-	if ordered.size() > 1: ordered.sort_custom(StatusInstance.before)
-	return ordered
+	return status_index.ordered(statuses)
 
+func _rebuild_index() -> void:
+	status_index = Index.new()
+	for stack in statuses: status_index.update(stack,true)
 
 func notify(hook: CombatReaction.Hook, context: EffectContext, result: Variant = null) -> void:
 	context.dispatcher.dispatch(hook,context,result,self)
@@ -196,6 +237,7 @@ func clear_temporary() -> void:
 	for status in statuses:
 		status.end_reason = StatusInstance.EndReason.DEATH if health <= 0 else StatusInstance.EndReason.CLEANUP
 	statuses.clear()
+	_rebuild_index()
 	_stats_changed()
 
 
@@ -210,6 +252,7 @@ func clear_actions() -> void:
 ## Restore instances without firing application hooks or refreshing timers.
 func restore_statuses(instances: Array[StatusInstance]) -> void:
 	statuses.assign(instances)
+	_rebuild_index()
 	status_sequence = 0
 	for status in statuses:
 		status_sequence = maxi(status_sequence,status.order)
@@ -229,6 +272,7 @@ func commit(eligible: ActionEligibility) -> bool:
 func advance_triggers() -> void:
 	for state in passive_states:
 		if state.remaining: state.remaining -= 1
+	if statuses.is_empty(): return
 	for stack in statuses:
 		for state in stack.triggers:
 			if state.remaining: state.remaining -= 1
@@ -253,14 +297,12 @@ func end_action(completed: bool, activation: ActiveAction = action) -> void:
 
 
 func status_value(identity: StringName) -> int:
-	for status in statuses:
-		if status.definition.id == identity: return status.potency
-	return 0
+	var stack := status_index.first(identity)
+	return stack.potency if stack else 0
 
 func status_time(identity: StringName) -> int:
-	for status in statuses:
-		if status.definition.id == identity: return status.remaining
-	return 0
+	var stack := status_index.first(identity)
+	return stack.remaining if stack else 0
 
 func activation_time(skill: SkillDefinition) -> float:
 	return stats.activation_time(skill)

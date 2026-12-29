@@ -11,15 +11,13 @@ enum Operation { EXTEND, REFRESH, DETONATE, CONVERT, DUPLICATE }
 @export var stack_cap := 0
 
 func resolve(ctx: EffectContext) -> void:
-	var selected: Array[StatusInstance] = []
-	for stack in ctx.target().statuses:
-		if stack.definition.id == ailment.id: selected.append(stack)
+	var selected := ctx.target().status_index.matching(ailment.id)
 	if not oldest_first: selected.reverse()
 	if count > 0 and selected.size() > count: selected.resize(count)
 	var total := 0
 	for stack in selected:
 		if not ctx.target_alive() or ctx.actor().health <= 0: break
-		if stack not in ctx.target().statuses: continue
+		if not ctx.target().status_index.contains(stack): continue
 		match operation:
 			Operation.EXTEND:
 				ctx.retime(stack,stack.remaining + BattleState.ticks(seconds))
@@ -41,11 +39,11 @@ func resolve(ctx: EffectContext) -> void:
 				if not ctx.target().can_add_stack(destination.status,stack): break
 				if ctx.target().battle and not ctx.target().battle.stack_available(): break
 				ctx.spend_stack(stack)
-				if ctx.target_alive(): destination.resolve(ctx)
+				if ctx.target_alive(): destination.apply_stacks(ctx,true)
 			Operation.DUPLICATE:
 				if stack.timed and stack.remaining <= 0: continue
 				if not ctx.target().can_add_stack(ailment): break
-				if stack_cap and ctx.target().statuses.filter(func(s): return s.definition.id == ailment.id).size() >= stack_cap: break
+				if stack_cap and ctx.target().status_index.count(ailment.id) >= stack_cap: break
 				ctx.apply_status(ailment,stack.potency,-1,stack)
 	if total > 0 and ctx.target_alive(): ctx.indirect_damage(total)
 

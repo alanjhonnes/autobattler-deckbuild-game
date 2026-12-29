@@ -77,6 +77,9 @@ func links() -> Array[Relationship]:
 const MAX_APPLICATIONS := 256
 
 func resolve(context: EffectContext) -> void:
+	apply_stacks(context,false)
+
+func apply_stacks(context: EffectContext, require_slot: bool) -> void:
 	var count := stack_count_parameter.evaluate(context)
 	if not is_finite(count): return
 	var stacks := stack_count_parameter.integer(clampf(count,0,MAX_APPLICATIONS))
@@ -88,12 +91,13 @@ func resolve(context: EffectContext) -> void:
 	var amount := potency_parameter.evaluate(context)
 	for i in stacks:
 		if not context.participants_alive(): break
-		var result := context.apply_status(status,amount,seconds,null,amount_formula != null)
+		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,require_slot)
 		if not result.applied: break
 
 
 func formula_text() -> String:
-	var text := ""
+	var policy := status.stacking_text() if status else ""
+	var text := " · " + policy if policy else ""
 	if amount_formula: text += " (potency %s%s)" % [potency_parameter.base,potency_parameter.rule_text()]
 	if stack_count_parameter.formula: text += " (stacks: %s%s)" % [stack_count_parameter.base,stack_count_parameter.rule_text()]
 	if duration_parameter.formula:

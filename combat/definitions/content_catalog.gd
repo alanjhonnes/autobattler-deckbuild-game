@@ -142,6 +142,9 @@ func validate() -> PackedStringArray:
 func _validate_reactions(rules: Array[TriggeredReaction], path: String, errors: PackedStringArray) -> void:
 	for rule in rules:
 		if not rule: continue
+		if rule.condition:
+			for dependency in rule.condition.statuses():
+				if dependency not in statuses: errors.append(path + ": trigger condition status not registered")
 		if rule.status and rule.status not in statuses: errors.append(path + ": trigger status not registered")
 		var graph := SkillDefinition.new()
 		graph.effects = rule.effects
