@@ -1,6 +1,11 @@
 class_name ApplyStatusEffect
 extends SkillEffect
 
+@export var amount_formula: EffectFormula
+
+func formula() -> EffectFormula:
+	return amount_formula
+
 @export var status: StatusDefinition
 @export var stack_count := 1
 @export var potency := 0
@@ -47,9 +52,10 @@ func links() -> Array[Relationship]:
 	return [Relationship.new(Relation.PRODUCES,status)]
 
 func resolve(context: EffectContext) -> void:
+	var amount := roundi(scaled(strength(),context))
 	for i in stack_count:
 		if not context.target_alive(): break
-		context.apply_status(status,strength(),lifetime())
+		context.apply_status(status,amount,lifetime())
 
 
 func describe() -> String:
@@ -62,8 +68,8 @@ func describe() -> String:
 		return "%s for %ss (%s per stack)" % [label,time,modifiers]
 	if status.category == StatusDefinition.Category.AILMENT and seconds > 0:
 		var damage := " (%d/s per stack)" % strength() if strength() and status.behaviors.any(func(b): return b is PeriodicDamageBehavior) else ""
-		return "%s for %ss%s" % [label,time,damage]
-	return "Apply " + label
+		return "%s for %ss%s" % [label,time,damage] + formula_text()
+	return "Apply " + label + formula_text()
 
 
 func preview_text(_attack: float, modifiers: ActionExecutionModifiers) -> String:

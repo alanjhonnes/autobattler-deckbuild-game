@@ -1,6 +1,11 @@
 class_name DamageEffect
 extends SkillEffect
 
+@export var amount_formula: EffectFormula
+
+func formula() -> EffectFormula:
+	return amount_formula
+
 ## Positive percentages replace fixed damage. Round only after applying weapon damage.
 @export var weapon_percent := 0.0
 @export var bonus_percent := 0.0
@@ -39,8 +44,8 @@ func resolve_hit(context: EffectContext) -> HitResult:
 	var enhanced: bool = bonus_status != null and context.has_status(bonus_status.id)
 	var removed: StringName = bonus_status.id if enhanced and consume else &""
 	var attack := context.attack_value()
-	var precise := context.modifies_damage()
-	return context.hit(_base(attack,precise), _bonus(attack,precise) if enhanced else 0.0, removed)
+	var precise := context.modifies_damage() or amount_formula != null
+	return context.hit(scaled(_base(attack,precise),context), _bonus(attack,precise) if enhanced else 0.0, removed)
 
 
 # The existing roster rounds weapon base and bonus separately. When modifying
@@ -80,17 +85,18 @@ func scale_enemy(multiplier: float) -> void:
 
 func describe() -> String:
 	if uses_weapon():
-		return str(weapon_percent) + "% weapon damage" + (" +" + str(bonus_percent) + "% bonus" if bonus_percent else "")
-	return "%d damage" % amount + (" +%d bonus" % bonus if bonus else "")
+		return str(weapon_percent) + "% weapon damage" + formula_text() + (" +" + str(bonus_percent) + "% bonus" if bonus_percent else "")
+	return "%d damage" % amount + formula_text() + (" +%d bonus" % bonus if bonus else "")
 
 
 func describe_for(attack: float) -> String:
-	if not uses_weapon(): return describe()
+	if amount_formula or not uses_weapon(): return describe()
 	var extra := " +%d" % bonus_for(attack) if bonus_percent > 0 else ""
 	return describe() + " (%d damage%s)" % [damage_for(attack), extra]
 
 
 func preview_text(attack: float, modifiers: ActionExecutionModifiers) -> String:
+	if amount_formula: return describe()
 	var precise := modifiers.affects(EmpowermentModifier.Stat.DAMAGE)
 	var raw := _base(attack,precise)
 	var base := modifiers.magnitude(EmpowermentModifier.Stat.DAMAGE,raw)
@@ -104,4 +110,5 @@ func parameters() -> Dictionary:
 
 
 func referenced_statuses() -> Array[StatusDefinition]:
-	return [bonus_status] if bonus_status else []
+	if bonus_status: return [bonus_status]
+	return []

@@ -24,7 +24,7 @@ func validate() -> PackedStringArray:
 
 
 func describe() -> String:
-	return "Self −%d next hit" % reduction
+	return "Self −%d next hit" % reduction + formula_text()
 
 
 func parameters() -> Dictionary:

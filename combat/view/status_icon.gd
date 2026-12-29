@@ -57,7 +57,7 @@ func sync(status: StatusInstance, count: int, potency: int, styles: Array[Dictio
 
 
 func update_timer() -> void:
-	var value := float(active.remaining) / active.duration_ticks if active.duration_ticks > 0 else 0.0
+	var value := float(active.remaining) / (active.duration_ticks + active.extension_ticks) if active.duration_ticks > 0 else 0.0
 	if fraction != value:
 		fraction = value
 		queue_redraw()

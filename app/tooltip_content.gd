@@ -84,6 +84,7 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 
 static func summary(skill: SkillDefinition, rule: SkillRule, stats: Stats = null, preview: ActionEligibility = null) -> String:
 	var parts := PackedStringArray()
+	if skill.activation_requirement: parts.append("Requires " + skill.activation_requirement.describe())
 	if rule and rule.describe(): parts.append(rule.describe())
 	for effect in skill.effects:
 		var detail := effect.describe_for(stats.attack_value()) if stats else effect.describe()

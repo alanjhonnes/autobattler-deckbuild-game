@@ -3,6 +3,24 @@ class_name SkillEffect
 extends Resource
 
 @export var key: StringName
+
+func formula() -> EffectFormula:
+	return null
+
+func scaled(base: float, ctx: EffectContext) -> float:
+	return formula().evaluate(base,ctx) if formula() else base
+
+func formula_text() -> String:
+	return formula().describe() if formula() else ""
+
+func dependencies() -> Array[StatusDefinition]:
+	var refs: Array[StatusDefinition] = []
+	refs.assign(referenced_statuses())
+	if formula():
+		for term in formula().terms:
+			if term and term.status: refs.append(term.status)
+	return refs
+
 enum Parameter { AMOUNT, BONUS, REDUCTION, STACKS, DAMAGE_PER_SECOND, SECONDS, WEAPON_PERCENT, BONUS_PERCENT }
 
 @abstract func resolve(context: EffectContext) -> void

@@ -18,6 +18,8 @@ enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIE
 @export var excluded_tags: Array[StringName] = []
 @export var effects: Array[SkillEffect] = []
 @export var cooldown := 0.0
+@export_range(0,1) var health_threshold := 0.5
+@export var crossing_up := false
 @export var activation_limit := 0
 @export var once_per_action := false
 @export var preserve_on_refresh := false
@@ -25,6 +27,12 @@ enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIE
 @export var ailment_source := AilmentSource.UNFILTERED
 
 func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, result: Variant) -> bool:
+	if trigger == CombatReaction.Hook.HEALTH_CROSSING:
+		var boundary: float = health_threshold * result.maximum
+		var was_below: bool = result.before < boundary
+		var now_below: bool = result.after < boundary
+		if not ctx.target_alive() or was_below == now_below or crossing_up != was_below: return false
+	if result is EffectContext.HealthChange and result.source_id < 0 and (side == Side.ACTOR or source == Role.ACTOR or recipient == Role.ACTOR): return false
 	if side == Side.ACTOR and owner.id != ctx.actor_id(): return false
 	if side == Side.TARGET and owner.id != ctx.target_id(): return false
 	if ailment_source != AilmentSource.UNFILTERED:
@@ -89,5 +97,8 @@ func validate() -> PackedStringArray:
 		errors.append("Strength comparison requires a status payload")
 	for condition in conditions:
 		if condition not in Condition.values(): errors.append("Unknown trigger condition")
-	errors.append_array(SkillDefinition.validate_graph(effects))
+	if once_per_action and trigger in [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK]:
+		errors.append("Damage and block rules always run per event")
+	if not is_finite(health_threshold) or health_threshold < 0 or health_threshold > 1: errors.append("Invalid health threshold")
+	errors.append_array(SkillDefinition.validate_graph(effects,trigger in [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK,CombatReaction.Hook.KILL,CombatReaction.Hook.AILMENT_TICK,CombatReaction.Hook.HEALTH_CROSSING,CombatReaction.Hook.HIT_RESOLVED,CombatReaction.Hook.AFTER_HIT]))
 	return errors

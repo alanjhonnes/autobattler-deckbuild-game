@@ -53,6 +53,8 @@ static func check(actor: CombatantState, slot: SkillSlotState, target: Combatant
 	if not target or target.health <= 0: return q.reject("Target defeated", ActionEligibility.Failure.TARGET)
 	var reason := skill.targeting.rejection(actor,target,skill.targets_ally)
 	if reason: return q.reject(reason, ActionEligibility.Failure.TARGET)
+	if skill.activation_requirement and not skill.activation_requirement.matches(actor,target):
+		return q.reject("Requires " + skill.activation_requirement.describe(),ActionEligibility.Failure.REQUIREMENT)
 	q.anchor = target
 	if actor.battle:
 		q.recipients = actor.battle.recipients(skill.targeting,actor,target,skill.targets_ally)

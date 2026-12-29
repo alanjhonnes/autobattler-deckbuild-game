@@ -125,7 +125,10 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				var value = effect.get(key)
 				if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or value < 0 or value != int(value):
 					return false
-			if effect.order <= order or effect.remaining > effect.duration or (effect.duration > 0 and effect.remaining == 0):
+			var extra = effect.get("extension",0)
+			if not _whole(extra) or extra > 2147483647: return false
+			if extra and (definition.category != StatusDefinition.Category.AILMENT or effect.duration <= 0): return false
+			if effect.order <= order or effect.remaining > effect.duration + extra or (effect.duration > 0 and effect.remaining == 0):
 				return false
 			order = int(effect.order)
 	return true

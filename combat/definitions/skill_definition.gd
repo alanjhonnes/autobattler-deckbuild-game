@@ -17,6 +17,7 @@ enum Timing { WEAPON, CAST, INSTANT }
 @export var cooldown := 0.0
 @export var aftercast := 0.0
 @export var energy_cost := 0
+@export var activation_requirement: CombatCondition
 @export var adrenaline_cost := 0
 @export var cast_scaling: AttributeScaling
 @export var cooldown_scaling: AttributeScaling
@@ -107,6 +108,7 @@ func validate() -> PackedStringArray:
 	else: errors.append_array(targeting.validate())
 	if visual == null: errors.append("missing visual profile")
 	else: errors.append_array(visual.validate())
+	if activation_requirement and not activation_requirement.valid(): errors.append("Invalid activation requirement")
 	errors.append_array(validate_graph(effects))
 	for effect in all_effects():
 		for status in effect.referenced_statuses():
@@ -115,7 +117,7 @@ func validate() -> PackedStringArray:
 					errors.append("Stances must be instant and self-targeted")
 	return errors
 
-static func validate_graph(roots: Array[SkillEffect]) -> PackedStringArray:
+static func validate_graph(roots: Array[SkillEffect], event_allowed := false) -> PackedStringArray:
 	var errors := PackedStringArray()
 	if roots.is_empty(): errors.append("Missing executable effect")
 	var visiting := {}
@@ -127,6 +129,8 @@ static func validate_graph(roots: Array[SkillEffect]) -> PackedStringArray:
 		if effect.key:
 			if keys.has(effect.key): errors.append("Duplicate effect key " + String(effect.key))
 			keys[effect.key] = true
+		if effect.formula() and not effect.formula().valid(event_allowed): errors.append("Invalid effect formula")
+		if effect is ConditionalEffect and effect.condition and not effect.condition.valid(true,event_allowed): errors.append("Invalid condition context")
 		errors.append_array(effect.validate())
 	if roots.has(null): errors.append("null effect")
 	return errors

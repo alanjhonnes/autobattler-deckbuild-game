@@ -6,14 +6,18 @@ extends SkillEffect
 @export var on_hit: Array[SkillEffect] = []
 
 func resolve(context: EffectContext) -> void:
+	var child := context.linked(null)
+	child.snapshot_effects(on_hit)
+	var recovery := context.linked(null,true) if on_damage_self else null
+	if recovery: recovery.snapshot_effects(on_damage_self)
 	var result := hit.resolve_hit(context)
 	if not result or not result.landed: return
-	var child := context.linked(result)
+	child.trigger_result = result
 	for effect in on_hit:
 		if not context.target_alive(): break
 		if effect.can_target(child.target()): effect.resolve(child)
-	if result.amount > 0:
-		var recovery := context.linked(result,true)
+	if result.amount > 0 and recovery:
+		recovery.trigger_result = result
 		for effect in on_damage_self:
 			if recovery.target_alive() and effect.can_target(recovery.target()): effect.resolve(recovery)
 	context.after_hit(result)

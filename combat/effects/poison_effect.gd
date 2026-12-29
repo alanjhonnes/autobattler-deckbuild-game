@@ -33,7 +33,7 @@ func scale_enemy(multiplier: float) -> void:
 
 func describe() -> String:
 	var prefix := "%d × %s " % [stack_count,status.title] if stack_count > 1 else ""
-	return prefix + "%d/s for %ds" % [damage_per_second, seconds]
+	return prefix + "%d/s for %ds" % [damage_per_second, seconds] + formula_text()
 
 
 func glossary() -> String:

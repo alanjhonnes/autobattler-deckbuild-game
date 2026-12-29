@@ -148,6 +148,60 @@ Reactions use the originating EffectContext for controlled operations and retain
 
 Only one stance can be active at once. A successful entry and a natural expiry are distinct hooks. Refreshing a stance does not count as entering it again.
 
+### Dynamic skills
+
+See the [dynamic skill fixtures and regression tests](../tests/dynamic_skills_test.gd). These build Resources in memory and leave the playable catalog unchanged.
+
+#### Shared values, formulas and conditions
+
+Create a [CombatValue](../combat/definitions/combat_value.gd) for each input. Choose the target by default or enable `caster`. Read HP, maximum or missing HP, health fraction (0–1), energy, adrenaline, armor, stacks of one status, distinct ailment types, or the shortest or longest remaining time in seconds for a named status. Missing stacks give zero. Paid resources require an action. Event amounts require a compatible reaction.
+
+For direct damage, indirect damage, flat healing, Guard and ailment potency, set `amount_formula` to an [EffectFormula](../combat/definitions/effect_formula.gd). It adds each input multiplied by its coefficient to the attribute-adjusted base. Set optional lower and upper bounds (default 0 and no upper bound). The existing output modifiers and mitigation still apply. Preview text shows the formula without rolling or spending resources.
+
+Use [CombatCondition](../combat/definitions/combat_condition.gd) to compare the raw input to a threshold. Combine checks with ALL, ANY or a single-child NOT. The same condition can serve three purposes.
+
+| Placement | Result when false |
+| --- | --- |
+| SkillDefinition.activation_requirement | Reject the start before payment. A queued action must qualify when it starts. |
+| CombatConditionAdapter in SkillRule.conditions | Skip the candidate during auto play. Manual use remains available. |
+| ConditionalEffect with check CONDITION | Skip just the child effects for that recipient. |
+
+For Rupture, compare the target's Bleed count with 3 using AT_LEAST. Give DamageEffect a zero base and a STACKS term with coefficient 8. If four stacks fall to two during the wind-up, the skill resolves for 16 before mitigation. The original requirement only controls activation.
+
+#### Same-tick strikes
+
+Give [MultiHitEffect](../combat/effects/multi_hit_effect.gd) a count from 1 through 64 and one DamageEffect or HitEffect. Each target receives the whole sequence before the next target. Each strike reads fresh values before damage and on-hit effects. The opening hit cannot satisfy its own prior-state condition by adding a stack. A later strike can use it. Resolve reactions immediately, including Guard granted between strikes. Roll accuracy and block separately. Stop against a dead target or when the attacker dies.
+
+Payment and empowerment use occur once at start. One action owns all hit results and earns at most one normal completion, cooldown, refund and adrenaline award. Repeated strikes share an activation ID. Nesting repeat wrappers is invalid.
+
+#### Ailment changes
+
+Configure [AilmentOperationEffect](../combat/effects/ailment_operation_effect.gd) with a timed independent ailment. Select newest first by default, or enable oldest first. Count zero selects all. Selection happens once before mutation.
+
+| Operation | Behavior |
+| --- | --- |
+| EXTEND | Add seconds without moving the next tick. An extended stack can outlast its original duration through a save. |
+| REFRESH | Restore the original applied duration while keeping the tick phase. |
+| DETONATE | Spend damaging stacks and deal their remaining scheduled damage in one indirect payout per target. Skip non-damaging stacks. No extra tick events fire. |
+| CONVERT | Replace each selected stack with one configured destination application at fresh duration and potency. |
+| DUPLICATE | Copy potency, original duration, remaining time and tick phase. A positive stack cap limits the total on that target. |
+
+Conversion and duplication attribute new stacks and their damage to the manipulating unit. Each new stack emits STATUS_APPLIED. Existing trigger limits still apply. Extending or refreshing a timer preserves ownership and emits no application trigger.
+
+#### Additional reaction hooks
+
+Attach these hooks to TriggeredReaction. Use the TARGET side for defensive reactions and the ACTOR side for the attacker or tick source. The default payload recipient is the rule owner.
+
+| Hook | Event |
+| --- | --- |
+| DAMAGE_TAKEN | Each positive HP loss after mitigation, including periodic and indirect damage. |
+| BLOCK | Each actual chance block. Guard absorption, misses and armor do not count. EVENT_AMOUNT reads the blocked amount. |
+| HEALTH_CROSSING | A living unit crosses below health_threshold. Set crossing_up for healing back to or above the boundary. |
+| AILMENT_TICK | Each scheduled periodic damage tick of an ailment stack. |
+| KILL | One fatal transition attributed to its known source. An absent previous enemy receives no credit. |
+
+DAMAGE_TAKEN and BLOCK cannot use once_per_action. Use a cooldown or activation limit to restrict them. A crossing below 50% fires on 50 → 49 HP out of 100, stays quiet at 49 → 40, and can fire again after healing to 50. The simulator completes reactions before the next strike. Use EVENT_AMOUNT for the actual HP change, including capped lethal damage.
+
 ### Conditional effects on a hit
 
 Use [ConditionalEffect](../combat/effects/conditional_effect.gd) in `HitEffect.on_hit` to run a list of effects if the hit qualifies. The skill can still fire for its base effect when the condition fails. A miss or block skips the whole list. See [the nine example graphs](../tests/fixtures/combat_mechanics.gd) and [their simulator tests](../tests/combat_mechanics_test.gd). They are test fixtures outside the playable catalog.

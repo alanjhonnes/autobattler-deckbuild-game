@@ -6,6 +6,7 @@ static func resolve(context: EffectContext, target: CombatantState, result: HitR
 	if not result.landed: return
 	var chance := target.stats.get_value(CombatStat.Type.BLOCK_CHANCE)
 	if chance > 0 and (chance == 1.0 or target.block_rng.randf() < chance):
+		result.chance_block = true
 		result.landed = false
 		result.blocked = result.raw_damage()
 		result.mitigations.append({"status_id": &"block", "status_title": "Block",

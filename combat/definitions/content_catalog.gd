@@ -65,6 +65,9 @@ func validate() -> PackedStringArray:
 			for key in profession.attributes: attributes[StringName(key)] = true
 	for skill in skills:
 		if not skill: continue
+		if skill.activation_requirement:
+			for required in skill.activation_requirement.statuses():
+				if required not in statuses: errors.append("Unregistered requirement status")
 		for scaling in skill.all_scalings():
 			for key in scaling.weights:
 				if not attributes.has(key): errors.append(skill.resource_path + ": unknown scaling attribute " + String(key))
@@ -73,7 +76,7 @@ func validate() -> PackedStringArray:
 		if skill.weapon and skill.weapon not in weapons:
 			errors.append(skill.resource_path + ": weapon not registered")
 		for effect in skill.all_effects():
-			for status in effect.referenced_statuses():
+			for status in effect.dependencies():
 				if status not in statuses: errors.append(skill.resource_path + ": status not registered")
 	var templates := {}
 	for entry in units:
@@ -140,5 +143,5 @@ func _validate_reactions(rules: Array[TriggeredReaction], path: String, errors: 
 		var graph := SkillDefinition.new()
 		graph.effects = rule.effects
 		for effect in graph.all_effects():
-			for status in effect.referenced_statuses():
+			for status in effect.dependencies():
 				if status not in statuses: errors.append(path + ": payload status not registered")

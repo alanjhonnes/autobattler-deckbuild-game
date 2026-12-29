@@ -11,6 +11,7 @@ var guard_blocked := 0
 var lethal := false
 var landed := true
 var missed := false
+var chance_block := false
 var amount := 0
 var blocked := 0
 var mitigations: Array[Dictionary] = []

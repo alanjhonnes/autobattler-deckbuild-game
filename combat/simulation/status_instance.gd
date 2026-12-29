@@ -28,6 +28,7 @@ var potency: int
 var elapsed := 0
 var remaining: int
 var duration_ticks: int
+var extension_ticks := 0
 var timed: bool
 var order: int
 
@@ -41,6 +42,7 @@ func _init(data: StatusDefinition, source: int, amount: int, seconds: float, seq
 	reset_duration(seconds)
 
 func reset_duration(seconds: float) -> void:
+	extension_ticks = 0
 	timed = seconds > 0
 	duration_ticks = BattleState.ticks(seconds)
 	remaining = duration_ticks
@@ -50,7 +52,7 @@ func snapshot(source: String) -> Dictionary:
 	for trigger in triggers:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
 	return {"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
-		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"order":order}
+		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
 	var instance: StatusInstance
@@ -68,6 +70,7 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 	instance.skill_id = StringName(data.skill)
 	instance.elapsed = int(data.elapsed)
 	instance.duration_ticks = int(data.duration)
+	instance.extension_ticks = int(data.get("extension",0))
 	instance.remaining = int(data.remaining)
 	instance.timed = instance.duration_ticks > 0
 	return instance

@@ -6,8 +6,15 @@ extends StatusBehavior
 func tick(context: EffectContext, status: StatusInstance) -> void:
 	var ticks := maxi(1, BattleState.ticks(interval))
 	if status.elapsed % ticks == 0:
-		var rate := float(status.potency) / BattleState.HZ
-		context.periodic_hit(status,roundi(status.elapsed * rate) - roundi((status.elapsed-ticks)*rate))
+		context.periodic_hit(status,_through(status,status.elapsed) - _through(status,status.elapsed-ticks))
+
+func _through(status: StatusInstance, elapsed: int) -> int:
+	return roundi(elapsed * (float(status.potency) / BattleState.HZ))
+
+func pending_damage(status: StatusInstance) -> int:
+	var step := maxi(1,BattleState.ticks(interval))
+	var end := status.elapsed + status.remaining
+	return _through(status,end - end % step) - _through(status,status.elapsed - status.elapsed % step)
 
 
 func gameplay_tags() -> Array[StringName]:
