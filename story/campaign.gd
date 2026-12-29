@@ -2,7 +2,8 @@ extends RefCounted
 
 const Region = preload("res://content/story/greenvale.gd")
 const Progression = preload("res://story/progression.gd")
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
+const ACTIVE_SLOTS := 8
 const Setup = preload("res://party/party_setup.gd")
 const Store = preload("res://app/save_store.gd")
 const HERO := "Hero"
@@ -39,6 +40,11 @@ func load_slot(file: String) -> bool:
 			for hero in candidate.heroes.values():
 				if hero is Dictionary and _count(hero.get("xp")):
 					hero.xp = Progression.convert_legacy(hero.xp)
+			candidate.version = 2
+		if candidate.get("version") == 2 and candidate.get("heroes") is Dictionary:
+			for hero in candidate.heroes.values():
+				if hero is Dictionary and hero.get("job") in templates:
+					_default_loadout(hero)
 			candidate.version = SAVE_VERSION
 		if valid(candidate):
 			candidate.get_or_add("mission","main")
@@ -66,6 +72,13 @@ func _join(id: String, job: String, initial: int) -> void:
 			data.learned.append(key)
 		bar.append(key)
 	data.heroes[id] = {"job":job,"xp":Progression.start_xp(initial),"bar":bar,"manual":[],"attributes":{}}
+	_default_loadout(data.heroes[id])
+
+func _default_loadout(hero: Dictionary) -> void:
+	var primary: ProfessionDefinition = templates[hero.job].primary
+	hero.secondary = ""
+	hero.weapon = String(primary.default_weapon.id)
+	hero.passive = String(primary.passive.id)
 
 func level(id: String) -> int:
 	return Progression.level(data.heroes[id].xp)
@@ -74,7 +87,7 @@ func _build_for(hero: Dictionary) -> Setup.Build:
 	var build := Setup.Build.new(templates[hero.job].primary)
 	build.level = Progression.level(hero.xp)
 	# Older Story saves never stored ranks. Their full level budget is available.
-	if not build.restore_ranks(hero.get("attributes",{})):
+	if not build.restore({"attributes":hero.get("attributes",{}),"secondary":hero.get("secondary"),"weapon":hero.get("weapon")}):
 		return null
 	return build
 
@@ -91,9 +104,60 @@ func adjust_attribute(id: String, key: String, step: int) -> bool:
 	save()
 	return true
 
-func eligible(job: String, key: String) -> bool:
-	var unit: CombatantDefinition = templates[job]
-	return rules.has(key) and rules[key].skill.requirement(unit.primary,null,unit.primary.default_weapon).is_empty()
+func eligible(build: Setup.Build, key: String) -> bool:
+	return rules.has(key) and rules[key].skill.requirement(build.primary,build.secondary,build.equipped).is_empty()
+
+func change_equipment(id: String, field: String, choice: String) -> String:
+	if dirty or data.site or id not in data.heroes:
+		return ""
+	var hero: Dictionary = data.heroes[id]
+	var build := build_for(id)
+	var before := build.remaining()
+	match field:
+		"secondary":
+			if not build.choose(choice): return ""
+		"weapon":
+			if not build.equip_weapon(choice): return ""
+		"passive":
+			if choice and choice != build.primary.passive.id: return ""
+			hero.passive = choice
+			save()
+			return ""
+		_: return ""
+	var changes := PackedStringArray()
+	if field == "secondary" and hero.weapon != build.equipped.id:
+		changes.append("Equipped " + build.equipped.title)
+	hero.secondary = String(build.secondary.id) if build.secondary else ""
+	hero.weapon = String(build.equipped.id)
+	hero.attributes = build.ranks
+	if build.remaining() > before:
+		changes.append("Refunded %d points" % (build.remaining()-before))
+	var removed := PackedStringArray()
+	for key in hero.bar.duplicate():
+		if not eligible(build,key):
+			removed.append(rules[key].skill.title)
+			hero.bar.erase(key)
+			hero.manual.erase(key)
+	if removed: changes.append("Unequipped " + ", ".join(removed))
+	save()
+	return "   ·   ".join(changes)
+
+## A move within the bar changes priority. A new skill replaces its destination.
+func place_skill(id: String, key: String, slot: int) -> bool:
+	if dirty or data.site or id not in data.heroes or key not in data.learned:
+		return false
+	if slot < 0 or slot >= ACTIVE_SLOTS or not eligible(build_for(id),key):
+		return false
+	var hero: Dictionary = data.heroes[id]
+	var bar: Array = hero.bar
+	if key in bar:
+		bar.erase(key)
+	elif slot < bar.size():
+		hero.manual.erase(bar[slot])
+		bar.remove_at(slot)
+	bar.insert(mini(slot,bar.size()),key)
+	save()
+	return true
 
 func available(site: String) -> bool:
 	match site:
@@ -126,7 +190,7 @@ func _recruit(id: String) -> void:
 	data.message = id + " joined the party."
 
 func training_lock(key: String, id: String) -> String:
-	if data.is_empty() or id not in data.heroes or not eligible(data.heroes[id].job,key):
+	if data.is_empty() or id not in data.heroes or not eligible(build_for(id),key):
 		return "Unavailable"
 	if key in data.learned:
 		return "Learned"
@@ -152,7 +216,7 @@ func toggle(id: String, key: String, manual := false) -> void:
 	if dirty or data.site or id not in data.heroes or key not in data.learned:
 		return
 	var hero: Dictionary = data.heroes[id]
-	if not eligible(hero.job,key):
+	if not eligible(build_for(id),key):
 		return
 	if manual and key in hero.bar:
 		if key in hero.manual:
@@ -162,7 +226,7 @@ func toggle(id: String, key: String, manual := false) -> void:
 	elif key in hero.bar:
 		hero.bar.erase(key)
 		hero.manual.erase(key)
-	elif hero.bar.size() < Setup.CATALOG.loadout.active_slots:
+	elif hero.bar.size() < ACTIVE_SLOTS:
 		hero.bar.push_front(key)
 	save()
 
@@ -211,12 +275,15 @@ func encounter() -> EncounterDefinition:
 		fight.party.append(templates[data.heroes[id].job])
 	var setup := Setup.new(fight)
 	fight.party.clear()
-	fight.loadout = setup.policy
+	fight.loadout = LoadoutPolicy.new()
+	fight.loadout.active_slots = ACTIVE_SLOTS
 	for i in data.active.size():
 		var id: String = data.active[i]
 		var hero: Dictionary = data.heroes[id]
 		var key := setup.formation[i]
 		setup.builds[key] = build_for(id)
+		if not hero.passive:
+			setup.passive_slots.erase(key)
 		setup.bars[key].clear()
 		for skill in hero.bar:
 			var binding := setup.acquire(rules[skill])
@@ -354,14 +421,15 @@ func valid(d: Dictionary) -> bool:
 		var h = d.heroes[id]
 		if not h is Dictionary or not _count(h.get("xp")) or h.get("job") not in Region.STARTERS:
 			return false
-		if not _build_for(h):
+		var build := _build_for(h)
+		if not build or not h.get("passive") is String or (h.passive and h.passive != build.primary.passive.id):
 			return false
 		if id != HERO and (id not in Region.COMPANIONS or Region.COMPANIONS[id][0] != h.job):
 			return false
-		if not h.get("bar") is Array or not h.get("manual") is Array or h.bar.size() > Setup.CATALOG.loadout.active_slots:
+		if not h.get("bar") is Array or not h.get("manual") is Array or h.bar.size() > ACTIVE_SLOTS:
 			return false
 		for skill in h.bar:
-			if skill not in d.learned or not eligible(h.job,skill) or h.bar.count(skill) != 1:
+			if skill not in d.learned or not eligible(build,skill) or h.bar.count(skill) != 1:
 				return false
 		for skill in h.manual:
 			if skill not in h.bar:

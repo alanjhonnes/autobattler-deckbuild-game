@@ -2,6 +2,33 @@ extends RefCounted
 
 const Campaign = preload("res://story/campaign.gd")
 const Session = preload("res://app/story/session.gd")
+const Preview = preload("res://app/story/build_preview.gd")
+
+func _scaling_curves(t) -> void:
+	var game := Campaign.new()
+	game.start("Ranger")
+	var build := game.build_for("Hero")
+	build.choose("Warrior")
+	build.ranks.Strength = 3
+	var stats := build.stats_for(game.templates.Ranger)
+	var dart := Preview.new(game.rules.venom_dart.skill,build,stats)
+	var rate := dart.values.find_custom(func(v): return v.role==SkillDefinition.Value.Role.RATE)
+	var poison := dart.series(rate,"Wilderness Survival")
+	t.check(poison.size()==21 and poison[0]==3 and poison[1]==3 and poison[2]==4 and poison[20]==9,"poison rounding and endpoints")
+	var attack := Preview.new(game.rules.quick_strike.skill,build,stats)
+	var curve := attack.series(2,"Marksmanship")
+	var shot := Preview.new(game.rules.interrupt.skill,build,stats)
+	var cooldown := shot.series(1,"Wilderness Survival")
+	shot.ranks["Wilderness Survival"] = 1
+	var refund := shot.comparison(1,"Wilderness Survival",-1)
+	t.check(refund.change==-1 and refund.text.contains("7.88s → 8s"),"longer cooldown is a loss")
+	for rank in [0,1,4,10,20]:
+		build.ranks.Marksmanship = rank
+		build.ranks["Wilderness Survival"] = rank
+		var hit := build.tuned(game.rules.quick_strike.skill).effects[0] as DamageEffect
+		t.check(curve[rank]==hit.damage_for(stats.attack_value()),"hybrid weapon hit holds Strength fixed")
+		t.check(is_equal_approx(cooldown[rank],build.tuned(game.rules.interrupt.skill).cooldown),"cooldown matches combat")
+	t.check(attack.ranks=={"Strength":3},"projection does not change ranks")
 
 func _attributes(t) -> void:
 	var game := Campaign.new()
@@ -24,6 +51,43 @@ func _attributes(t) -> void:
 	game.deploy("road",["Hero"])
 	t.check(not game.adjust_attribute("Hero","Strength",-1),"committed build locked")
 	t.check(game.encounter().party[0].ranks == {"Strength":3,"Tactics":1},"custom combat ranks")
+
+func _build_editor(t) -> void:
+	var game := Campaign.new()
+	game.start("Ranger")
+	var path := "res://.godot/story_build_%d.json" % Time.get_ticks_usec()
+	var old := game.data.duplicate(true)
+	old.version = 2
+	for field in ["weapon","secondary","passive"]:
+		old.heroes.Hero.erase(field)
+	Campaign.Store.write(path,old)
+	t.check(game.load_slot(path) and game.data.heroes.Hero.passive=="opening_shot","migrate default passive")
+	var hero: Dictionary = game.data.heroes.Hero
+	game.change_equipment("Hero","secondary","Warrior")
+	t.check(game.adjust_attribute("Hero","Strength",1),"immediate secondary ranks")
+	for skill in ["interrupt","venom_dart","quick_strike"]:
+		if skill not in game.data.learned: game.data.learned.append(skill)
+	t.check(game.place_skill("Hero","interrupt",0),"equip bow skill")
+	game.toggle("Hero","interrupt",true)
+	game.place_skill("Hero","venom_dart",1)
+	game.toggle("Hero","venom_dart",true)
+	game.place_skill("Hero","venom_dart",0)
+	t.check(hero.bar[0]=="venom_dart" and "venom_dart" in hero.manual,"reorder keeps mode")
+	var notice := game.change_equipment("Hero","weapon","Two-handed sword")
+	t.check(notice.contains("Disrupting Shot") and "interrupt" not in hero.bar and "interrupt" not in hero.manual,"remove incompatible skill and flag")
+	t.check(not game.place_skill("Hero","interrupt",0) and "interrupt" in game.data.learned,"shared unlock retained")
+	notice = game.change_equipment("Hero","secondary","Cleric")
+	t.check(notice.contains("3 points") and hero.weapon=="Bow" and game.build_for("Hero").remaining()==13,"refund ranks and revert weapon")
+	game.change_equipment("Hero","passive","")
+	t.check(game.load_slot(path) and not game.recovered and game.data.heroes.Hero.passive=="","empty passive survives reload")
+	game.quest()
+	game.deploy("road",["Hero"])
+	var unit := game.encounter().party[0]
+	t.check(not unit.passive and unit.secondary.id=="Cleric" and unit.priorities[0].manual_only,"saved build enters combat")
+	game.change_equipment("Hero","secondary","Warrior")
+	t.check(not game.place_skill("Hero","quick_strike",0) and game.data.heroes.Hero.secondary=="Cleric","mission locks build")
+	for suffix in ["",".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
 func _finish_route(game: Campaign) -> void:
 	while game.data.site:
@@ -161,6 +225,8 @@ func _effects(t) -> void:
 	t.check(not game.data.has("statuses"),"village clears route effects")
 
 func run(t) -> bool:
+	_scaling_curves(t)
+	_build_editor(t)
 	_effects(t)
 	_vault(t)
 	_progression(t)

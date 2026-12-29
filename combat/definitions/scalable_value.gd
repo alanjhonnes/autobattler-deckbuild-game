@@ -19,11 +19,13 @@ func _init(value: float, scaling: AttributeScaling, write: Callable, kind := Uni
 	unit = kind
 	role = parameter
 
-func tune(ranks: Dictionary) -> void:
-	if not rule: return
+func at_ranks(ranks: Dictionary) -> float:
+	if not rule: return base
 	# Weapon coefficients retain full precision even for integer attribute rules.
-	var value := base * rule.multiplier(ranks) if unit == Unit.WEAPON_PERCENT else rule.apply(base, ranks)
-	_write.call(value)
+	return base * rule.multiplier(ranks) if unit == Unit.WEAPON_PERCENT else rule.apply(base, ranks)
+
+func tune(ranks: Dictionary) -> void:
+	if rule: _write.call(at_ranks(ranks))
 
 func label() -> String:
 	var suffix: String = ["","% weapon damage","s","%"][unit]

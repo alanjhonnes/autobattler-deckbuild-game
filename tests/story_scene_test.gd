@@ -23,6 +23,42 @@ func capture(id: String) -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/story_"+id+".png")
 
+func _check(condition: bool, detail: String) -> void:
+	if not condition:
+		failed = true
+		printerr("FAIL ",detail)
+
+func _build_tab() -> void:
+	press("Build")
+	await capture("build")
+	var editor = flow.page.canvas.get_node("BuildEditor")
+	var game = flow.game
+	var hero: Dictionary = game.data.heroes.Hero
+	var original := hero.bar.duplicate() as Array
+	press("Modesweep")
+	_check("sweep" in hero.manual,"Build manual toggle")
+	press("Slot0")
+	press("Slot1")
+	_check(hero.bar[1]=="sweep" and "sweep" in hero.manual,"move manual skill")
+	press("Slot1")
+	press("Slot0")
+	press("Modesweep")
+	_check(hero.bar==original and "sweep" not in hero.manual,"restore priority and mode")
+	press("Slot-1")
+	press("ReturnSkill")
+	_check(hero.passive=="","return passive")
+	press("Availablewarriors_endurance")
+	press("Slot-1")
+	_check(hero.passive=="warriors_endurance","restore passive")
+	press("Advanced")
+	press("Apply")
+	press("HeroMira")
+	_check(editor.id=="Mira" and editor.hero.bar==game.data.heroes.Mira.bar,"switch Build hero")
+	press("HeroHero")
+	press("RaiseStrength")
+	press("RefundStrength")
+	_check(hero.attributes.Strength==2,"shared ranks across Party tabs")
+
 func win() -> bool:
 	var arena = flow.page
 	var boss: bool = (flow.game.data.site=="keep" and flow.game.data.mission=="main") or (flow.game.data.mission=="vault" and flow.game.data.wave==9)
@@ -85,6 +121,8 @@ func run() -> void:
 	await capture("tiers")
 	press("sweep")
 	press("Party")
+	_check(flow.page.party_tab=="Build","Party opens on Build")
+	press("Skills")
 	press("sweep")
 	press("Attributes")
 	press("Raise0")
@@ -95,6 +133,7 @@ func run() -> void:
 		printerr("FAIL attribute editor did not preserve per-hero budgets")
 		failed = true
 	await capture("attributes")
+	await _build_tab()
 	press("Skills")
 	await capture("party")
 	press("Menu")

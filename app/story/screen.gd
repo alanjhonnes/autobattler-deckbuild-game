@@ -20,7 +20,7 @@ var invalid := false
 var canvas: Control
 var tab := "Village"
 var selected := "Hero"
-var attributes := false
+var party_tab := "Build"
 var site := ""
 var mission := "main"
 var team := []
@@ -83,6 +83,8 @@ func _go(where: String) -> void:
 	if where == tab:
 		return
 	tab = where
+	if tab == "Party":
+		party_tab = "Build"
 	_switch_tab()
 
 func _switch_tab() -> void:
@@ -133,6 +135,8 @@ func _render() -> void:
 		"World map": _map()
 		"Party","Trainer": _skills()
 		"Deploy": _deploy()
+	if tab == "Party" and party_tab == "Build":
+		return
 	_panel(Rect2(36,714,1208,62))
 	_mark("Event",70,745,MINT,24)
 	_text(d.message,99,729,1125,16,MINT)
@@ -326,8 +330,21 @@ func _enter() -> void:
 
 func _skills() -> void:
 	var training := tab=="Trainer"
+	var hero: Dictionary = game.data.heroes[selected]
+	var build := game.build_for(selected)
+	if not training:
+		var tabs := {"Build":"Build","Skills":"Skill priority","Attributes":"Attributes   ·   %d pts" % build.remaining()}
+		var x := 422
+		for key in tabs:
+			button(canvas,key,tabs[key],Rect2(x,126,262,40),_set_party_tab.bind(key),party_tab==key)
+			x += 270
+		if party_tab == "Build":
+			var editor := preload("res://app/story/build_editor.gd").new()
+			canvas.add_child(editor)
+			editor.open(self)
+			return
 	_panel(Rect2(36,120,348,566))
-	_panel(Rect2(405,120,839,566))
+	_panel(Rect2(405,120,839,566) if training else Rect2(405,174,839,512))
 	_text("Companions",64,143,290,26,PAPER,true)
 	for i in game.data.heroes.size():
 		var id: String = game.data.roster[i]
@@ -337,16 +354,11 @@ func _skills() -> void:
 		button(canvas,id,"%s   ·   Lv %d" % [job if id=="Hero" else id,game.level(id)],Rect2(145,y,211,44),_select.bind(id),selected==id)
 		_text("%s   ·   %s" % [job,Progression.progress(game.data.heroes[id].xp)],150,y+44,220,14,MINT)
 		_text("%d points left" % game.build_for(id).remaining(),150,y+67,220,14,GOLD)
-	var hero: Dictionary = game.data.heroes[selected]
-	var build := game.build_for(selected)
 	if training:
 		_text("Skill trainer",437,143,650,29,PAPER,true)
-	else:
-		button(canvas,"Skills","Skill priority",Rect2(437,143,375,42),_set_attributes.bind(false),not attributes)
-		button(canvas,"Attributes","Attributes   ·   %d pts" % build.remaining(),Rect2(826,143,385,42),_set_attributes.bind(true),attributes)
-		if attributes:
-			_attributes(build)
-			return
+	elif party_tab == "Attributes":
+		_attributes(build)
+		return
 	var hint := "The selected hero must qualify. One purchase unlocks the skill for all eligible heroes." if training else "New skills go first. Click Auto to reserve a skill for manual orders."
 	_text(hint,437,193,775,16,MUTED)
 	var keys: Array = game.rules.keys() if training else hero.bar.duplicate()
@@ -364,7 +376,7 @@ func _skills() -> void:
 	scroll.add_child(list)
 	var row := 0
 	for key in keys:
-		if not game.eligible(hero.job,key):
+		if not game.eligible(build,key):
 			continue
 		var rule: SkillRule = game.rules[key]
 		var y := row*(96 if training else 81)
@@ -393,12 +405,12 @@ func _skills() -> void:
 			if equipped:
 				button(list,"Mode"+key,"Manual" if key in hero.manual else "Auto",Rect2(521,y+9,101,44),_toggle.bind(key,true))
 			var equip := button(list,key,"Remove" if equipped else "Equip",Rect2(631,y+9,117,44),_toggle.bind(key,false),not equipped)
-			equip.disabled = not equipped and hero.bar.size() >= Campaign.Setup.CATALOG.loadout.active_slots
+			equip.disabled = not equipped and hero.bar.size() >= Campaign.ACTIVE_SLOTS
 		row += 1
 	list.custom_minimum_size = Vector2(755,row*(96 if training else 81))
 
-func _set_attributes(value: bool) -> void:
-	attributes = value
+func _set_party_tab(value: String) -> void:
+	party_tab = value
 	_switch_tab()
 
 func _adjust(key: String, step: int) -> void:
@@ -420,7 +432,7 @@ func _attributes(build: Campaign.Setup.Build) -> void:
 	scroll.add_child(list)
 	var row := 0
 	for key in game.rules:
-		if not game.eligible(hero.job,key):
+		if not game.eligible(build,key):
 			continue
 		var skill := build.tuned(game.rules[key].skill)
 		var detail := Rows.description(skill)
