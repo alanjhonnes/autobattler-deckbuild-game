@@ -1,31 +1,37 @@
 extends RefCounted
 
-## Short-lived binding to a field on a private skill or effect copy.
-## Keep the typed assignment with its owner, without property paths or indices.
+## Owner-supplied metadata for preparation, validation and build previews.
 enum Unit { COUNT, WEAPON_PERCENT, SECONDS, PERCENT }
-enum Role { DAMAGE, BONUS, HEALING, REDUCTION, STACKS, RATE, DURATION, POTENCY, ACTIVATION, COOLDOWN }
-const LABELS := ["base damage","conditional bonus","healing","reduction","stacks","damage/sec","duration","potency","activation time","cooldown"]
+enum Role { DAMAGE, BONUS, HEALING, REDUCTION, STACKS, RATE, DURATION, POTENCY, ACTIVATION, COOLDOWN, ENERGY, ADRENALINE, HITS }
+const LABELS := ["base damage","conditional bonus","healing","reduction","stacks","damage/sec","duration","potency","activation time","cooldown","energy","adrenaline","hits"]
 var role: Role
 
 var base: float
 var rule: AttributeScaling
 var unit: Unit
-var _write: Callable
+var parameter: ScalableParameter
 
-func _init(value: float, scaling: AttributeScaling, write: Callable, kind := Unit.COUNT, parameter := Role.POTENCY) -> void:
-	base = value
-	rule = scaling
-	_write = write
+func _init(source: ScalableParameter, kind := Unit.COUNT, parameter_role := Role.POTENCY, fallback := 0.0) -> void:
+	parameter = source
+	base = fallback if parameter_role == Role.DURATION and source.base == -1 else source.base
+	rule = source.scaling
 	unit = kind
-	role = parameter
+	role = parameter_role
 
 func at_ranks(ranks: Dictionary) -> float:
 	if not rule: return base
 	# Weapon coefficients retain full precision even for integer attribute rules.
-	return base * rule.multiplier(ranks) if unit == Unit.WEAPON_PERCENT else rule.apply(base, ranks)
+	return base * rule.multiplier(ranks) if unit == Unit.WEAPON_PERCENT or parameter.formula else rule.apply(base, ranks)
 
-func tune(ranks: Dictionary) -> void:
-	if rule: _write.call(at_ranks(ranks))
+func tune(ranks: Dictionary, seen: Dictionary) -> void:
+	if seen.has(parameter): return
+	seen[parameter] = true
+	if rule: parameter.base = at_ranks(ranks)
+	if parameter.formula:
+		for term in parameter.formula.terms:
+			if term and not seen.has(term):
+				seen[term] = true
+				term.tune(ranks)
 
 func label() -> String:
 	var suffix: String = ["","% weapon damage","s","%"][unit]
@@ -41,16 +47,24 @@ static func rules(values: Array) -> Array[AttributeScaling]:
 	var result: Array[AttributeScaling] = []
 	for value in values:
 		if value.rule: result.append(value.rule)
+		if value.parameter.formula:
+			for term in value.parameter.formula.terms:
+				if term and term.scaling: result.append(term.scaling)
 	return result
 
 static func descriptions(values: Array) -> PackedStringArray:
 	var result := PackedStringArray()
 	for value in values:
 		if value.rule: result.append(value.describe())
+		if value.parameter.formula:
+			for term in value.parameter.formula.terms:
+				if term.scaling: result.append(term.scaling.describe(term.coefficient) + " × " + term.value.describe())
 	return result
 
 static func errors(values: Array) -> PackedStringArray:
 	var result := PackedStringArray()
+	for binding in values:
+		if not is_finite(binding.base): result.append("Invalid parameter base")
 	for rule in rules(values):
 		if not rule.valid(): result.append("Invalid attribute scaling")
 	return result

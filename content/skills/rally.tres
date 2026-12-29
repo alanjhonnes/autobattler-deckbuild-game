@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://dbroov407cocn"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://c7wlrko5bho2f" path="res://combat/effects/heal_effect.gd" id="heal"]
@@ -23,26 +24,43 @@ weights = Dictionary[StringName, float]({
 &"Valor": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 18
+scaling = SubResource("Scale_0_amount")
+
 [sub_resource type="Resource" id="heal"]
 script = ExtResource("heal")
-amount = 18
-amount_scaling = SubResource("Scale_0_amount")
+amount_parameter = SubResource("Parameter_1")
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
 pattern = 2
 
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 8
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 14
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 1
+scaling = SubResource("Scale_cast_time")
+
 [resource]
 script = ExtResource("1")
+cooldown_parameter = SubResource("Parameter_2")
+energy_cost_parameter = SubResource("Parameter_3")
+cast_time_parameter = SubResource("Parameter_4")
 targeting = SubResource("Targeting")
 id = &"rally"
 profession = ExtResource("profession")
 title = "Rally"
 targets_ally = true
 timing = 1
-cooldown = 8
 aftercast = 0.35
-energy_cost = 14
-cast_scaling = SubResource("Scale_cast_time")
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("heal")])

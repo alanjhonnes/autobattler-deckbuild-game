@@ -79,7 +79,7 @@ Each effect provides its own description, glossary, validation, scalable paramet
 
 ## Attribute and level scaling
 
-Attach AttributeScaling to the field it modifies: for example, amount_scaling on a DamageEffect or damage_per_second_scaling on a periodic-status effect. Timing uses cast_scaling and cooldown_scaling on the skill.
+Each scalable field holds a [ScalableParameter](../combat/definitions/scalable_parameter.gd). Edit its `base`, optional `scaling` and optional `formula` in the Inspector. The owner supplies the unit and decides when the value is read. For example, edit `amount_parameter` on DamageEffect or `potency_parameter` on PoisonEffect.
 
 Weights use the stable attribute keys declared by professions. The default multiplier is 1 + 0.1 × weighted rank, rounded to an integer. Timing resources explicitly configure the existing reduction curve and floor. Catalog validation rejects unknown attribute keys and nonfinite weights.
 
@@ -87,12 +87,12 @@ There are no effect-index property paths. Reordering a skill's effects does not 
 
 ```gdscript
 func scalable_values() -> Array[Value]:
-    return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v))]
+    return [Value.new(amount_parameter, Value.Unit.COUNT, Value.Role.DAMAGE)]
 ```
 
 Use `Value.Unit.WEAPON_PERCENT` for coefficients that keep their fractional precision until the hit. Use `Value.Unit.SECONDS` for timing and disable integer rounding on the AttributeScaling resource for fractional durations. The short-lived bindings are created during preparation and inspection. Combat reads the prepared values.
 
-Set attack_damage on each weapon. Set DamageEffect.weapon_percent to 100 for a basic hit or another positive percentage for an attack skill. Use bonus_percent for conditional weapon bonuses. Fixed spell hits use amount and bonus with weapon_percent at zero. Enemy scaling calls each distinct effect's scale_enemy hook. Keep formulas and bounds with the owning Resource/module.
+Set `attack_damage` on each weapon. Enable `weapon_mode` on DamageEffect and set `amount_parameter.base` to 100 for a basic hit. The conditional `bonus_parameter` uses the same unit. With weapon mode off, both values are flat damage. Enemy scaling calls each distinct effect’s `scale_enemy` hook.
 
 ScoutingParameter references a skill, a stable effect key, and a typed parameter enum. It evaluates a private scaled copy. Set a key on the intended effect and bind its token in the encounter's scouting text; do not rely on the first damage effect in the encounter.
 
@@ -156,7 +156,24 @@ See the [dynamic skill fixtures and regression tests](../tests/dynamic_skills_te
 
 Create a [CombatValue](../combat/definitions/combat_value.gd) for each input. Choose the target by default or enable `caster`. Read HP, maximum or missing HP, health fraction (0–1), energy, adrenaline, armor, stacks of one status, distinct ailment types, or the shortest or longest remaining time in seconds for a named status. Missing stacks give zero. Paid resources require an action. Event amounts require a compatible reaction.
 
-For direct damage, indirect damage, flat healing, Guard and ailment potency, set `amount_formula` to an [EffectFormula](../combat/definitions/effect_formula.gd). It adds each input multiplied by its coefficient to the attribute-adjusted base. Set optional lower and upper bounds (default 0 and no upper bound). The existing output modifiers and mitigation still apply. Preview text shows the formula without rolling or spending resources.
+Attach an [EffectFormula](../combat/definitions/effect_formula.gd) to a supported parameter. Each [FormulaTerm](../combat/definitions/formula_term.gd) references a CombatValue and has a coefficient, operation and optional attribute rule. Relative scaling multiplies the coefficient by the attribute multiplier. Fixed scaling adds gain × weighted rank, even when the coefficient starts at zero. Coefficients keep fractional precision.
+
+1. Add all **Add** contributions to the prepared base. For a weapon hit, use the damage derived from the weapon percentage.
+2. Multiply by one plus the sum of **Increase** contributions. Clamp that factor to zero or higher.
+3. Multiply separately by one plus each **More** contribution. Clamp each factor to zero or higher before multiplying.
+4. Apply the formula minimum and maximum. A maximum of −1 means no cap. Apply any output modifiers before flooring formula-driven integer results. Preserve seconds until tick conversion.
+
+For 10% more damage per Poison stack, set operation to More, coefficient to 0.10 and value to target Poison stacks. Three stacks give one factor of 1.30. Conditions sharing that input still see 3. Skill descriptions show rules without live estimates.
+
+| Parameter | When the game reads it |
+| --- | --- |
+| SkillDefinition energy_cost_parameter, adrenaline_cost_parameter and cast_time_parameter | Use caster values before payment at actual start. A timed cast takes at least one tick. |
+| SkillDefinition cooldown_parameter | Use caster values at completion, cancellation or interruption. Completed actions include refunds and resolution reactions. |
+| MultiHitEffect hit_count_parameter | Once per recipient when the effect starts. Zero skips the strikes. The maximum is 64. |
+| ApplyStatusEffect stack_count_parameter, duration_parameter and potency_parameter | Use the strike snapshot for on-hit effects. Resolve the group once before applying stacks. Zero calculated count or duration skips application. A duration base of −1 inherits the status duration. |
+| DamageEffect, IndirectDamageEffect and flat HealEffect amount_parameter | Recalculate for each effect resolution. The conditional damage bonus stays separate. |
+
+Action costs and timing reject target, paid-resource and event inputs. Other fields such as cleanse limits and conditional bonuses support attribute scaling only. A parameter without a formula keeps its existing rounding rules.
 
 Use [CombatCondition](../combat/definitions/combat_condition.gd) to compare the raw input to a threshold. Combine checks with ALL, ANY or a single-child NOT. The same condition can serve three purposes.
 
@@ -173,6 +190,16 @@ For Rupture, compare the target's Bleed count with 3 using AT_LEAST. Give Damage
 Give [MultiHitEffect](../combat/effects/multi_hit_effect.gd) a count from 1 through 64 and one DamageEffect or HitEffect. Each target receives the whole sequence before the next target. Each strike reads fresh values before damage and on-hit effects. The opening hit cannot satisfy its own prior-state condition by adding a stack. A later strike can use it. Resolve reactions immediately, including Guard granted between strikes. Roll accuracy and block separately. Stop against a dead target or when the attacker dies.
 
 Payment and empowerment use occur once at start. One action owns all hit results and earns at most one normal completion, cooldown, refund and adrenaline award. Repeated strikes share an activation ID. Nesting repeat wrappers is invalid.
+
+#### Stack limits and expiry
+
+Set `StatusDefinition.max_stacks` on an independent status to limit how many stacks of that status a recipient can hold across all sources. Zero leaves the following simulation limits in force.
+
+- One `ApplyStatusEffect` can apply up to 256 stacks per resolution. Larger authored bases fail validation. Larger calculated counts are capped.
+- One recipient can hold 512 independent stacks across all statuses.
+- All combatants share a budget of 4,096 new independent stacks per simulation tick. Removing a stack frees a slot on its recipient, but does not refund that tick’s budget.
+
+Extra stacks are rejected without triggering `STATUS_APPLIED`. Conversion checks destination capacity before spending a source stack. Timed statuses last at least one tick for any positive duration. A final damage tick still fires, but duplication skips a stack with no time remaining.
 
 #### Ailment changes
 
@@ -249,6 +276,8 @@ For Winter's Debt, put a `TargetRanking` of kind `MISSING_STATUS` referencing Fr
 Each profession references a Resource in `content/passives/`. Give it an ID, title, description and a list of [TriggeredReaction](../combat/definitions/triggered_reaction.gd) Resources. Assign each rule a unique stable key, hook, side, source, recipient, conditions and ordered payloads. A description placeholder such as `{amount}` uses the first payload's display amount from the rule keyed `amount`. See [Opening Shot](../content/passives/opening_shot.tres) for a successful interrupt that checks and applies the same Mark definition.
 
 For source and recipient roles, OWNER refers to the listener, ACTOR to the event source, TARGET to the current recipient and ORIGINAL_TARGET to the activation anchor. STATUS_SOURCE resolves the applying combatant when present in this battle.
+
+Status reactions scale with the original caster’s prepared ranks, which persist through a save. Passive reactions use the passive owner’s ranks. When adding a custom `StatusBehavior`, implement `listens_to(hook)` for the events it handles. Return false for every hook if it only implements periodic updates or mitigation. This keeps unrelated events from spending the reaction budget.
 
 The same rules work in StatusDefinition.reactions. Zero cooldown means no delay. Zero activation limit means unlimited uses. Each matching event starts cooldown and spends one activation before running its effects. Independent stacks own independent counters. See [Measured Recovery](../app/dev/examples/measured_recovery.tres) for a two-use rule.
 

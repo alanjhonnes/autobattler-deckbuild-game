@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://bf5nbrpoyq1bm"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://b6jixcqjyiq2i" path="res://combat/effects/guard_effect.gd" id="3"]
@@ -15,23 +16,36 @@ weights = Dictionary[StringName, float]({
 &"Tactics": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 12
+scaling = SubResource("Scale_0_reduction")
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-reduction_scaling = SubResource("Scale_0_reduction")
+potency_parameter = SubResource("Parameter_1")
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
 pattern = 3
 
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 3.0
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 4
+
 [resource]
 script = ExtResource("1")
+cooldown_parameter = SubResource("Parameter_2")
+energy_cost_parameter = SubResource("Parameter_3")
 targeting = SubResource("Targeting")
 id = &"brace"
 profession = ExtResource("profession")
 title = "Brace"
 targets_ally = true
 timing = 2
-cooldown = 3.0
-energy_cost = 4
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

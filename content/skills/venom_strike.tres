@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://db7kb35ek7768"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Resource" path="res://content/visuals/venom_strike.tres" id="visual"]
@@ -8,14 +9,27 @@
 [ext_resource type="Script" path="res://combat/effects/poison_effect.gd" id="4"]
 [ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="hit_group"]
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 100
+
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
-weapon_percent = 100
+weapon_mode = true
+amount_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 3
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 5
 
 [sub_resource type="Resource" id="Poison"]
 script = ExtResource("4")
-damage_per_second = 3
-seconds = 5
+potency_parameter = SubResource("Parameter_2")
+duration_parameter = SubResource("Parameter_3")
 
 [sub_resource type="Resource" id="HitGroup"]
 script = ExtResource("hit_group")

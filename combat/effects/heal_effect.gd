@@ -1,13 +1,17 @@
 class_name HealEffect
 extends SkillEffect
 
-@export var amount_formula: EffectFormula
+var amount_formula: EffectFormula:
+	get: return amount_parameter.formula
+	set(value): amount_parameter.formula = value
 
 func formula() -> EffectFormula:
 	return amount_formula
 
-@export_range(1, 1000) var amount := 30
-@export var amount_scaling: AttributeScaling
+@export var amount_parameter := ScalableParameter.new(30)
+var amount: int:
+	get: return roundi(amount_parameter.base)
+	set(value): amount_parameter.base = value
 
 
 enum HealBasis { FLAT, HIT_DAMAGE_PERCENT, ENERGY_PERCENT_FROM_STATUS }
@@ -27,11 +31,11 @@ func resolve(context: EffectContext) -> void:
 		HealBasis.ENERGY_PERCENT_FROM_STATUS:
 			if context.action and context.trigger_status:
 				context.heal(context.action.energy_paid * context.trigger_status.potency / 100.0)
-		_: context.heal(scaled(amount,context))
+		_: context.heal(amount_parameter.evaluate(context),null,amount_formula != null)
 
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v),Value.Unit.COUNT,Value.Role.HEALING)]
+	return [Value.new(amount_parameter, Value.Unit.COUNT, Value.Role.HEALING)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

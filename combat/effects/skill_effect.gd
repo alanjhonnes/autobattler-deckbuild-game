@@ -16,10 +16,15 @@ func formula_text() -> String:
 func dependencies() -> Array[StatusDefinition]:
 	var refs: Array[StatusDefinition] = []
 	refs.assign(referenced_statuses())
-	if formula():
-		for term in formula().terms:
-			if term and term.status: refs.append(term.status)
+	for binding in scalable_values():
+		refs.append_array(binding.parameter.dependencies())
 	return refs
+
+func formulas() -> Array[EffectFormula]:
+	var result: Array[EffectFormula] = []
+	for binding in scalable_values():
+		if binding.parameter.formula: result.append(binding.parameter.formula)
+	return result
 
 enum Parameter { AMOUNT, BONUS, REDUCTION, STACKS, DAMAGE_PER_SECOND, SECONDS, WEAPON_PERCENT, BONUS_PERCENT }
 
@@ -61,9 +66,9 @@ const Value = preload("res://combat/definitions/scalable_value.gd")
 func scalable_values() -> Array[Value]:
 	return []
 
-func tune(ranks: Dictionary) -> void:
+func tune(ranks: Dictionary, seen := {}) -> void:
 	for value in scalable_values():
-		value.tune(ranks)
+		value.tune(ranks,seen)
 
 func scale_enemy(_multiplier: float) -> void:
 	pass

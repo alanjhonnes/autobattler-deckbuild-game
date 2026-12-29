@@ -9,6 +9,14 @@ const Side = TriggeredReaction.Side
 const Basic = preload("res://content/skills/basic_attack.tres")
 
 func run(t) -> bool:
+	_lethal_transitions(t)
+	_stack_safety(t)
+	_all_anchor(t)
+	_scaling_safety(t)
+	_formula_parameters(t)
+	_action_parameters(t)
+	_effect_parameters(t)
+	_queue_and_save(t)
 	_requirements(t)
 	_strikes(t)
 	_repeat_limits(t)
@@ -24,8 +32,10 @@ func _value(field: Field, status: StatusDefinition = null) -> CombatValue:
 
 func _formula(value: CombatValue, multiplier: float) -> EffectFormula:
 	var formula := EffectFormula.new()
-	value.coefficient = multiplier
-	formula.terms = [value]
+	var term := FormulaTerm.new()
+	term.value = value
+	term.coefficient = multiplier
+	formula.terms = [term]
 	return formula
 
 func _requirements(t) -> void:
@@ -265,3 +275,311 @@ func _stacks(t) -> void:
 	hero.apply_status(F.Freeze,1)
 	op.resolve(ctx)
 	t.check(hero.has_status(F.Freeze.id),"detonation ignores utility ailments")
+
+func _caster_formula(field: Field, coefficient: float) -> EffectFormula:
+	var input := _value(field)
+	input.caster = true
+	return _formula(input,coefficient)
+
+func _formula_parameters(t) -> void:
+	var damage := DamageEffect.new()
+	var skill := F.skill("Formula",damage)
+	var sim := Base.new()._fight(t,[skill])
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var ctx := EffectContext.new(0,hero,foe,skill,sim.events)
+	var source := _value(Field.STACKS,F.Bleed)
+	foe.apply_status(F.Bleed,0)
+	var formula := _formula(source,10)
+	var increase := _formula(source,0.3).terms[0]
+	increase.operation = FormulaTerm.Operation.INCREASE
+	var more := _formula(source,0.4).terms[0]
+	more.operation = FormulaTerm.Operation.MORE
+	formula.terms = [more,formula.terms[0],increase]
+	t.check(is_equal_approx(formula.evaluate(90,ctx),182.0),"add then increase then more, independent of order")
+	formula.terms.append(increase)
+	formula.terms.append(more)
+	t.check(is_equal_approx(formula.evaluate(90,ctx),313.6),"increases sum and more compounds")
+	formula.maximum = 200
+	t.check(formula.evaluate(90,ctx) == 200 and source.read(hero,foe) == 1,"cap after multiplication and keep raw condition input")
+	var rule := AttributeScaling.new()
+	rule.weights = {&"Tactics":1.0}
+	rule.gain = 0.025
+	more.scaling = rule
+	increase.scaling = rule
+	increase.scaling_mode = FormulaTerm.ScalingMode.FIXED
+	increase.coefficient = 0
+	damage.amount_formula = formula
+	var tuned := skill.prepared({&"Tactics":2})
+	var terms := tuned.effects[0].formula().terms
+	t.check(is_equal_approx(terms[0].coefficient,0.42) and is_equal_approx(terms[2].coefficient,0.05),"fractional relative and fixed gains tune shared terms once")
+	t.check(terms[0] == terms[4] and more.coefficient == 0.4 and increase.coefficient == 0,"private graph preserves sharing and isolates original")
+	t.check(tuned.effects[0].describe().contains("42% more"),"describe tuned coefficient without a target estimate")
+
+func _action_parameters(t) -> void:
+	var skill := F.skill("Timing",DamageEffect.new(),SkillDefinition.Timing.CAST)
+	skill.energy_cost_parameter.formula = _caster_formula(Field.ENERGY,0.415)
+	skill.adrenaline_cost_parameter.formula = _caster_formula(Field.ADRENALINE,0.5)
+	skill.cast_time_parameter.formula = _caster_formula(Field.ENERGY,-0.01)
+	skill.cooldown = 1
+	skill.cooldown_parameter.formula = _caster_formula(Field.ENERGY,0.1)
+	skill.cooldown_parameter.formula.maximum = 8
+	var sim := Base.new()._fight(t,[skill])
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var slot := hero.loadout.slots[0]
+	hero.adrenaline = 3
+	var q := ActionRules.preview(hero,slot)
+	t.check(q.energy == 20 and q.adrenaline == 1 and q.duration == 0.5 and hero.energy == 50,"preview floors costs without payment")
+	t.check(sim.start(hero,slot,foe) and hero.energy == 30 and hero.adrenaline == 2 and hero.action.due == 30,"cast and both costs use prepayment values")
+	hero.energy = 40
+	sim.advance(0.5)
+	t.check(slot.remaining == 300,"completion samples current energy")
+	t.check(slot.valid_saved_timer(299.5) and not slot.valid_saved_timer(481),"save validates fractional work above base against dynamic maximum")
+	slot.work_remaining = 0
+	skill.cast_time_parameter.formula = _caster_formula(Field.ENERGY,-1)
+	t.check(sim.start(hero,slot,foe) and hero.action.due == sim.state.tick + 1,"zero cast takes one tick")
+	hero.energy = 10
+	hero.end_action(false)
+	t.check(slot.remaining == 120,"interruption samples current energy")
+	skill.energy_cost_parameter.formula = _formula(_value(Field.HP),1)
+	t.check(not skill.validate().is_empty(),"reject target-based costs")
+	skill.energy_cost_parameter.formula = _caster_formula(Field.ENERGY_PAID,1)
+	t.check(not skill.validate().is_empty(),"reject circular paid cost")
+
+func _effect_parameters(t) -> void:
+	var multi := MultiHitEffect.new()
+	multi.count = 0
+	multi.hit_count_parameter.formula = _formula(_value(Field.STACKS,F.Bleed),1)
+	var strike := HitEffect.new()
+	multi.strike = strike
+	strike.hit = DamageEffect.new()
+	var poison := F.stacks(F.Poison,0,2,1)
+	poison.stack_count_parameter.formula = _formula(_value(Field.STACKS,F.Bleed),1)
+	poison.duration_parameter.formula = _formula(_value(Field.STACKS,F.Bleed),0.5)
+	strike.on_hit = [F.stacks(F.Bleed,1,0,3),poison]
+	var skill := F.skill("Echo",multi)
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var ctx := EffectContext.new(0,hero,foe,skill,sim.events)
+	var hp := foe.health
+	multi.resolve(ctx)
+	t.check(foe.health == hp and foe.statuses.is_empty(),"zero hits skip all strike events")
+	for i in 2: foe.apply_status(F.Bleed,0)
+	multi.resolve(ctx)
+	t.check(foe.health == hp - 20 and Base.new()._count(foe,F.Bleed) == 4,"hit count stays fixed as stacks grow")
+	var durations: Array[int] = []
+	for stack in foe.statuses:
+		if stack.definition == F.Poison: durations.append(stack.duration_ticks)
+	t.check(durations == [120,120,150,150,150],"each strike snapshots counts and duration before riders")
+	var second := sim.state.units[2]
+	var other := EffectContext.new(0,hero,second,skill,sim.events)
+	poison.resolve(other)
+	t.check(second.statuses.is_empty(),"zero stack count skips application")
+	second.apply_status(F.Bleed,0)
+	multi.resolve(other)
+	t.check(second.health == hp - 10,"hit count sampled separately for each recipient")
+	poison.duration_parameter.formula = _formula(_value(Field.STACKS,F.Bleed),-1)
+	poison.resolve(other)
+	t.check(Base.new()._count(second,F.Poison) == 1,"zero duration never grants a permanent stack")
+
+func _queue_and_save(t) -> void:
+	var skill := F.skill("Reserve",DamageEffect.new(),SkillDefinition.Timing.CAST)
+	skill.energy_cost = 30
+	skill.energy_cost_parameter.formula = _caster_formula(Field.ENERGY,-0.1)
+	var sim := Base.new()._fight(t,[skill])
+	var hero := sim.state.units[0]
+	t.check(sim.queue_order(0,0,1).is_empty(),"queue with enough energy")
+	hero.energy = 10
+	sim.step()
+	t.check(hero.energy == 10 and not hero.action and not hero.pending,"recheck affordability before committing queued action")
+
+	const Setup = preload("res://party/party_setup.gd")
+	const Run = preload("res://party/adventure.gd")
+	# Give the isolated catalog a cooldown longer than its static base.
+	var catalog := Setup.CATALOG.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as ContentCatalog
+	var index := Setup.CATALOG.encounters.find(t.ENCOUNTER)
+	var setup := Setup.new(catalog.encounters[index],catalog)
+	var entry := setup.rules[setup.bars[setup.formation[0]][0]].skill
+	entry.cooldown_parameter.formula = _caster_formula(Field.ENERGY,0.1)
+	var campaign := Run.new(setup)
+	var battle := BattleState.new(campaign.current())
+	var slot := battle.units[0].loadout.slots[0]
+	var work := BattleState.ticks(slot.definition.cooldown) + 59.5
+	slot.work_remaining = work
+	battle.outcome = "Victory"
+	campaign.resolve(0,battle)
+	var saved := campaign.serialize()
+	var restored := Run.new(setup)
+	t.check(restored.restore(saved),"checkpoint accepts a dynamic cooldown above its base")
+	var resumed := BattleState.new(restored.current())
+	restored.apply_resources(resumed)
+	t.check(resumed.units[0].loadout.slots[0].work_remaining == work,"checkpoint preserves dynamic fractional recharge")
+
+func _lethal_transitions(t) -> void:
+	var capacity := StatusDefinition.flag(&"capacity")
+	capacity.modifiers[CombatStat.Type.MAX_HEALTH] = 100
+	var damage := DamageEffect.new()
+	damage.amount = 160
+	damage.bonus_status = capacity
+	damage.consume = true
+	var skill := F.skill("Consume",damage,SkillDefinition.Timing.CAST)
+	var sim := Base.new()._fight(t,[skill])
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	foe.apply_status(capacity,1)
+	foe.health = 200
+	var kills := _listen(hero,Hook.KILL,Side.ACTOR,GuardEffect.new())
+	sim.start(hero,hero.loadout.slots[0],foe)
+	var action := hero.action
+	sim.advance(1)
+	var hit := action.result.recipient(1).hits[0]
+	t.check(foe.health == 0 and sim.state.outcome == "Victory","consume capacity before committing health loss")
+	t.check(hit.lethal and hit.amount == 150 and hit.overkill == 10 and action.result.damage == 150,"health cap, hit and action agree")
+	t.check(kills.activations == 1 and Base.new()._events(sim,BattleEvent.DEFEAT).size() == 1,"one lethal transition")
+
+	for hook in [Hook.HIT_ATTEMPT,Hook.DAMAGE_TAKEN]:
+		skill = F.spell("Strike",10,[F.stacks(F.Bleed,1,1,5)])
+		sim = Base.new()._fight(t,[skill])
+		hero = sim.state.units[0]
+		hero.health = 1
+		foe = sim.state.units[1]
+		var retaliation := _listen(foe,hook,Side.TARGET,IndirectDamageEffect.new())
+		retaliation.rule.recipient = TriggeredReaction.Role.ACTOR
+		sim.start(hero,hero.loadout.slots[0],foe)
+		action = hero.action
+		sim.advance(0.5)
+		t.check(sim.state.outcome == "Defeat" and action.result.phase == ActionResult.Phase.CANCELLED,"death cancels the in-flight action")
+		t.check(foe.health == (150 if hook == Hook.HIT_ATTEMPT else 140) and not foe.has_status(F.Bleed.id),"no posthumous damage or riders")
+		t.check(Base.new()._events(sim,BattleEvent.HIT).size() == (0 if hook == Hook.HIT_ATTEMPT else 1),"only committed hits are logged")
+
+func _stack_safety(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	hero.definition.instance_id = &"tester"
+	var foe := sim.state.units[1]
+	var copy := AilmentOperationEffect.new()
+	copy.operation = Op.DUPLICATE
+	copy.ailment = F.Poison
+	var listener := _listen(hero,Hook.AILMENT_TICK,Side.TARGET,copy)
+	listener.rule.activation_limit = 1
+	hero.apply_status(F.Poison,1,3,1.0)
+	sim.advance(3.0)
+	var saved := {}
+	sim.state.save_statuses(saved)
+	t.check(listener.activations == 1 and hero.health == 147 and hero.statuses.is_empty(),"no duplicate on final periodic tick")
+	t.check(BattleState.valid_statuses(saved,preload("res://content/catalog.tres"),["tester"]),"expiry leaves a valid save")
+	var ctx := EffectContext.new(0,hero,foe,null,sim.events)
+	var heal := HealEffect.new()
+	heal.amount = 1
+	var on_loss := _listen(foe,Hook.DAMAGE_TAKEN,Side.TARGET,heal)
+	var stacks := F.stacks(F.Poison,1,0,1)
+	stacks.stack_count_parameter.formula = _formula(_value(Field.MAX_HP),100000)
+	stacks.resolve(ctx)
+	t.check(foe.statuses.size() == ApplyStatusEffect.MAX_APPLICATIONS,"one effect is bounded")
+	ctx.indirect_damage(5)
+	t.check(on_loss.activations == 1 and foe.health == 146,"passive cannot be starved by periodic listeners")
+	stacks.resolve(ctx)
+	stacks.resolve(ctx)
+	t.check(foe.statuses.size() == CombatantState.MAX_INDEPENDENT_STACKS,"multiple effects share a recipient safety limit")
+	foe.clear_temporary()
+	var growing := F.stacks(F.Poison,1,0,1)
+	growing.stack_count_parameter.formula = _formula(_value(Field.STACKS,F.Poison),1)
+	var strike := HitEffect.new()
+	strike.hit = DamageEffect.new()
+	strike.on_hit = [growing]
+	var flurry := MultiHitEffect.new()
+	flurry.count = 12
+	flurry.strike = strike
+	flurry.resolve(ctx)
+	t.check(foe.statuses.size() == CombatantState.MAX_INDEPENDENT_STACKS,"exponential poison growth stops during a multi-hit skill")
+	foe.clear_temporary()
+	var limited := F.Poison.duplicate() as StatusDefinition
+	limited.max_stacks = 3
+	stacks.status = limited
+	stacks.resolve(ctx)
+	t.check(foe.statuses.size() == 3 and not foe.apply_status(limited,0).applied,"authored stack limit also applies outside skill resolution")
+	foe.apply_status(F.Bleed,0)
+	var convert := AilmentOperationEffect.new()
+	convert.operation = Op.CONVERT
+	convert.ailment = F.Bleed
+	convert.destination = F.stacks(limited,1,1,1)
+	convert.resolve(ctx)
+	t.check(foe.has_status(F.Bleed.id),"conversion preserves the source when the destination is full")
+	for i in BattleContext.MAX_STACKS_PER_TICK: hero.battle.reserve_stack()
+	t.check(not hero.apply_status(F.Bleed,1).applied,"same-tick churn has a battle budget")
+	sim.step()
+	t.check(hero.apply_status(F.Bleed,1).applied,"independent stack budget resets next tick")
+
+func _all_anchor(t) -> void:
+	var skill := F.skill("Wave",DamageEffect.new(),SkillDefinition.Timing.CAST)
+	skill.targeting.pattern = TargetSelector.Pattern.ALL
+	skill.activation_requirement = CombatCondition.new()
+	skill.activation_requirement.value = _value(Field.STACKS,F.Bleed)
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var first := sim.state.units[1]
+	var second := sim.state.units[2]
+	second.apply_status(F.Bleed,0)
+	var command := ActionRules.command(hero,hero.loadout.slots[0])
+	t.check(command.anchor == second and PriorityAI.new().choose(hero,sim.state).target == second,"group skill selects legal anchor")
+	t.check(sim.queue_order(0,0,-1).is_empty() and hero.pending.target_id == 2,"manual group order uses same anchor")
+	second.remove_status(F.Bleed.id)
+	first.apply_status(F.Bleed,0)
+	sim.step()
+	t.check(hero.action and hero.action.target_id == 1 and hero.action.target_ids.size() == 2,"queued group rechecks anchor without restricting recipients")
+
+func _scaling_safety(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var ctx := EffectContext.new(0,hero,foe,null,sim.events)
+	var formula := _formula(_value(Field.MAX_HP),-0.02)
+	var term := formula.terms[0]
+	term.operation = FormulaTerm.Operation.MORE
+	formula.terms.append(term)
+	t.check(formula.evaluate(100,ctx) == 0,"two excessive reductions cannot multiply back to positive")
+	term.operation = FormulaTerm.Operation.INCREASE
+	t.check(formula.evaluate(-100,ctx) == 0,"negative increase multiplier is bounded independently")
+	var scale := AttributeScaling.new()
+	scale.weights[&"Tactics"] = 1.0
+	var burn := F.stacks(F.Burn,1,2,-1)
+	var bleed := F.stacks(F.Bleed,1,2,-1)
+	burn.duration_parameter.scaling = scale
+	bleed.duration_parameter = burn.duration_parameter
+	var skill := F.skill("Shared",burn)
+	skill.effects.append(bleed)
+	var prepared := skill.prepared({&"Tactics":10})
+	t.check(prepared.effects[0].lifetime() == 4 and prepared.effects[1].lifetime() == 16,"scaled inherited durations stay owner-specific")
+	t.check(burn.duration_parameter.base == -1 and bleed.duration_parameter == burn.duration_parameter,"source graph remains shared")
+	var payload := HealEffect.new()
+	payload.amount = 0
+	payload.amount_formula = _formula(_value(Field.EVENT_AMOUNT),0.25)
+	payload.amount_formula.terms[0].scaling = scale
+	var rule := TriggeredReaction.new()
+	rule.key = &"heal"
+	rule.trigger = Hook.DAMAGE_TAKEN
+	rule.side = Side.TARGET
+	rule.effects = [payload]
+	var status := StatusDefinition.flag(&"recovery")
+	status.reactions = [rule]
+	skill = F.skill("Recovery",F.stacks(status,1,0,5))
+	prepared = skill.prepared({&"Tactics":10})
+	t.check(not skill.scaling_description().is_empty() and skill.all_scalings().size() == 1 and payload.amount_formula.terms[0].coefficient == 0.25,"trigger scaling discovered without changing source")
+	prepared.effects[0].resolve(ctx)
+	ctx.indirect_damage(20)
+	t.check(foe.health == 140,"prepared status reaction heals half the damage")
+	var snapshot := foe.statuses[0].snapshot("hero")
+	var restored := StatusInstance.from_snapshot(snapshot,status,0)
+	foe.restore_statuses([restored])
+	ctx.indirect_damage(20)
+	t.check(foe.health == 130,"restored reaction retains rank snapshot")
+	var unit := CombatantDefinition.new()
+	unit.basic_attack = Basic
+	unit.passive = ProfessionDefinition.Passive.new()
+	unit.passive.reactions = [rule]
+	unit.ranks = {&"Tactics":10}
+	var owner := CombatantState.new(unit,2,false)
+	EffectContext.new(0,hero,owner,null,sim.events).indirect_damage(20)
+	t.check(owner.health == 140 and payload.amount_formula.terms[0].coefficient == 0.25,"passive uses its owner's ranks on a private copy")

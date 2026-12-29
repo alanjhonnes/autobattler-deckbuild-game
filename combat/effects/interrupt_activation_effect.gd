@@ -10,7 +10,7 @@ func children() -> Array[SkillEffect]:
 func resolve(context: EffectContext) -> void:
 	if not context.interrupt(): return
 	for effect in on_interrupt:
-		if context.target_alive() and effect.can_target(context.target()): effect.resolve(context)
+		if context.participants_alive() and effect.can_target(context.target()): effect.resolve(context)
 
 
 func describe() -> String:

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://cjcamuexxpk2o"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
@@ -19,20 +20,37 @@ weights = Dictionary[StringName, float]({
 &"Tactics": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 240
+scaling = SubResource("Scale_0_amount")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 276
+scaling = SubResource("Scale_0_bonus")
+
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
-weapon_percent = 240
+weapon_mode = true
+amount_parameter = SubResource("Parameter_1")
+bonus_parameter = SubResource("Parameter_2")
 bonus_status = ExtResource("status_Mark")
-bonus_percent = 276
-amount_scaling = SubResource("Scale_0_amount")
-bonus_scaling = SubResource("Scale_0_bonus")
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 5.0
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 8
 
 [resource]
 script = ExtResource("1")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"keen_strike"
 title = "Keen Strike"
 weapon_speed = 1.3
-cooldown = 5.0
-energy_cost = 8
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Hit")])

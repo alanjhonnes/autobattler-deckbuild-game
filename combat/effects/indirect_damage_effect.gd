@@ -1,16 +1,20 @@
 class_name IndirectDamageEffect
 extends SkillEffect
 
-@export var amount_formula: EffectFormula
+var amount_formula: EffectFormula:
+	get: return amount_parameter.formula
+	set(value): amount_parameter.formula = value
 
 func formula() -> EffectFormula:
 	return amount_formula
 
-@export var amount := 1
-@export var amount_scaling: AttributeScaling
+@export var amount_parameter := ScalableParameter.new(1)
+var amount: int:
+	get: return roundi(amount_parameter.base)
+	set(value): amount_parameter.base = value
 
 func resolve(context: EffectContext) -> void:
-	context.indirect_damage(roundi(scaled(amount,context)))
+	context.indirect_damage(amount_parameter.evaluate_int(context))
 
 func gameplay_tags() -> Array[StringName]:
 	return [GameplayTag.DAMAGE]
@@ -25,7 +29,7 @@ func describe() -> String:
 	return "%d damage ignoring armor and Guard" % amount + formula_text()
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(amount,amount_scaling,func(v: float): amount = roundi(v),Value.Unit.COUNT,Value.Role.DAMAGE)]
+	return [Value.new(amount_parameter, Value.Unit.COUNT, Value.Role.DAMAGE)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://sjqfso68gt0p"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Resource" uid="uid://bjxdt421yjrjc" path="res://content/professions/ranger.tres" id="profession"]
@@ -18,31 +19,55 @@ weights = {"Marksmanship":1}
 script = ExtResource("scaling_type")
 weights = {"Wilderness Survival":1}
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 12
+scaling = SubResource("Scale_0_amount")
+
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
-amount_scaling = SubResource("Scale_0_amount")
-amount = 12
+amount_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 3
+scaling = SubResource("Scale_1_damage_per_second")
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 4
 
 [sub_resource type="Resource" id="poison"]
 script = ExtResource("poison")
-damage_per_second_scaling = SubResource("Scale_1_damage_per_second")
-damage_per_second = 3
-seconds = 4
+potency_parameter = SubResource("Parameter_2")
+duration_parameter = SubResource("Parameter_3")
 
 [sub_resource type="Resource" id="HitGroup"]
 script = ExtResource("hit_group")
 hit = SubResource("damage")
 on_hit = Array[ExtResource("2")]([SubResource("poison")])
 
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 0.5
+
+[sub_resource type="Resource" id="Parameter_5"]
+script = ExtResource("param_type")
+base = 5
+
+[sub_resource type="Resource" id="Parameter_6"]
+script = ExtResource("param_type")
+base = 6
+
 [resource]
 script = ExtResource("1")
+cast_time_parameter = SubResource("Parameter_4")
+cooldown_parameter = SubResource("Parameter_5")
+energy_cost_parameter = SubResource("Parameter_6")
 id = &"venom_dart"
 profession = ExtResource("profession")
 title = "Venom Dart"
 timing = 1
-cast_time = 0.5
-cooldown = 5
 aftercast = 0.35
-energy_cost = 6
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("HitGroup")])

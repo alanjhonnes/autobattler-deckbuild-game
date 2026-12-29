@@ -11,12 +11,12 @@ func run(t) -> bool:
 	rule.weights = {&"Strength": 1.0}
 	var hit := DamageEffect.new()
 	hit.weapon_percent = 125
-	hit.amount_scaling = rule
+	hit.amount_parameter.scaling = rule
 	var heal := HealEffect.new()
 	heal.amount = 15
-	heal.amount_scaling = rule
+	heal.amount_parameter.scaling = rule
 	var poison := PoisonEffect.new()
-	poison.damage_per_second_scaling = rule
+	poison.potency_parameter.scaling = rule
 	var skill := SkillDefinition.new()
 	skill.effects = [hit, heal, poison]
 	skill.tune({&"Strength": 1})

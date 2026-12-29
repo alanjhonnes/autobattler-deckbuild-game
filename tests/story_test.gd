@@ -16,7 +16,7 @@ func _scaling_curves(t) -> void:
 	var poison := dart.series(rate,"Wilderness Survival")
 	t.check(poison.size()==21 and poison[0]==3 and poison[1]==3 and poison[2]==4 and poison[20]==9,"poison rounding and endpoints")
 	var attack := Preview.new(game.rules.quick_strike.skill,build,stats)
-	var curve := attack.series(2,"Marksmanship")
+	var curve := attack.series(attack.role_index(SkillDefinition.Value.Role.DAMAGE),"Marksmanship")
 	var shot := Preview.new(game.rules.interrupt.skill,build,stats)
 	var cooldown := shot.series(1,"Wilderness Survival")
 	shot.ranks["Wilderness Survival"] = 1

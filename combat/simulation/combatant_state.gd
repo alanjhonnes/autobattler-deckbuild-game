@@ -60,6 +60,9 @@ func _init(data: CombatantDefinition, index: int, enemy: bool) -> void:
 	loadout = UnitSkillLoadout.new(skills)
 	loadout.passive = data.passive
 	if loadout.passive:
+		if not data.ranks.is_empty():
+			loadout.passive = data.passive.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as ProfessionDefinition.Passive
+			SkillDefinition.tune_reactions(loadout.passive.reactions,data.ranks)
 		for rule in loadout.passive.reactions: passive_states.append(ReactionState.new(rule))
 	for i in loadout.slots.size():
 		if i < data.copy_ids.size():
@@ -92,11 +95,26 @@ func in_category(category: StatusDefinition.Category) -> Array[StatusInstance]:
 	return result
 
 
+const MAX_INDEPENDENT_STACKS := 512
+
+func can_add_stack(data: StatusDefinition, replacing: StatusInstance = null) -> bool:
+	if data.stacking != StatusDefinition.Stacking.INDEPENDENT: return true
+	if not data.max_stacks and statuses.size() < MAX_INDEPENDENT_STACKS: return true
+	var total := 0
+	var matching := 0
+	for stack in statuses:
+		if stack == replacing or stack.definition.stacking != StatusDefinition.Stacking.INDEPENDENT: continue
+		total += 1
+		if stack.definition.id == data.id: matching += 1
+	return total < MAX_INDEPENDENT_STACKS and (not data.max_stacks or matching < data.max_stacks)
+
 func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
 	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
 	if data.stuns and duration <= 0: return result
+	if data.stacking == StatusDefinition.Stacking.INDEPENDENT:
+		if not can_add_stack(data) or (battle and not battle.reserve_stack()): return result
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
 		for stance in in_category(StatusDefinition.Category.STANCE):
@@ -226,7 +244,7 @@ func advance() -> void:
 
 func end_action(completed: bool, activation: ActiveAction = action) -> void:
 	if not no_cooldowns:
-		activation.slot.start_cooldown()
+		activation.slot.start_cooldown(activation.skill.cooldown_parameter.for_caster(self))
 	if completed and activation.aftercast_ticks > 0:
 		delays.append(AftercastState.new(activation.aftercast_ticks))
 	if action == activation:

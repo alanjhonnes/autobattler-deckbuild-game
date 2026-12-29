@@ -38,14 +38,22 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 	var costs := PackedStringArray()
 	var energy := preview.energy if preview else skill.energy_cost
 	var adrenaline := preview.adrenaline if preview else skill.adrenaline_cost
-	if energy: costs.append("%d energy" % energy)
-	if preview and preview.modifiers and preview.modifiers.energy_refund(energy):
+	if skill.energy_cost_parameter.formula:
+		energy = skill.energy_cost
+		costs.append("%s energy" % skill.energy_cost_parameter.base + skill.energy_cost_parameter.rule_text())
+	elif energy: costs.append("%d energy" % energy)
+	if not skill.energy_cost_parameter.formula and preview and preview.modifiers and preview.modifiers.energy_refund(energy):
 		costs.append("%d returned on completion" % preview.modifiers.energy_refund(energy))
-	if adrenaline: costs.append("%d adrenaline" % adrenaline)
+	if skill.adrenaline_cost_parameter.formula:
+		adrenaline = skill.adrenaline_cost
+		costs.append("%s adrenaline" % skill.adrenaline_cost_parameter.base + skill.adrenaline_cost_parameter.rule_text())
+	elif adrenaline: costs.append("%d adrenaline" % adrenaline)
 	if costs.is_empty():
 		costs.append("Free")
 	var activation: String
-	if preview:
+	if skill.cast_time_parameter.formula:
+		activation = "%.2fs" % skill.cast_time + skill.cast_time_parameter.rule_text()
+	elif preview:
 		activation = "%.2fs" % preview.duration
 	elif not hero and skill.timing == SkillDefinition.Timing.WEAPON:
 		if skill.weapon:
@@ -57,7 +65,7 @@ static func describe(skill: SkillDefinition, hero: CombatantDefinition, rule: Sk
 	else:
 		activation = "%.2fs" % (stats.activation_time(skill) if stats else (skill.cast_time if skill.timing == SkillDefinition.Timing.CAST else 0.))
 	costs.append(activation+" activation")
-	var timing := "%.2fs cooldown  ·  %.2fs recovery" % [skill.cooldown,skill.aftercast]
+	var timing := "%.2fs cooldown%s  ·  %.2fs recovery" % [skill.cooldown,skill.cooldown_parameter.rule_text(),skill.aftercast]
 	var metrics := {"type":SkillStats.kind(skill),"Energy":energy,"Adrenaline":adrenaline,
 		"Activation":activation,"Recovery":skill.aftercast,"Cooldown":skill.cooldown}
 	var requirements: String = skill.profession.title if skill.profession else "Shared"

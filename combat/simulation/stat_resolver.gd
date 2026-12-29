@@ -109,11 +109,11 @@ func attack_summary() -> String:
 	if not is_finite(interval): return "%d damage  ·  Attack paused" % damage
 	return "%d damage  ·  %.2fs attack time  ·  %.2f DPS" % [damage, interval, damage / interval]
 
-func activation_time(skill: SkillDefinition) -> float:
+func activation_time(skill: SkillDefinition, seconds := skill.cast_time) -> float:
 	if skill.timing == SkillDefinition.Timing.INSTANT: return 0.0
 	if skill.timing == SkillDefinition.Timing.CAST:
 		var cast_speed := get_value(Stat.CAST_SPEED)
-		return skill.cast_time / cast_speed if cast_speed > 0 else INF
+		return seconds / cast_speed if cast_speed > 0 else INF
 	return weapon_time(skill.weapon_speed)
 
 ## Project each interval of constant recharge, assuming no new effects.

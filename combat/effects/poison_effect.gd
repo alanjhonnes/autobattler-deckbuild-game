@@ -3,10 +3,15 @@ extends ApplyStatusEffect
 
 func _init() -> void:
 	status = preload("res://content/statuses/poison.tres")
+	potency = 3
+	duration_override = 5
 
-@export_range(1, 100) var damage_per_second := 3
-@export_range(1, 60) var seconds := 5
-@export var damage_per_second_scaling: AttributeScaling
+var damage_per_second: int:
+	get: return roundi(potency_parameter.base)
+	set(value): potency_parameter.base = value
+var seconds: float:
+	get: return duration_parameter.base
+	set(value): duration_parameter.base = value
 
 
 func set_strength(value: int) -> void:
@@ -18,8 +23,8 @@ func strength() -> int:
 func lifetime() -> float:
 	return seconds
 
-func scalable_values() -> Array[Value]:
-	return [Value.new(damage_per_second, damage_per_second_scaling, func(v: float): damage_per_second = roundi(v),Value.Unit.COUNT,Value.Role.RATE)]
+func potency_binding() -> Value:
+	return Value.new(potency_parameter, Value.Unit.COUNT, Value.Role.RATE)
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

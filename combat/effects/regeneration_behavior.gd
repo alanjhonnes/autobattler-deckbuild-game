@@ -1,5 +1,8 @@
 extends StatusBehavior
 
+func listens_to(_hook: CombatReaction.Hook) -> bool:
+	return false
+
 func gameplay_tags() -> Array[StringName]:
 	return [GameplayTag.HEALING]
 

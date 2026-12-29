@@ -1,31 +1,36 @@
 class_name DamageEffect
 extends SkillEffect
 
-@export var amount_formula: EffectFormula
+var amount_formula: EffectFormula:
+	get: return amount_parameter.formula
+	set(value): amount_parameter.formula = value
 
 func formula() -> EffectFormula:
 	return amount_formula
 
-## Positive percentages replace fixed damage. Round only after applying weapon damage.
-@export var weapon_percent := 0.0
-@export var bonus_percent := 0.0
-@export var amount := 10
+@export var weapon_mode := false
+var weapon_percent: float:
+	get: return amount_parameter.base if weapon_mode else 0.0
+	set(value):
+		weapon_mode = value != 0
+		if weapon_mode: amount_parameter.base = value
+var bonus_percent: float:
+	get: return bonus_parameter.base if weapon_mode else 0.0
+	set(value): bonus_parameter.base = value
+@export var amount_parameter := ScalableParameter.new(10)
+var amount: int:
+	get: return roundi(amount_parameter.base)
+	set(value): amount_parameter.base = value
 @export var bonus_status: StatusDefinition
-@export var bonus := 0
+@export var bonus_parameter := ScalableParameter.new(0)
+var bonus: int:
+	get: return roundi(bonus_parameter.base)
+	set(value): bonus_parameter.base = value
 @export var consume := false
-@export var amount_scaling: AttributeScaling
-@export var bonus_scaling: AttributeScaling
 
-
-# A debuff can reduce a weapon coefficient to zero. Keep the damage source.
-var _weapon_mode := false
 
 func uses_weapon() -> bool:
-	return _weapon_mode or weapon_percent > 0
-
-func _set_weapon_percent(value: float) -> void:
-	_weapon_mode = true
-	weapon_percent = value
+	return weapon_mode
 
 func links() -> Array[Relationship]:
 	if not bonus_status: return []
@@ -45,13 +50,15 @@ func resolve_hit(context: EffectContext) -> HitResult:
 	var removed: StringName = bonus_status.id if enhanced and consume else &""
 	var attack := context.attack_value()
 	var precise := context.modifies_damage() or amount_formula != null
-	return context.hit(scaled(_base(attack,precise),context), _bonus(attack,precise) if enhanced else 0.0, removed)
+	var base := amount_parameter.evaluate(context,_base(attack,precise))
+	return context.hit(base, _bonus(attack,precise) if enhanced else 0.0, removed, amount_formula != null)
 
 
 # The existing roster rounds weapon base and bonus separately. When modifying
 # damage use the unrounded coefficients until the final output calculation.
 func _base(attack: float, precise: bool) -> float:
-	return attack * weapon_percent / 100.0 if precise and uses_weapon() else damage_for(attack)
+	if not uses_weapon(): return amount_parameter.base if amount_formula else amount
+	return attack * weapon_percent / 100.0 if precise else damage_for(attack)
 
 func _bonus(attack: float, precise: bool) -> float:
 	return attack * bonus_percent / 100.0 if precise and uses_weapon() else bonus_for(attack)
@@ -65,16 +72,15 @@ func bonus_for(attack: float) -> int:
 
 
 func scalable_values() -> Array[Value]:
-	if uses_weapon():
-		return [Value.new(weapon_percent, amount_scaling, _set_weapon_percent, Value.Unit.WEAPON_PERCENT,Value.Role.DAMAGE),
-			Value.new(bonus_percent, bonus_scaling, func(v: float): bonus_percent = v, Value.Unit.WEAPON_PERCENT,Value.Role.BONUS)]
-	return [Value.new(amount, amount_scaling, func(v: float): amount = roundi(v),Value.Unit.COUNT,Value.Role.DAMAGE),
-		Value.new(bonus, bonus_scaling, func(v: float): bonus = roundi(v),Value.Unit.COUNT,Value.Role.BONUS)]
+	var unit := Value.Unit.WEAPON_PERCENT if uses_weapon() else Value.Unit.COUNT
+	return [Value.new(amount_parameter,unit,Value.Role.DAMAGE),
+		Value.new(bonus_parameter,unit,Value.Role.BONUS)]
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	for percent in [weapon_percent, bonus_percent]:
 		if not is_finite(percent) or percent < 0: errors.append("invalid weapon damage percentage")
+	if bonus_parameter.formula: errors.append("Conditional bonus does not support formulas")
 	if amount < 0 or bonus < 0: errors.append("invalid damage parameter")
 	return errors
 

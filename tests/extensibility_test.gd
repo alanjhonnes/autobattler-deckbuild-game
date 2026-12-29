@@ -53,7 +53,7 @@ func _validate_errors(t, catalog: ContentCatalog) -> void:
 	invalid.cooldown = NAN
 	t.check("\n".join(invalid.validate()).contains("timing"), "nonfinite timing rejected")
 	invalid = FROST.duplicate(true)
-	invalid.find_effect(&"impact").amount_scaling.weights[&"Strength"] = NAN
+	invalid.find_effect(&"impact").amount_parameter.scaling.weights[&"Strength"] = NAN
 	t.check("\n".join(invalid.validate()).contains("scaling"), "invalid parameter scaling rejected")
 	var reference := ScoutingParameter.new()
 	reference.skill = FROST
@@ -131,8 +131,8 @@ func _scaling(t) -> void:
 	t.check(skill.find_effect(&"impact").amount == 14 and FROST.find_effect(&"impact").amount == 7, "reordering effects preserves scaling ownership and authored data")
 	var shared := DamageEffect.new()
 	shared.amount = 10
-	shared.amount_scaling = AttributeScaling.new()
-	shared.amount_scaling.weights = {&"Strength": 1.0}
+	shared.amount_parameter.scaling = AttributeScaling.new()
+	shared.amount_parameter.scaling.weights = {&"Strength": 1.0}
 	var first := HitEffect.new()
 	first.hit = shared
 	var second := HitEffect.new()

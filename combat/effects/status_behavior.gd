@@ -1,6 +1,10 @@
 class_name StatusBehavior
 extends Resource
 
+## Custom scripts can narrow the hook set without changing their callback.
+func listens_to(_hook: CombatReaction.Hook) -> bool:
+	return true
+
 ## Owner can be the attacker or defender. Context operations keep their original targets.
 func react(hook: CombatReaction.Hook, context: EffectContext, status: StatusInstance, _owner_id: int, result: Variant) -> void:
 	if hook == CombatReaction.Hook.ACTION_RESOLVED:

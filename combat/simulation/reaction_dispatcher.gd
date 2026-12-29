@@ -30,7 +30,7 @@ class Listener:
 func _capture(unit: CombatantState, hook: CombatReaction.Hook, listeners: Array[Listener]) -> void:
 	for status in unit.ordered_statuses():
 		for behavior in status.definition.behaviors:
-			listeners.append(Listener.new(unit,behavior,status))
+			if behavior.listens_to(hook): listeners.append(Listener.new(unit,behavior,status))
 		for state in status.triggers:
 			if state.rule.trigger == hook: listeners.append(Listener.new(unit,state,status))
 	for state in unit.passive_states:
@@ -58,6 +58,7 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 	_depth += 1
 	for listener in listeners:
 		if _stopped: break
+		if hook == CombatReaction.Hook.HIT_ATTEMPT and not context.participants_alive(): break
 		if not listener.current(departing): continue
 		var cb := listener.callback
 		var stack := listener.status

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://imrq8oqyhrc8"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="damage"]
@@ -23,26 +24,42 @@ weights = Dictionary[StringName, float]({
 &"Fire Mastery": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 25
+scaling = SubResource("Scale_0_amount")
+
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
-amount = 25
-amount_scaling = SubResource("Scale_0_amount")
+amount_parameter = SubResource("Parameter_1")
 
 [sub_resource type="Resource" id="Targeting"]
 script = ExtResource("selector")
 pattern = 2
 
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 1.25
+scaling = SubResource("Scale_cast_time")
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 6
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 12
+
 [resource]
 script = ExtResource("1")
+cast_time_parameter = SubResource("Parameter_2")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 targeting = SubResource("Targeting")
 id = &"fireball"
 profession = ExtResource("profession")
 title = "Fireball"
 timing = 1
-cast_time = 1.25
-cooldown = 6
 aftercast = 0.35
-energy_cost = 12
-cast_scaling = SubResource("Scale_cast_time")
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("damage")])

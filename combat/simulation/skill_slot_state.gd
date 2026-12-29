@@ -25,9 +25,17 @@ func tags() -> Array[StringName]:
 	if _tags.is_empty(): _tags = definition.gameplay_tags(binding_id == &"basic")
 	return _tags
 
-func start_cooldown() -> void:
+func valid_saved_timer(ticks: float) -> bool:
+	if not is_finite(ticks) or ticks < 0: return false
+	var formula := definition.cooldown_parameter.formula
+	if not formula: return ticks <= BattleState.ticks(definition.cooldown)
+	# The caster state that started this timer is unavailable after battle.
+	if formula.maximum >= 0: return ticks <= BattleState.ticks(formula.maximum)
+	return ticks <= 9007199254740991 # largest safe integer in a serialized double
+
+func start_cooldown(seconds := definition.cooldown) -> void:
 	_fraction = 0.0
-	remaining = BattleState.ticks(definition.cooldown)
+	remaining = BattleState.ticks(seconds)
 
 
 func advance_cooldown(ticks: float) -> void:

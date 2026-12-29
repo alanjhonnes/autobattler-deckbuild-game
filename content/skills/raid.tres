@@ -1,13 +1,19 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://dss41dsgjuom7"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Resource" path="res://content/visuals/raid.tres" id="visual"]
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 100
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-weapon_percent = 100
+weapon_mode = true
+amount_parameter = SubResource("Parameter_1")
 
 [resource]
 script = ExtResource("1")

@@ -11,10 +11,10 @@ func resolve(context: EffectContext) -> void:
 	var recovery := context.linked(null,true) if on_damage_self else null
 	if recovery: recovery.snapshot_effects(on_damage_self)
 	var result := hit.resolve_hit(context)
-	if not result or not result.landed: return
+	if not result or not result.landed or context.actor().health <= 0: return
 	child.trigger_result = result
 	for effect in on_hit:
-		if not context.target_alive(): break
+		if not context.participants_alive(): break
 		if effect.can_target(child.target()): effect.resolve(child)
 	if result.amount > 0 and recovery:
 		recovery.trigger_result = result
@@ -35,7 +35,7 @@ func describe() -> String:
 
 func _append_heals(parts: PackedStringArray) -> void:
 	for effect in on_damage_self:
-		if effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT:
+		if effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT and not effect.amount_formula:
 			parts.append("Heal self for %d HP on a damaging hit" % effect.amount)
 		else:
 			parts.append(effect.describe())

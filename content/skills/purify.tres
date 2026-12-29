@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://b7088vth26t4l"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://b8matody1mjpw" path="res://combat/effects/cleanse_effect.gd" id="3"]
@@ -13,20 +14,37 @@ weights = Dictionary[StringName, float]({
 &"Protection": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 2
+scaling = SubResource("Scale_0_stacks")
+
 [sub_resource type="Resource" id="Support"]
 script = ExtResource("3")
-stacks_scaling = SubResource("Scale_0_stacks")
+stacks_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 0.35
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 4.0
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 6
 
 [resource]
 script = ExtResource("1")
+cast_time_parameter = SubResource("Parameter_2")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"purify"
 profession = ExtResource("profession")
 title = "Purify"
 targets_ally = true
 timing = 1
-cast_time = 0.35
-cooldown = 4.0
 aftercast = 0.3
-energy_cost = 6
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Support")])

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://df8xvy80kd7bw"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
 [ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="group"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="damage"]
@@ -24,14 +25,22 @@ weights = Dictionary[StringName, float]({
 &"Hexes": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 24
+scaling = SubResource("Magnitude")
+
 [sub_resource type="Resource" id="Damage"]
 script = ExtResource("damage")
-amount = 24
-amount_scaling = SubResource("Magnitude")
+amount_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 50
 
 [sub_resource type="Resource" id="Heal"]
 script = ExtResource("heal")
-amount = 50
+amount_parameter = SubResource("Parameter_2")
 basis = 1
 
 [sub_resource type="Resource" id="Impact"]
@@ -39,15 +48,23 @@ script = ExtResource("group")
 hit = SubResource("Damage")
 on_damage_self = Array[ExtResource("base")]([SubResource("Heal")])
 
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 5
+scaling = SubResource("Speed")
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 10
+
 [resource]
 script = ExtResource("script")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"life_drain"
 profession = ExtResource("profession")
 title = "Life Drain"
 timing = 1
-cooldown = 5
 aftercast = 0.35
-energy_cost = 10
-cooldown_scaling = SubResource("Speed")
 visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Impact")])

@@ -52,7 +52,7 @@ Validation checks identities, required references, timing/costs, scaling, status
 
 [LoadoutPolicy](../combat/definitions/loadout_policy.gd) owns active-slot capacity. The practice Resource remains five; command controls and routing use the policy. [FormationProfile](../combat/definitions/formation_profile.gd) and actor rank data own presentation placement for currently supported battles. The documented three-unit party cap remains.
 
-[Progression](../party/progression.gd) owns level budgets, rank prices, HP gains, fight schedule, camps and enemy growth. Its data is in content/progression.tres. CombatantDefinition.attack reads the equipped weapon's attack_damage. DamageEffect converts weapon percentages to damage at resolution. Scaling fields belong to effects or timing parameters and use AttributeScaling Resources. There are no effect-index parameter paths or central concrete-effect scaling switches. A visited traversal tunes shared nested effects once.
+[Progression](../party/progression.gd) owns level budgets, rank prices, HP gains, fight schedule, camps and enemy growth. Its data is in content/progression.tres. CombatantDefinition.attack reads the equipped weapon's attack_damage. DamageEffect converts weapon percentages to damage at resolution. Skills and effects own ScalableParameter resources. Each stores a base, optional AttributeScaling and optional EffectFormula. FormulaTerm holds operations and coefficient scaling while CombatValue reads raw inputs shared with conditions. There are no effect-index parameter paths or central concrete-effect scaling switches. A visited traversal tunes shared nested effects once.
 
 ## Action execution and targeting
 

@@ -324,6 +324,14 @@ func _section(title: String, value: String) -> void:
 func _scaling(skill: SkillDefinition) -> String:
   var lines := PackedStringArray()
   for binding in skill.bindings():
+    if binding.parameter.formula:
+      lines.append(binding.label() + binding.parameter.rule_text())
+      for term in binding.parameter.formula.terms:
+        if not term.scaling: continue
+        for attribute in term.scaling.weights:
+          var gain: float = term.scaling.gain * term.scaling.weights[attribute]
+          var growth := "%+.3f" % gain if term.scaling_mode == FormulaTerm.ScalingMode.FIXED else "%+.2f%%" % (gain * 100)
+          lines.append("%s   %s per rank on %s" % [attribute,growth,term.describe()])
     var scaling := binding.rule
     if not scaling: continue
     var value := binding.label()

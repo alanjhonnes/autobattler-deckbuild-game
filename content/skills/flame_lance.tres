@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://db3lii1srvnni"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
 [ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="effect"]
 [ext_resource type="Resource" uid="uid://ciglk4ben8rtu" path="res://content/professions/sorcerer.tres" id="profession"]
@@ -23,22 +24,38 @@ weights = Dictionary[StringName, float]({
 &"Fire Mastery": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 32
+scaling = SubResource("Magnitude")
+
 [sub_resource type="Resource" id="Impact"]
 script = ExtResource("effect")
-amount = 32
-amount_scaling = SubResource("Magnitude")
+amount_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 0.9
+scaling = SubResource("Speed")
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 4
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 8
 
 [resource]
 script = ExtResource("script")
+cast_time_parameter = SubResource("Parameter_2")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"flame_lance"
 profession = ExtResource("profession")
 weapon = ExtResource("weapon")
 title = "Flame Lance"
 timing = 1
-cast_time = 0.9
-cooldown = 4
 aftercast = 0.35
-energy_cost = 8
-cast_scaling = SubResource("Speed")
 visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Impact")])

@@ -51,11 +51,16 @@ func snapshot(source: String) -> Dictionary:
 	var counters := {}
 	for trigger in triggers:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
-	return {"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
+	return {"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
 		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
 	var instance: StatusInstance
+	var ranks: Dictionary = data.get("trigger_ranks",{})
+	if not ranks.is_empty() and not status.reactions.is_empty() and status.trigger_ranks.is_empty():
+		status = status.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as StatusDefinition
+		status.trigger_ranks = ranks.duplicate()
+		SkillDefinition.tune_reactions(status.reactions,ranks)
 	if status is EmpowermentDefinition:
 		instance = EmpowermentState.new(status,source,data.potency,0,data.order)
 		instance.load_bonuses(data)

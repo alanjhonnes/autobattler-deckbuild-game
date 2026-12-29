@@ -12,15 +12,25 @@ enum Timing { WEAPON, CAST, INSTANT }
 @export var title: String
 @export var targets_ally := false
 @export var timing := Timing.WEAPON
-@export var cast_time := 1.0
+@export var cast_time_parameter := ScalableParameter.new(1)
+var cast_time: float:
+	get: return cast_time_parameter.base
+	set(value): cast_time_parameter.base = value
 @export var weapon_speed := 1.0
-@export var cooldown := 0.0
+@export var cooldown_parameter := ScalableParameter.new(0)
+var cooldown: float:
+	get: return cooldown_parameter.base
+	set(value): cooldown_parameter.base = value
 @export var aftercast := 0.0
-@export var energy_cost := 0
+@export var energy_cost_parameter := ScalableParameter.new(0)
+var energy_cost: int:
+	get: return roundi(energy_cost_parameter.base)
+	set(value): energy_cost_parameter.base = value
 @export var activation_requirement: CombatCondition
-@export var adrenaline_cost := 0
-@export var cast_scaling: AttributeScaling
-@export var cooldown_scaling: AttributeScaling
+@export var adrenaline_cost_parameter := ScalableParameter.new(0)
+var adrenaline_cost: int:
+	get: return roundi(adrenaline_cost_parameter.base)
+	set(value): adrenaline_cost_parameter.base = value
 @export var visual: SkillVisual = SkillVisual.new()
 @export var follows_weapon := false
 @export var tags: Array[StringName] = []
@@ -53,8 +63,10 @@ func requirement(primary: ProfessionDefinition, secondary: ProfessionDefinition,
 const Value = preload("res://combat/definitions/scalable_value.gd")
 
 func scalable_values() -> Array[Value]:
-	return [Value.new(cast_time, cast_scaling, func(v: float): cast_time = v, Value.Unit.SECONDS,Value.Role.ACTIVATION),
-		Value.new(cooldown, cooldown_scaling, func(v: float): cooldown = v, Value.Unit.SECONDS,Value.Role.COOLDOWN)]
+	return [Value.new(cast_time_parameter, Value.Unit.SECONDS, Value.Role.ACTIVATION),
+		Value.new(cooldown_parameter, Value.Unit.SECONDS, Value.Role.COOLDOWN),
+		Value.new(energy_cost_parameter, Value.Unit.COUNT, Value.Role.ENERGY),
+		Value.new(adrenaline_cost_parameter, Value.Unit.COUNT, Value.Role.ADRENALINE)]
 
 ## Godot duplicate(true) retains external effects. Copy the entire graph in one operation
 ## so references shared by multiple branches remain shared in the private graph.
@@ -78,29 +90,41 @@ func scale_enemy(multiplier: float, scaled: Dictionary) -> void:
 		effect.scale_enemy(multiplier)
 
 func tune(ranks: Dictionary) -> void:
+	var seen := {}
 	for value in scalable_values():
-		value.tune(ranks)
-	for effect in all_effects():
-		effect.tune(ranks)
+		value.tune(ranks,seen)
+	for effect in all_effects(true):
+		if effect is ApplyStatusEffect and effect.status and effect.status.reactions:
+			effect.status.trigger_ranks = ranks.duplicate()
+		effect.tune(ranks,seen)
+
+## Prepare isolated status/passive payloads without walking back through status
+## references used only as filters. Reuse the same visited set across all rules.
+static func tune_reactions(rules: Array[TriggeredReaction], ranks: Dictionary) -> void:
+	if ranks.is_empty() or rules.is_empty(): return
+	var graph := SkillDefinition.new()
+	for rule in rules: graph.effects.append_array(rule.effects)
+	graph.tune(ranks)
 
 
 func scaling_description() -> String:
-	var parts := Value.descriptions(scalable_values())
-	for effect in effects:
-		parts.append_array(effect.scaling_description())
-	return "   ·   ".join(parts)
+	return "   ·   ".join(Value.descriptions(bindings()))
 
 
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
-	if energy_cost < 0 or adrenaline_cost < 0:
+	if energy_cost_parameter.base < 0 or adrenaline_cost_parameter.base < 0:
 		errors.append("costs must be nonnegative")
 	for value in [cooldown, aftercast, cast_time, weapon_speed]:
 		if not is_finite(value) or value < 0:
 			errors.append("timing must be finite and nonnegative")
 	if timing == Timing.WEAPON and weapon_speed <= 0:
 		errors.append("weapon_speed must be positive")
-	if timing == Timing.CAST and cast_time <= 0:
+	for binding in scalable_values():
+		var formula := binding.parameter.formula
+		if formula and not formula.valid(false,true): errors.append("Action formulas require caster values")
+	if cast_time_parameter.formula and timing != Timing.CAST: errors.append("Cast formula requires cast timing")
+	if timing == Timing.CAST and cast_time <= 0 and not cast_time_parameter.formula:
 		errors.append("cast_time must be positive")
 	errors.append_array(Value.errors(scalable_values()))
 	if tags.has(&""): errors.append("Empty gameplay tag")
@@ -129,7 +153,8 @@ static func validate_graph(roots: Array[SkillEffect], event_allowed := false) ->
 		if effect.key:
 			if keys.has(effect.key): errors.append("Duplicate effect key " + String(effect.key))
 			keys[effect.key] = true
-		if effect.formula() and not effect.formula().valid(event_allowed): errors.append("Invalid effect formula")
+		for formula in effect.formulas():
+			if not formula.valid(event_allowed): errors.append("Invalid effect formula")
 		if effect is ConditionalEffect and effect.condition and not effect.condition.valid(true,event_allowed): errors.append("Invalid condition context")
 		errors.append_array(effect.validate())
 	if roots.has(null): errors.append("null effect")
@@ -166,14 +191,24 @@ func relationships() -> Dictionary:
 		result.get_or_add(kind,[]).append(link.status.id)
 	return result
 
-func all_effects() -> Array[SkillEffect]:
+## Payloads are prepared and inspected, but never become direct skill effects
+## or contribute action tags and activation requirements.
+func all_effects(include_reactions := false) -> Array[SkillEffect]:
 	var result: Array[SkillEffect] = []
 	var pending: Array[SkillEffect] = effects.duplicate()
-	while not pending.is_empty():
+	# Keep preview binding indices stable by visiting all direct effects first.
+	var payloads: Array[SkillEffect] = []
+	while not pending.is_empty() or not payloads.is_empty():
+		if pending.is_empty():
+			pending = payloads
+			payloads = []
 		var effect: SkillEffect = pending.pop_front()
 		if effect == null or effect in result: continue
 		result.append(effect)
 		pending.append_array(effect.children())
+		if include_reactions and effect is ApplyStatusEffect and effect.status:
+			for rule in effect.status.reactions:
+				if rule: payloads.append_array(rule.effects)
 	return result
 
 func find_effect(identity: StringName) -> SkillEffect:
@@ -185,12 +220,12 @@ func find_effect(identity: StringName) -> SkillEffect:
 
 func bindings() -> Array[Value]:
 	var values := scalable_values()
-	for effect in all_effects(): values.append_array(effect.scalable_values())
+	for effect in all_effects(true): values.append_array(effect.scalable_values())
 	return values
 
 func all_scalings() -> Array[AttributeScaling]:
 	var result := Value.rules(scalable_values())
-	for effect in all_effects():
+	for effect in all_effects(true):
 		result.append_array(effect.scaling_rules())
 	return result
 

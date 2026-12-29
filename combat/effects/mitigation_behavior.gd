@@ -1,6 +1,9 @@
 class_name MitigationBehavior
 extends StatusBehavior
 
+func listens_to(_hook: CombatReaction.Hook) -> bool:
+	return false
+
 @export var consume := false
 
 func mitigate(context: EffectContext, status: StatusInstance, result: HitResult, remaining: int) -> int:

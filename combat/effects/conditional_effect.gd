@@ -25,7 +25,7 @@ func resolve(context: EffectContext) -> void:
 			return
 		if consume > 0 and not context.consume_stacks(status,consume): return
 	for effect in effects:
-		if not context.target_alive(): break
+		if not context.participants_alive(): break
 		if effect.can_target(context.target()): effect.resolve(context)
 
 func children() -> Array[SkillEffect]:

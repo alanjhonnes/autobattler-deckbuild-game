@@ -37,9 +37,14 @@ func resolve(ctx: EffectContext) -> void:
 					ctx.spend_stack(stack)
 			Operation.CONVERT:
 				if not destination.status.validate().is_empty(): continue
+				# Replacing the source frees one slot. Preserve it if the destination is full.
+				if not ctx.target().can_add_stack(destination.status,stack): break
+				if ctx.target().battle and not ctx.target().battle.stack_available(): break
 				ctx.spend_stack(stack)
 				if ctx.target_alive(): destination.resolve(ctx)
 			Operation.DUPLICATE:
+				if stack.timed and stack.remaining <= 0: continue
+				if not ctx.target().can_add_stack(ailment): break
 				if stack_cap and ctx.target().statuses.filter(func(s): return s.definition.id == ailment.id).size() >= stack_cap: break
 				ctx.apply_status(ailment,stack.potency,-1,stack)
 	if total > 0 and ctx.target_alive(): ctx.indirect_damage(total)

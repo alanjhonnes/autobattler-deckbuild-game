@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
 
 [ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
@@ -9,9 +10,13 @@
 
 [ext_resource type="Resource" path="res://content/vfx/guard.tres" id="visual"]
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 16
+
 [sub_resource type="Resource" id="Payload"]
 script = ExtResource("payload")
-potency = 16
+potency_parameter = SubResource("Parameter_1")
 status = ExtResource("status")
 
 [sub_resource type="Resource" id="Trigger"]

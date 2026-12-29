@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://bt1r368dui3gh"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="base"]
 [ext_resource type="Script" uid="uid://c2ltuhipv7116" path="res://combat/effects/poison_effect.gd" id="effect"]
 [ext_resource type="Resource" uid="uid://cxfc2vls74fyo" path="res://content/professions/warlock.tres" id="profession"]
@@ -23,22 +24,38 @@ weights = Dictionary[StringName, float]({
 &"Hexes": 1.0
 })
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 5
+scaling = SubResource("Magnitude")
+
 [sub_resource type="Resource" id="Impact"]
 script = ExtResource("effect")
+potency_parameter = SubResource("Parameter_1")
 status = ExtResource("status")
-damage_per_second = 5
-damage_per_second_scaling = SubResource("Magnitude")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 0.7
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 6
+scaling = SubResource("Speed")
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 8
 
 [resource]
 script = ExtResource("script")
+cast_time_parameter = SubResource("Parameter_2")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"withering_hex"
 profession = ExtResource("profession")
 title = "Withering Hex"
 timing = 1
-cast_time = 0.7
-cooldown = 6
 aftercast = 0.35
-energy_cost = 8
-cooldown_scaling = SubResource("Speed")
 visual = ExtResource("visual")
 effects = Array[ExtResource("base")]([SubResource("Impact")])

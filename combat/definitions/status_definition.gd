@@ -13,6 +13,9 @@ enum Stacking { UNIQUE, REFRESH, INDEPENDENT }
 @export_multiline var description: String
 @export var category := Category.TAG
 @export var stacking := Stacking.UNIQUE
+## Optional gameplay limit per recipient for independently timed stacks.
+## Zero leaves only the simulation safety limits.
+@export_range(0,512) var max_stacks := 0
 @export var duration := 0.0
 @export var priority := 0
 @export var show_synergies := false
@@ -34,6 +37,8 @@ enum Amount { NONE, POTENCY, STACK_COUNT }
 @export var report_expiry := false
 @export var stuns := false
 @export var reactions: Array[TriggeredReaction] = []
+## Set on prepared copies only. Persistent triggers keep the original caster ranks.
+var trigger_ranks := {}
 @export var behaviors: Array[StatusBehavior] = []
 @export var modifiers: Dictionary[CombatStat.Type, float] = {}
 
@@ -74,6 +79,8 @@ func validate() -> PackedStringArray:
 	if visual: errors.append_array(visual.validate())
 	if application not in Application.values() or amount_mode not in Amount.values(): errors.append("Invalid status application")
 	if category == Category.EMPOWERMENT and not self is EmpowermentDefinition: errors.append("Expected empowerment definition")
+	if max_stacks < 0 or max_stacks > CombatantState.MAX_INDEPENDENT_STACKS or (max_stacks and stacking != Stacking.INDEPENDENT):
+		errors.append("Invalid independent stack limit")
 	if category == Category.STANCE and (duration <= 0 or stacking != Stacking.REFRESH):
 		errors.append("Stances require a positive duration and refresh stacking")
 	if category < 0 or category >= Category.size(): errors.append("unknown status category")

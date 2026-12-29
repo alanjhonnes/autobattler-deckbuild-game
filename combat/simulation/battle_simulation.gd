@@ -90,6 +90,10 @@ func queue_order(unit_id: int, index: int, target_id: int) -> String:
 
 
 func _recipient(actor: CombatantState, slot: SkillSlotState, id: int) -> CombatantState:
+	if slot.definition.targeting.pattern == TargetSelector.Pattern.ALL:
+		# The command bar and queued orders must agree on a qualifying anchor.
+		var eligible := ActionRules.command(actor,slot)
+		if eligible.allowed(): return eligible.anchor
 	return slot.definition.targeting.anchor(actor, state, id, slot.definition.targets_ally)
 
 
@@ -187,13 +191,14 @@ func _resolve(actor: CombatantState, action: ActiveAction) -> void:
 			if effect.can_target(target): effect.resolve(context)
 		if target.health <= 0 and target.id == state.focus_id:
 			state.focus_id = -1
+	resolved = resolved and actor.health > 0 and action.result.phase == ActionResult.Phase.ACTIVE
 	action.result.phase = ActionResult.Phase.COMPLETED if resolved else ActionResult.Phase.CANCELLED
 	if not resolved:
 		var cancelled := BattleEvent.new(state.tick, actor.id, action.target_id, action.skill.title, BattleEvent.CANCEL, action.skill.id)
 		cancelled.activation_id = action.activation_id
 		cancelled.binding_id = action.binding_id
 		events.append(cancelled)
-	if action.result.damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
+	if resolved and action.result.damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
 		actor.adrenaline = mini(actor.adrenaline + 1, actor.max_adrenaline)
 	if resolved and actor.health > 0:
 		var resolved_context := EffectContext.new(state.tick, actor, state.units[action.target_id], action.skill, events,action)
@@ -234,7 +239,7 @@ func _tick_statuses(unit: CombatantState) -> void:
 			if unit.health <= 0:
 				_check_end(unit, status.source_id)
 				return
-		if status.version == version and status.timed and status.remaining == 0 and status in unit.statuses:
+		if status.version == version and status.timed and status.remaining <= 0 and status in unit.statuses:
 			unit.remove_instance(status,StatusInstance.EndReason.EXPIRED)
 			unit.notify(CombatReaction.Hook.STATUS_ENDED,context,status)
 			if status.definition.category == StatusDefinition.Category.STANCE:

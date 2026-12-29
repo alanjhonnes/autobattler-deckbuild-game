@@ -1,6 +1,9 @@
 class_name PeriodicDamageBehavior
 extends StatusBehavior
 
+func listens_to(_hook: CombatReaction.Hook) -> bool:
+	return false
+
 @export var interval := 1.0
 
 func tick(context: EffectContext, status: StatusInstance) -> void:

@@ -1,23 +1,40 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://ebun2daoveb3"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://8xt7qkdu22iw" path="res://combat/effects/damage_effect.gd" id="3"]
 [ext_resource type="Resource" path="res://content/visuals/charged_attack.tres" id="visual"]
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 55
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
-amount = 55
+amount_parameter = SubResource("Parameter_1")
 key = &"impact"
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 4.5
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 9.5
+
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 14
 
 [resource]
 script = ExtResource("1")
+cast_time_parameter = SubResource("Parameter_2")
+cooldown_parameter = SubResource("Parameter_3")
+energy_cost_parameter = SubResource("Parameter_4")
 id = &"charged_attack"
 title = "Nightfall"
 timing = 1
-cast_time = 4.5
-cooldown = 9.5
 aftercast = 1.25
-energy_cost = 14
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

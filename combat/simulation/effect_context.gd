@@ -19,14 +19,18 @@ class HealthChange:
 	var kind: StringName
 	var status: StatusInstance
 
+	func lethal() -> bool:
+		return before > 0 and after == 0
+
 var event_amount := 0
 ## Captured only for dynamic on-hit branches, scoped to one hit and recipient.
 var strike_values := {}
 
 func snapshot_effects(effects: Array[SkillEffect]) -> void:
 	for effect in effects:
-		if effect.formula():
-			for term in effect.formula().terms: strike_values[term] = term.read(_actor,_target,self)
+		for formula in effect.formulas():
+			for term in formula.terms:
+				strike_values[term.value] = term.value.read(_actor,_target,self)
 		if effect is ConditionalEffect and effect.condition:
 			effect.condition.snapshot(self)
 		if effect is ConditionalEffect: snapshot_effects(effect.effects)
@@ -84,9 +88,10 @@ func tags() -> Array[StringName]:
 	if _skill: return _skill.gameplay_tags()
 	return []
 
-func modifier(stat: EmpowermentModifier.Stat, amount: float) -> int:
-	if not _direct: return roundi(amount)
-	return action.modifiers.magnitude(stat,amount)
+func modifier(stat: EmpowermentModifier.Stat, amount: float, dynamic := false) -> int:
+	if _direct:
+		amount = action.modifiers.apply(stat,action.modifiers.apply(EmpowermentModifier.Stat.OUTPUT,amount))
+	return ScalableParameter.to_integer(amount,dynamic)
 
 func modifies_damage() -> bool:
 	return _direct and action.modifiers.affects(EmpowermentModifier.Stat.DAMAGE)
@@ -129,7 +134,7 @@ func payload(rule: TriggeredReaction, owner: CombatantState, stack: StatusInstan
 	if not origin and result is StatusApplicationResult: origin = result.instance
 	var actor := _role(rule.source,owner,origin)
 	var recipient := _role(rule.recipient,owner,origin)
-	if not actor or not recipient or recipient.health <= 0: return null
+	if not actor or actor.health <= 0 or not recipient or recipient.health <= 0: return null
 	var child := EffectContext.new(_tick,actor,recipient,null,_events,action)
 	child._direct = false
 	child.dispatcher = dispatcher
@@ -184,6 +189,9 @@ func actor_id() -> int:
 func target_id() -> int:
 	return _target.id
 
+func participants_alive() -> bool:
+	return _actor.health > 0 and _target.health > 0
+
 func target_alive() -> bool:
 	return _target.health > 0
 
@@ -232,10 +240,10 @@ func spend_stack(stack: StatusInstance) -> void:
 	event.amount = 1
 	_target.notify(CombatReaction.Hook.STATUS_ENDED,self,stack)
 
-func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0, copy: StatusInstance = null) -> StatusApplicationResult:
-	if amount > 0 and not copy: amount = modifier(EmpowermentModifier.Stat.POTENCY,amount)
-	if not status: return StatusApplicationResult.new()
-	var result := _target.apply_status(status, _actor.id, amount, seconds)
+func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false) -> StatusApplicationResult:
+	if amount > 0 and not copy: amount = modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
+	if not status or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
+	var result := _target.apply_status(status, _actor.id, int(amount), seconds)
 	var kind := status.application_kind()
 	if result.applied:
 		if copy:
@@ -275,10 +283,10 @@ func apply_status(status: StatusDefinition, amount := 0, seconds := -1.0, copy: 
 		_actor.notify(CombatReaction.Hook.STANCE_STARTED, self, result)
 	return result
 
-func heal(amount: float, status: StatusInstance = null) -> void:
+func heal(amount: float, status: StatusInstance = null, dynamic := false) -> void:
 	if not target_alive(): return
-	var restored := clampi(modifier(EmpowermentModifier.Stat.HEALING,amount), 0, _target.max_health - _target.health)
-	_target.health += restored
+	var change := _commit_health(modifier(EmpowermentModifier.Stat.HEALING,amount,dynamic),_actor.id,BattleEvent.HEAL)
+	var restored := change.amount
 	if _direct: action.result.heal(_target.id,restored)
 	var event := _record(BattleEvent.HEAL)
 	event.amount = restored
@@ -292,7 +300,7 @@ func heal(amount: float, status: StatusInstance = null) -> void:
 		event.status_id = status.definition.id
 		event.status_title = status.definition.title
 	if restored:
-		_target.notify(CombatReaction.Hook.HEALTH_CROSSING,self,_change(-restored,_actor.id))
+		_target.notify(CombatReaction.Hook.HEALTH_CROSSING,self,change)
 
 func heal_actor(amount: int, status: StatusInstance = null) -> void:
 	linked(trigger_result,true).heal(amount,status)
@@ -335,37 +343,43 @@ func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> Statu
 
 const HitResolver = preload("res://combat/simulation/hit_resolver.gd")
 
-func hit(base: float, bonus: float, removed: StringName) -> HitResult:
+func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> HitResult:
 	var result := HitResult.new()
 	for stack in _target.statuses:
 		var id := stack.definition.id
 		result.prior_counts[id] = result.prior_counts.get(id,0) + 1
-	result.base = modifier(EmpowermentModifier.Stat.DAMAGE,base)
-	result.bonus = modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus) - result.base if bonus else 0
+	result.base = modifier(EmpowermentModifier.Stat.DAMAGE,base,dynamic)
+	result.bonus = modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus,dynamic) - result.base if bonus else 0
 	last_hit = result
 	dispatcher.dispatch(CombatReaction.Hook.HIT_ATTEMPT,self,result,_actor,_target)
-	var event := _record(BattleEvent.HIT)
+	if not participants_alive():
+		result.landed = false
+		return result
 	var chance := _actor.stats.get_value(CombatStat.Type.HIT_CHANCE)
 	if result.landed and chance < 1.0 and _actor.hit_rng.randf() >= chance:
 		result.landed = false
 		result.missed = true
 	HitResolver.resolve(self, _target, result)
-	result.lethal = result.amount > 0 and result.amount == _target.health
+	if not participants_alive():
+		result.landed = false
+		result.amount = 0
+		return result
+	var event := _record(BattleEvent.HIT)
+	if result.landed and not removed.is_empty():
+		_target.remove_status(removed,StatusInstance.EndReason.CONSUMED)
+		event.detail = removed
+	var change := _commit_health(result.amount,_actor.id,event.kind)
+	result.overkill = result.amount - change.amount
+	result.amount = change.amount
+	result.lethal = change.lethal()
 	event.capture_hit(result)
 	if _direct: action.result.hit(_target.id,result)
-	if result.landed:
-		if not removed.is_empty():
-			_target.remove_status(removed,StatusInstance.EndReason.CONSUMED)
-			event.detail = removed
-		_target.health -= result.amount
-		damage += result.amount
+	damage += result.amount
 	if result.chance_block:
 		_target.notify(CombatReaction.Hook.BLOCK,self,result)
-	if result.amount > 0: _damage_events(_change(result.amount,_actor.id),BattleEvent.HIT)
+	_damage_events(change)
 	dispatcher.dispatch(CombatReaction.Hook.HIT_RESOLVED,self,result,_actor,_target)
-	if result.lethal:
-		_target.clear_temporary()
-		_record(BattleEvent.DEFEAT)
+	_finish_loss(change)
 	return result
 
 func after_hit(result: HitResult) -> void:
@@ -379,13 +393,11 @@ func indirect_damage(amount: int) -> void:
 	if trigger_status:
 		event.status_icon = trigger_status.definition.icon
 		event.status_tint = trigger_status.definition.tint
-	event.amount = 0 if _target.invincible else clampi(amount,0,_target.health)
-	_target.health -= event.amount
-	event.lethal = not target_alive()
-	if event.amount > 0: _damage_events(_change(event.amount,_actor.id),event.kind)
-	if event.lethal:
-		_target.clear_temporary()
-		_record(BattleEvent.DEFEAT)
+	var change := _commit_health(amount,_actor.id,event.kind)
+	event.amount = change.amount
+	event.lethal = change.lethal()
+	_damage_events(change)
+	_finish_loss(change)
 
 func periodic_hit(status: StatusInstance, amount := -1) -> void:
 	var event := BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.PERIODIC_DAMAGE, status.definition.id)
@@ -401,32 +413,46 @@ func periodic_hit(status: StatusInstance, amount := -1) -> void:
 	event.binding_id = status.binding_id
 	event.status_id = status.definition.id
 	event.status_title = status.definition.title
-	event.amount = 0 if _target.invincible else mini(status.potency if amount < 0 else amount, _target.health)
-	_target.health -= event.amount
-	_events.append(event)
-	event.lethal = not target_alive()
-	var change := _change(event.amount,status.source_id)
+	var change := _commit_health(status.potency if amount < 0 else amount,status.source_id,event.kind)
 	change.status = status
-	if event.amount > 0: _damage_events(change,event.kind)
+	event.amount = change.amount
+	event.lethal = change.lethal()
+	_events.append(event)
+	_damage_events(change)
 	if status.definition.category == StatusDefinition.Category.AILMENT:
 		dispatcher.dispatch(CombatReaction.Hook.AILMENT_TICK,self,change,_target,_actor if status.source_id >= 0 else null)
-	if event.lethal:
-		_target.clear_temporary()
-		_events.append(BattleEvent.new(_tick, status.source_id, _target.id, status.definition.title, BattleEvent.DEFEAT, status.definition.id))
+	_finish_loss(change)
 
-func _change(loss: int, source: int) -> HealthChange:
+## Commit once, after every effect that may change capacity. Callbacks receive
+## the original transition even if a nested reaction changes health again.
+func _commit_health(requested: int, source: int, kind: StringName) -> HealthChange:
 	var change := HealthChange.new()
-	change.before = _target.health + loss
-	change.after = _target.health
+	change.before = _target.health
 	change.maximum = _target.max_health
+	change.kind = kind
 	change.source_id = source
-	change.amount = absi(loss)
+	if kind == BattleEvent.HEAL:
+		change.amount = clampi(requested,0,change.maximum - change.before)
+		_target.health += change.amount
+	else:
+		change.amount = 0 if _target.invincible else clampi(requested,0,change.before)
+		_target.health -= change.amount
+	change.after = _target.health
 	return change
 
-func _damage_events(change: HealthChange, kind: StringName) -> void:
-	change.kind = kind
+func _finish_loss(change: HealthChange) -> void:
+	if not change.lethal(): return
+	_target.clear_temporary()
+	if change.status:
+		var data := change.status.definition
+		_events.append(BattleEvent.new(_tick,change.source_id,_target.id,data.title,BattleEvent.DEFEAT,data.id))
+	else:
+		_record(BattleEvent.DEFEAT)
+
+func _damage_events(change: HealthChange) -> void:
+	if not change.amount: return
 	_target.notify(CombatReaction.Hook.DAMAGE_TAKEN,self,change)
-	if change.after == 0:
+	if change.lethal():
 		if change.source_id >= 0: _actor.notify(CombatReaction.Hook.KILL,self,change)
 	elif target_alive():
 		_target.notify(CombatReaction.Hook.HEALTH_CROSSING,self,change)

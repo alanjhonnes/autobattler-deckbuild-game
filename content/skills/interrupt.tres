@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3 uid="uid://b34tlyjrmd6gj"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" uid="uid://dt83xctkrme2w" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" uid="uid://bjc1x3esicjf8" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" uid="uid://b3q5n1fstphi3" path="res://combat/effects/interrupt_activation_effect.gd" id="3"]
@@ -20,16 +21,24 @@ integer = false
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 8.0
+scaling = SubResource("Scale_cooldown")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 9
+
 [resource]
 script = ExtResource("1")
+cooldown_parameter = SubResource("Parameter_1")
+energy_cost_parameter = SubResource("Parameter_2")
 id = &"interrupt"
 profession = ExtResource("profession")
 weapon = ExtResource("weapon")
 title = "Disrupting Shot"
 weapon_speed = 1.6
-cooldown = 8.0
 aftercast = 0.45
-energy_cost = 9
-cooldown_scaling = SubResource("Scale_cooldown")
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("Effect")])

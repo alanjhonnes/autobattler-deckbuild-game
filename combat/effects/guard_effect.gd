@@ -3,9 +3,11 @@ extends ApplyStatusEffect
 
 func _init() -> void:
 	status = preload("res://content/statuses/guard.tres")
+	potency = 12
 
-@export var reduction := 12
-@export var reduction_scaling: AttributeScaling
+var reduction: int:
+	get: return potency
+	set(value): potency = value
 
 
 func set_strength(value: int) -> void:
@@ -14,8 +16,8 @@ func set_strength(value: int) -> void:
 func strength() -> int:
 	return reduction
 
-func scalable_values() -> Array[Value]:
-	return [Value.new(reduction, reduction_scaling, func(v: float): reduction = roundi(v),Value.Unit.COUNT,Value.Role.REDUCTION)]
+func potency_binding() -> Value:
+	return Value.new(potency_parameter, Value.Unit.COUNT, Value.Role.REDUCTION)
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

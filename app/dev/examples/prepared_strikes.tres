@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
 [ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
@@ -36,12 +37,16 @@ status = SubResource("Status")
 script = ExtResource("selector")
 pattern = 3
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 25.0
+
 [resource]
 script = ExtResource("skill")
+cooldown_parameter = SubResource("Parameter_1")
 id = &"sandbox_prepared_strikes"
 title = "Prepared Strikes"
 timing = 2
-cooldown = 25.0
 targets_ally = true
 targeting = SubResource("Self")
 visual = ExtResource("visual")

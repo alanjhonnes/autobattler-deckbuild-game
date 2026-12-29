@@ -5,10 +5,9 @@ enum Field { HP, MAX_HP, MISSING_HP, HP_RATIO, ENERGY, ADRENALINE, ARMOR, STACKS
 @export var field := Field.HP
 @export var caster := false
 @export var status: StatusDefinition
-@export var coefficient := 1.0
 
 func valid(action_allowed: bool, event_allowed: bool) -> bool:
-	if field not in Field.values() or not is_finite(coefficient): return false
+	if field not in Field.values(): return false
 	if field in [Field.STACKS,Field.SHORTEST,Field.LONGEST] and not status: return false
 	if field in [Field.ENERGY_PAID,Field.ADRENALINE_PAID]: return action_allowed
 	return field != Field.EVENT_AMOUNT or event_allowed

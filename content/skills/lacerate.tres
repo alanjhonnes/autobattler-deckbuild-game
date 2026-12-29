@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Resource" path="res://content/professions/warrior.tres" id="profession"]
@@ -19,29 +20,50 @@ weights = {"Strength":1}
 script = ExtResource("scaling_type")
 weights = {"Tactics":1}
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 240
+scaling = SubResource("Scale_0_amount")
+
 [sub_resource type="Resource" id="damage"]
 script = ExtResource("damage")
-amount_scaling = SubResource("Scale_0_amount")
-weapon_percent = 240
+weapon_mode = true
+amount_parameter = SubResource("Parameter_1")
+
+[sub_resource type="Resource" id="Parameter_2"]
+script = ExtResource("param_type")
+base = 2
+scaling = SubResource("Scale_1_damage_per_second")
+
+[sub_resource type="Resource" id="Parameter_3"]
+script = ExtResource("param_type")
+base = 8
 
 [sub_resource type="Resource" id="ailment"]
 script = ExtResource("ailment")
+potency_parameter = SubResource("Parameter_2")
+duration_parameter = SubResource("Parameter_3")
 status = ExtResource("status")
-damage_per_second_scaling = SubResource("Scale_1_damage_per_second")
-damage_per_second = 2
-seconds = 8
 
 [sub_resource type="Resource" id="HitGroup"]
 script = ExtResource("hit_group")
 hit = SubResource("damage")
 on_hit = Array[ExtResource("2")]([SubResource("ailment")])
 
+[sub_resource type="Resource" id="Parameter_4"]
+script = ExtResource("param_type")
+base = 4
+
+[sub_resource type="Resource" id="Parameter_5"]
+script = ExtResource("param_type")
+base = 6
+
 [resource]
 script = ExtResource("1")
+cooldown_parameter = SubResource("Parameter_4")
+energy_cost_parameter = SubResource("Parameter_5")
 id = &"lacerate"
 profession = ExtResource("profession")
 title = "Lacerate"
-cooldown = 4
-energy_cost = 6
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("HitGroup")])

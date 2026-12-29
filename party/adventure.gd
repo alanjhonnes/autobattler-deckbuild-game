@@ -139,7 +139,7 @@ func restore(data: Dictionary) -> bool:
 				return false
 			for slot in CombatantState.new(unit,0,false).loadout.slots:
 				var ticks = hero.cooldowns.get(slot.binding_id)
-				if typeof(ticks) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(ticks) or ticks < 0 or ticks > BattleState.ticks(slot.definition.cooldown):
+				if typeof(ticks) not in [TYPE_INT, TYPE_FLOAT] or not slot.valid_saved_timer(ticks):
 					return false
 		if not alive:
 			return false

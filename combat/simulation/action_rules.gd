@@ -9,9 +9,14 @@ static func preview(actor: CombatantState, slot: SkillSlotState) -> ActionEligib
 	var basic := slot.binding_id == &"basic"
 	q.tags = slot.tags()
 	q.modifiers = EmpowermentRuntime.preview(actor, q.tags, basic)
-	q.energy = roundi(q.modifiers.apply(EmpowermentModifier.Stat.ENERGY, skill.energy_cost))
-	q.adrenaline = roundi(q.modifiers.apply(EmpowermentModifier.Stat.ADRENALINE, skill.adrenaline_cost))
-	q.duration = q.modifiers.duration(actor.activation_time(skill))
+	var energy := skill.energy_cost_parameter
+	var adrenaline := skill.adrenaline_cost_parameter
+	q.energy = energy.integer(q.modifiers.apply(EmpowermentModifier.Stat.ENERGY, energy.for_caster(actor)))
+	q.adrenaline = adrenaline.integer(q.modifiers.apply(EmpowermentModifier.Stat.ADRENALINE, adrenaline.for_caster(actor)))
+	var seconds := skill.cast_time_parameter.for_caster(actor)
+	q.duration = q.modifiers.duration(actor.stats.activation_time(skill,seconds))
+	if skill.cast_time_parameter.formula and skill.timing == SkillDefinition.Timing.CAST:
+		q.duration = maxf(1.0 / BattleState.HZ, q.duration)
 	if actor.health <= 0: return q.reject("Hero defeated", ActionEligibility.Failure.DEFEATED)
 	if actor.is_stunned(): return q.reject("Stunned", ActionEligibility.Failure.BUSY)
 	if not slot.is_ready(): return q.reject("Skill on cooldown", ActionEligibility.Failure.COOLDOWN)

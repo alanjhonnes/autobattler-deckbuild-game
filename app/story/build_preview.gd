@@ -14,26 +14,27 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 	attack = stats.attack_value()
 	values = base.bindings()
 	skill = build.tuned(base)
-	if skill.energy_cost: metrics.Energy = str(skill.energy_cost)
-	if skill.adrenaline_cost: metrics.Adrenaline = str(skill.adrenaline_cost)
+	if skill.energy_cost or skill.energy_cost_parameter.formula: metrics.Energy = number(skill.energy_cost_parameter.base) + skill.energy_cost_parameter.rule_text()
+	if skill.adrenaline_cost or skill.adrenaline_cost_parameter.formula: metrics.Adrenaline = number(skill.adrenaline_cost_parameter.base) + skill.adrenaline_cost_parameter.rule_text()
 	if metrics.is_empty(): metrics.Free = "0"
-	metrics.Activation = tag(0,number(stats.activation_time(skill))+"s")
-	metrics.Cooldown = tag(1,number(skill.cooldown)+"s")
+	var activation := skill.cast_time if skill.cast_time_parameter.formula else stats.activation_time(skill)
+	metrics.Activation = tag(role_index(Value.Role.ACTIVATION),number(activation)+"s") + skill.cast_time_parameter.rule_text()
+	metrics.Cooldown = tag(role_index(Value.Role.COOLDOWN),number(skill.cooldown)+"s") + skill.cooldown_parameter.rule_text()
 	if skill.aftercast: metrics.Recovery = number(skill.aftercast)+"s"
 	var parts := PackedStringArray()
 	var recovery := []
 	for effect in skill.effects:
 		if effect is HitEffect:
 			recovery.append_array(effect.on_damage_self)
-	var index := 2 # Skill timing precedes effects in bindings().
+	var index := skill.scalable_values().size()
 	for effect in skill.all_effects():
 		var bindings := effect.scalable_values()
 		if not effect is HitEffect:
 			var line := effect.describe_for(attack)
-			if effect in recovery and effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT:
+			if effect in recovery and effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT and not effect.amount_formula:
 				line = "Heal self for %d HP on a damaging hit" % effect.amount
 			if effect is PoisonEffect: line = "Poison " + line
-			if effect is DamageEffect:
+			if effect is DamageEffect and not effect.amount_formula:
 				line = tag(index,str(effect.damage_for(attack))) + " damage"
 				if effect.bonus_status:
 					line += " + " + tag(index+1,str(effect.bonus_for(attack))) + " vs " + effect.bonus_status.title
@@ -52,6 +53,9 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 	var target := skill.targeting.label(skill.targets_ally)
 	if target: parts.append(target)
 	description = "  ·  ".join(parts)
+
+func role_index(role: Value.Role) -> int:
+	return values.find_custom(func(binding): return binding.role == role)
 
 static func number(n: float) -> String:
 	return String.num(n,3).trim_suffix(".0")

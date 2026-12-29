@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SkillDefinition" format=3]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param_type"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="1"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2"]
 [ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="3"]
@@ -7,9 +8,13 @@
 
 [ext_resource type="Resource" path="res://content/statuses/mark.tres" id="status_Mark"]
 
+[sub_resource type="Resource" id="Parameter_1"]
+script = ExtResource("param_type")
+base = 12
+
 [sub_resource type="Resource" id="Hit"]
 script = ExtResource("3")
-amount = 12
+amount_parameter = SubResource("Parameter_1")
 
 [sub_resource type="Resource" id="Mark"]
 script = ExtResource("4")

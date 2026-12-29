@@ -14,7 +14,7 @@ var outcome := ""
 
 
 static func ticks(seconds: float) -> int:
-	return maxi(0, ceili(seconds * HZ - 0.000001))
+	return maxi(1, ceili(seconds * HZ - 0.000001)) if seconds > 0.0 else 0
 
 
 func _init(encounter: EncounterDefinition) -> void:
@@ -95,6 +95,8 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 		if hero not in heroes or not saved[hero] is Array:
 			return false
 		var order := 0
+		var counts := {}
+		var independent := 0
 		for effect in saved[hero]:
 			if not effect is Dictionary or not effect.get("id") is String or effect.id not in definitions:
 				return false
@@ -102,6 +104,15 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				return false
 			if not effect.get("binding","") is String or not effect.get("triggers",{}) is Dictionary: return false
 			var definition: StatusDefinition = definitions[effect.id]
+			var ranks = effect.get("trigger_ranks",{})
+			if not ranks is Dictionary: return false
+			for key in ranks:
+				if typeof(key) not in [TYPE_STRING,TYPE_STRING_NAME] or not _whole(ranks[key]): return false
+			if definition.stacking == StatusDefinition.Stacking.INDEPENDENT:
+				independent += 1
+				if independent > CombatantState.MAX_INDEPENDENT_STACKS: return false
+				counts[effect.id] = counts.get(effect.id,0) + 1
+				if definition.max_stacks and counts[effect.id] > definition.max_stacks: return false
 			var rules := {}
 			for rule in definition.reactions: rules[String(rule.key)] = rule
 			for key in effect.get("triggers",{}):
