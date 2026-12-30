@@ -5,6 +5,9 @@ extends RefCounted
 static func resolve(context: EffectContext, target: CombatantState, result: HitResult) -> void:
 	if not result.landed: return
 	var chance := target.stats.get_value(CombatStat.Type.BLOCK_CHANCE)
+	var attack_block := target.stats.get_value(CombatStat.Type.ATTACK_BLOCK_CHANCE)
+	if attack_block > 0 and GameplayTag.ATTACK in context.tags():
+		chance = minf(1.0, chance + attack_block)
 	if chance > 0 and (chance == 1.0 or target.block_rng.randf() < chance):
 		result.chance_block = true
 		result.landed = false

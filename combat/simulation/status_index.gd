@@ -61,7 +61,10 @@ func _bucket(table: Dictionary, key: Variant, stack: StatusInstance, add: bool) 
 
 func _subscribe(stack: StatusInstance, add: bool) -> void:
 	var hooks := {}
-	for state in stack.triggers: hooks[state.rule.trigger] = true
+	for state in stack.triggers:
+		# The dispatcher captures departing rules directly from the removed stack.
+		# Self-only rules never observe another status leaving the holder.
+		if not state.rule.self_end_only: hooks[state.rule.trigger] = true
 	# Custom behaviors can change their subscriptions. Keep their live check
 	# in the dispatcher. Only skip exact built-ins that never react.
 	for behavior in stack.definition.behaviors:

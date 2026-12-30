@@ -65,14 +65,23 @@ static func _unlocked_schools(unlocks: Array) -> Array:
 	return CLASSES.filter(func(id): return id in STARTERS or id in unlocks)
 
 func starting_passives(hero: String) -> Array:
-	return [hero] if hero in _unlocked_schools(profile) else []
+	if hero not in _unlocked_schools(profile): return []
+	var choices := [hero]
+	for passive in Party.CATALOG.playable()[hero].primary.additional_passives:
+		choices.append(String(passive.id))
+	return choices
 
 func starting_party(hero: String, secondary := "", weapon := "", priorities := [], passive := "") -> Party:
 	var roster := Party.new()
 	roster.recruit(hero)
 	var setup := roster.setup
 	if passive in starting_passives(hero):
-		setup.add_starting_passive(passive)
+		setup.add_starting_passive(hero)
+		if passive != hero:
+			for copy in setup.passive_options(hero):
+				if copy and setup.passive_for_copy(copy).id == passive:
+					setup.equip_passive(hero, copy)
+					break
 	if secondary in starting_secondaries(hero):
 		setup.set_secondary(hero, secondary)
 	if STARTER_HEALS.has(hero):

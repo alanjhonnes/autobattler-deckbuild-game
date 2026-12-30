@@ -7,6 +7,7 @@ const Hook = CombatReaction.Hook
 const Stat = CombatStat.Type
 
 func run(t) -> bool:
+	_expiry_listeners(t)
 	_replace(t)
 	_merges(t)
 	_rotate(t)
@@ -14,6 +15,28 @@ func run(t) -> bool:
 	_indexes(t)
 	_modes(t)
 	return true
+
+func _expiry_listeners(t) -> void:
+	var sim: BattleSimulation = t.duel(Basic)
+	var holder := sim.state.units[1]
+	var data := StatusDefinition.flag(&"departure")
+	data.stacking = Policy.INDEPENDENT
+	var own := _rule(Hook.STATUS_ENDED)
+	own.self_end_only = true
+	data.reactions = [own]
+	var stacks: Array[StatusInstance] = []
+	for i in 128:
+		stacks.append(holder.apply_status(data,0,1,1.0/BattleState.HZ).instance)
+	t.check(holder.status_index.listeners(Hook.STATUS_ENDED).is_empty(),"self-only departures do not subscribe to other removals")
+	var watcher := StatusDefinition.flag(&"watcher")
+	var observe := _rule(Hook.STATUS_ENDED)
+	observe.key = &"observe"
+	watcher.reactions = [own,observe]
+	var live := holder.apply_status(watcher,0).instance
+	t.check(holder.status_index.listeners(Hook.STATUS_ENDED) == [live],"a mixed status still observes other removals")
+	sim.step()
+	t.check(stacks.all(func(stack): return stack.triggers[0].activations == 1),"every expiring stack reacts to its own removal exactly once")
+	t.check(live.triggers[0].activations == 0 and live.triggers[1].activations == stacks.size(),"mixed listener only runs its observing rule for sibling expiry")
 
 const Setup = preload("res://party/party_setup.gd")
 const Adventure = preload("res://party/adventure.gd")

@@ -5,10 +5,10 @@ const Stats = CombatantState.Stats
 const Normal = preload("res://content/encounters/mark_and_execute.tres")
 const Basic = preload("res://content/skills/basic_attack.tres")
 
-# Godot 4.8, before the status index and stacking policies. Opt in to verify
-# identical event order and final state when using this content snapshot.
+# Godot 4.8. The normal encounter uses the current 2 DPS Poison rate.
+# Reactive cases were captured before extracting the effect resolvers.
 const BASELINE := {
-	"normal": "670c1e22cf8b8be6e1e8629e5cd9ddfe65faeb6ccd6a7c236b346f449a8be4c2",
+	"normal": "d085814197a3c8861a2fe170bc92d52cfdb7b3b38ab2db6a586aa54d6ee0ebd1",
 	"empty": "ad0ce0723be068a4cff8266ccaea4dee32a637a08dc56565ee3867c7602c7339",
 	"64": "7db070ab151bb671373485f551993d983ec932219d0919164f57c252d9a6a5cb",
 	"256": "1ca2cd69409e4a5f11ae45d9ce650954be08227f69afa0e78db46433a9135865",
@@ -16,6 +16,12 @@ const BASELINE := {
 	"burst": "b4768ddb07ca703ce23fffb7099051490324a083b9b683ee32d73006e3709380",
 	"expiry": "d3d176b5f9ae128af77e19a92603ce95dfa3714b09ae15115c76142b48ff9bf2",
 	"multi": "3b8667143dd920be268c4230438f88999fc747ad329e9991947b9721cf722f54",
+	"listeners": "446fa97d3e1a35434062d9fc1c58d5a0b66c63be83822a915b9fb79d749b9346",
+	"nested": "41f32416472559e0569b2efa237b8619a9010280efd0ee4976667e9537d85f19",
+	"end_payloads": "4746f9b70e06fd8aff5359d556cf56a255ebb0111a68ae29686b154da7b9062d",
+	"merges": "6655a291dc667c04feed7eead54b88e5e8e0038a152e06bdcffdbcd0ac535c3b",
+	"rotation": "28cd5c56e71b121cfc77455724602556f81a5eb52660b2b6cd1c0d5696c13cb5",
+	"reactive_multi": "d5a2e85fd5f6cfcda17ee51819ce55f3a24d4516ae99e396dcf0cfa67f3bdfd5",
 }
 
 class Idle extends PriorityAI:
@@ -53,6 +59,27 @@ func _run() -> void:
 			failed = true
 		print("%s %.2f %d %d %d %d %d %d %s" % [name,medians[3],times[ceili(times.size()*0.95)-1],times.back(),Stats.sorts,Stats.candidates,Stats.resolutions,Stats.scans,signature])
 	quit(1 if failed else 0)
+
+func _listen(unit: CombatantState, count: int, hook: CombatReaction.Hook, retaliate := false) -> void:
+	var data := StatusDefinition.flag(&"reactive")
+	data.stacking = StatusDefinition.Stacking.INDEPENDENT
+	var rule := TriggeredReaction.new()
+	rule.key = &"respond"
+	rule.trigger = hook
+	rule.side = TriggeredReaction.Side.TARGET
+	rule.self_end_only = hook == CombatReaction.Hook.STATUS_ENDED
+	if retaliate:
+		rule.recipient = TriggeredReaction.Role.ACTOR
+		var damage := IndirectDamageEffect.new()
+		damage.amount = 2
+		rule.effects = [damage]
+	else:
+		var heal := HealEffect.new()
+		heal.amount = 1
+		rule.effects = [heal]
+	data.reactions = [rule]
+	for i in count:
+		unit.apply_status(data,unit.id,1,1.0/BattleState.HZ if rule.self_end_only else 10.0)
 
 func _trial(label: String, times: Array) -> String:
 	var encounter := EncounterDefinition.new()
@@ -94,16 +121,39 @@ func _trial(label: String, times: Array) -> String:
 	hit.hit = damage
 	hit.on_hit = [F.stacks(F.Poison,1,1,4)]
 	strikes.strike = hit
-	var steps := 60
+	var repeat_status: StatusDefinition
+	var steps := 1
 	if label == "normal": steps = 10000
-	if label in ["expiry","burst","multi"]: steps = 1
+	elif label == "empty" or label.is_valid_int(): steps = 60
+	match label:
+		"listeners": _listen(target,512,F.Hook.DAMAGE_TAKEN)
+		"nested":
+			_listen(target,32,F.Hook.DAMAGE_TAKEN,true)
+			_listen(actor,1,F.Hook.DAMAGE_TAKEN)
+		"end_payloads":
+			target.health -= 128
+			_listen(target,128,F.Hook.STATUS_ENDED)
+		"reactive_multi":
+			_listen(target,32,F.Hook.DAMAGE_TAKEN)
+			damage.amount = 50
+		"merges","rotation":
+			repeat_status = F.Burn.duplicate() as StatusDefinition
+			if label == "merges":
+				repeat_status.stacking = StatusDefinition.Stacking.ADD_POTENCY
+			else:
+				repeat_status.max_stacks = 32
+				repeat_status.at_limit = StatusDefinition.AtLimit.REFRESH_OLDEST
+				for i in 32: target.apply_status(repeat_status,1,1,3)
+			steps = 128
 	for i in steps:
 		var start := Time.get_ticks_usec()
 		match label:
 			"burst":
 				burst.resolve(ctx)
 				burst.resolve(ctx)
-			"multi": strikes.resolve(ctx)
+			"multi","reactive_multi": strikes.resolve(ctx)
+			"listeners","nested": ctx.indirect_damage(512)
+			"merges","rotation": ctx.apply_status(repeat_status,1+i%7,3)
 			_:
 				sim.step()
 				if number: amount.read(actor,target,ctx)

@@ -8,6 +8,7 @@ func lifetime() -> float:
 
 func describe() -> String:
 	var summary := status.modifier_summary()
+	if status.block_from_potency: summary = "%d%% chance to block direct hits" % potency
 	if not summary: summary = status.title
 	var text := "Stance · %s for %.1fs. Replaces your active stance." % [summary, seconds()]
 	if status.reactions and status.description: text += " " + status.description

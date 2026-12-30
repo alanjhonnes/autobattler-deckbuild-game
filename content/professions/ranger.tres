@@ -6,11 +6,16 @@
 
 [ext_resource type="Resource" path="res://content/passives/opening_shot.tres" id="passive"]
 
+[ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="type"]
+[ext_resource type="Resource" path="res://content/passives/wild_strikes.tres" id="wild"]
+[ext_resource type="Resource" path="res://content/passives/stance_dancing.tres" id="dance"]
+
 [resource]
 script = ExtResource("1")
 id = &"Ranger"
 title = "Ranger"
 passive = ExtResource("passive")
+additional_passives = Array[ExtResource("type")]([ExtResource("wild"), ExtResource("dance")])
 default_weapon = ExtResource("weapon")
 weapons = Array[ExtResource("weapon_type")]([ExtResource("weapon")])
 attributes = PackedStringArray("Marksmanship", "Wilderness Survival")

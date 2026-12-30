@@ -165,6 +165,8 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 					if typeof(bonus[2]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(bonus[2]): return false
 					if bonus[1] == EmpowermentModifier.Modifier.Operation.MULTIPLY and bonus[2] < 0: return false
 					if bonus[0] == EmpowermentModifier.Stat.ENERGY_REFUND and (bonus[2] <= 0 or bonus[2] > 1): return false
+			var remainder = effect.get("damage_remainder",0.0)
+			if typeof(remainder) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(remainder) or absf(remainder) > 0.5: return false
 			for key in ["potency","elapsed","remaining","duration","order"]:
 				var value = effect.get(key)
 				if not _whole(value):

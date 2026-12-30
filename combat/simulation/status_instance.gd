@@ -27,6 +27,7 @@ var source_hero := ""
 var skill_id: StringName
 var potency: int
 var elapsed := 0
+var damage_remainder := 0.0
 var remaining: int
 var duration_ticks: int
 var extension_ticks := 0
@@ -53,7 +54,7 @@ func snapshot(source: String) -> Dictionary:
 	for trigger in triggers:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
 	return {"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
-		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
+		"damage_remainder":damage_remainder,"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
 	var instance: StatusInstance
@@ -74,6 +75,7 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 		trigger.remaining = int(values[1])
 	instance.source_hero = data.source
 	instance.skill_id = StringName(data.skill)
+	instance.damage_remainder = data.get("damage_remainder",0.0)
 	instance.elapsed = int(data.elapsed)
 	instance.duration_ticks = int(data.duration)
 	instance.extension_ticks = int(data.get("extension",0))

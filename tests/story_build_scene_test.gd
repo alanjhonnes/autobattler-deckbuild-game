@@ -104,7 +104,9 @@ func run() -> void:
 	motion(Vector2(5,5),Vector2.ZERO)
 	await process_frame
 	check(editor.rows[0][0].modulate.a==1.,"leaving attribute clears highlight")
-	var first: Button = editor.library.get_child(0).get_child(0)
+	var first: Button = editor.library.find_child("Availableapply_bandage",true,false)
+	editor.library.ensure_control_visible(first)
+	await process_frame
 	var key := String(first.name).trim_prefix("Available")
 	await drag(first,editor.find_child("Slot0",true,false))
 	check(hero.bar[0]==key,"library drop swaps equipped skill")
@@ -113,11 +115,11 @@ func run() -> void:
 	await drag(editor.find_child("Slot-1",true,false),editor.find_child("ReturnSkill",true,false))
 	check(hero.passive=="","return passive by drag")
 	editor._filter(2)
-	check(editor.library.get_child(0).get_child_count()==1,"passive quick filter")
+	check(editor.library.get_child(0).get_child_count()==3,"passive quick filter shows all Ranger choices")
 	await process_frame
 	await process_frame
-	await drag(editor.library.get_child(0).get_child(0),editor.find_child("Slot-1",true,false))
-	check(hero.passive=="opening_shot","equip passive by drag")
+	await drag(editor.library.find_child("Availablewild_strikes",true,false),editor.find_child("Slot-1",true,false))
+	check(hero.passive=="wild_strikes","equip passive by drag")
 	editor._filter(0)
 	editor._advanced()
 	editor.modal.find_children("*","LineEdit",true,false)[0].text = "venom"
@@ -133,6 +135,7 @@ func run() -> void:
 	game.quest()
 	game.deploy("road",["Hero"])
 	var encounter: EncounterDefinition = game.encounter()
+	check(encounter.party[0].passive.id == &"wild_strikes", "selected Ranger passive enters combat")
 	check(encounter.loadout.active_slots==8 and encounter.party[0].priorities.size()==8,"full bar enters combat")
 	print("Story Build input failed = ",failed)
 	quit(int(failed))

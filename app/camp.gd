@@ -66,7 +66,8 @@ func _refresh() -> void:
 	picker.size = Vector2(307 + (size.x-1280)*.33, 34)
 	style(picker)
 	content.add_child(picker)
-	var explanation := caption(content, build.primary.passive.describe(), Rect2(123, 538, 405 + (size.x-1280)*.33, 42), MINT, 13)
+	var selected_passive := party.equipped_passive(active)
+	var explanation := caption(content, selected_passive.describe() if selected_passive else "No passive equipped.", Rect2(123, 538, 405 + (size.x-1280)*.33, 42), MINT, 13)
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var y := 360
 	var left := 592+(size.x-1280)*.33

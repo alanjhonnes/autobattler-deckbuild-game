@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/restore_energy_effect.gd" id="payload"]
+[ext_resource type="Resource" path="res://content/visuals/venom_dart.tres" id="visual"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+flat = 2
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 8
+ailment_source = 1
+once_per_action = true
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
+[resource]
+script = ExtResource("script")
+id = &"wild_strikes"
+title = "Wild Strikes"
+description = "Recover {amount} energy when you inflict an ailment, once per action."
+visual = ExtResource("visual")
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

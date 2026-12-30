@@ -48,15 +48,16 @@ func validate() -> PackedStringArray:
 	var passive_ids := {}
 	for profession in professions:
 		if not profession: continue
-		if not profession.passive or not profession.passive.valid() or passive_ids.has(profession.passive.id):
-			errors.append(profession.resource_path + ": invalid or duplicate passive")
-		else:
-			passive_ids[profession.passive.id] = true
+		for passive in profession.passives():
+			if not passive or not passive.valid() or passive_ids.has(passive.id):
+				errors.append(profession.resource_path + ": invalid or duplicate passive")
+			else:
+				passive_ids[passive.id] = true
+				_validate_reactions(passive.reactions,profession.resource_path,errors)
 		if profession.default_weapon not in weapons or profession.default_weapon not in profession.weapons:
 			errors.append(profession.resource_path + ": invalid default_weapon")
 		for weapon in profession.weapons:
 			if weapon not in weapons: errors.append(profession.resource_path + ": weapon not registered")
-		if profession.passive: _validate_reactions(profession.passive.reactions,profession.resource_path,errors)
 	for status in statuses:
 		if status: _validate_reactions(status.reactions,status.resource_path,errors)
 	var attributes := {}

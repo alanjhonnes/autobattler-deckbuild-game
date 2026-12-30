@@ -39,12 +39,23 @@ func add_starting_passive(school: String) -> void:
 func equipped_passive(hero: String) -> ProfessionDefinition.Passive:
 	if not passive_slots.has(hero):
 		return null
-	return templates[passive_pool[passive_slots[hero]]].primary.passive
+	return passive_for_copy(passive_slots[hero])
+
+func passive_for_copy(copy: String) -> ProfessionDefinition.Passive:
+	var profession := templates[passive_pool[copy]].primary
+	if copy.begins_with("choice/"):
+		return profession.find_passive(copy.get_slice("/", 1))
+	return profession.passive
+
+func _add_choices(origin: String, profession: ProfessionDefinition) -> void:
+	for choice in profession.additional_passives:
+		passive_pool["choice/%s/%s" % [choice.id, origin]] = profession.id
 
 func grant_passive(hero: String) -> bool:
 	var copy := "hero/" + hero
 	if not builds.has(hero) or passive_pool.has(copy): return false
 	passive_pool[copy] = builds[hero].primary.id
+	_add_choices(copy, builds[hero].primary)
 	if not passive_slots.has(hero): equip_passive(hero, copy)
 	return true
 
@@ -65,7 +76,7 @@ func passive_labels(hero: String) -> Array[String]:
 	for copy in passive_options(hero):
 		if copy.is_empty(): continue
 		var holder := passive_owner(copy)
-		var title := templates[passive_pool[copy]].primary.passive.title
+		var title := passive_for_copy(copy).title
 		if holder and holder != hero: title += "  ·  Take from " + hero_name(holder)
 		elif not holder: title += "  ·  Available"
 		labels.append(title)
@@ -152,6 +163,7 @@ func reset() -> void:
 	for profession in catalog.professions:
 		if profession.id not in passive_pool.values():
 			passive_pool["reserve/" + String(profession.id)] = profession.id
+			_add_choices("reserve/" + String(profession.id), profession)
 
 
 func owner(id: StringName) -> String:

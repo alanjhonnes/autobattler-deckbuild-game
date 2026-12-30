@@ -118,6 +118,15 @@ The Cleric's support and minor offense take inspiration from the *Guild Wars* Sm
 
 Players earn active and passive skills as rewards or buy them from skill trainers. Hybrid and single-attribute skills use the same acquisition paths. Skills acquired for a run are held as individual copies in a shared party pool. Each copy can be equipped in one slot at a time. Between fights, the player can freely move a copy to another eligible unit. Equipping the same active skill or passive on two units at once requires two copies. The profession and attribute requirements for equipping individual skills are open.
 
+### Build-dependent sustain
+
+Warriors and Rangers can invest skill slots in self-sustain. Bringing a healer frees those slots for offense or utility. The following values are prototype tuning. Both skills are instant self-targeted actions available in Practice reserve, Story training and Expedition rewards. Neither changes starter bars.
+
+| Skill | Effect | Automatic use | Cost and cooldown |
+| --- | --- | --- | --- |
+| Warrior · Endure Pain | For 6 s, heal for 30% of actual HP lost to each direct hit you survive. Coexists with a stance. | Below 85% HP | 4 adrenaline, 15 s |
+| Ranger · Apply Bandage | Remove up to 3 newest ailment stacks. Restore 30 HP plus 12 per stack removed, including the base heal when clean. | Below 70% HP | 4 energy, 8 s |
+
 ### Expedition starter healing
 
 Only the hero chosen at the start of an Expedition receives the extra skill by default. Later recruits and Practice keep their existing builds. Clerics already have Heal and Warlocks keep Life Drain. The first balance pass leaves health totals, damage and combat speed unchanged.
@@ -177,7 +186,7 @@ Sword Mastery would increase the direct hit. Fire Mastery would improve both the
 
 The tutorial begins with a few battles fought using active skills. Defeating its first boss awards one predetermined introductory passive for the starting unit's chosen primary profession. When handing it out, explain what the passive changes and which equipped skills can benefit from it. The timing of passive acquisition in subsequent runs can vary with their rewards and trainers.
 
-The Ranger's introductory passive remains open. The one-stance limit applies to every profession.
+The Ranger's introductory passive remains open. In the prototype, Opening Shot stays the default. When a Ranger gains access to passives, Wild Strikes and Stance Dancing are also available as alternatives in the same slot. Wild Strikes restores 2 energy once per action that successfully inflicts any ailment. Stance Dancing grants 50% increased damage to the next damaging attack skill on stance entry, including manual replacement. Repeated entries refresh one charge. Starting the skill consumes it. Basic attacks, spells and non-damaging interrupts leave it intact. These amounts are provisional. The one-stance limit applies to every profession.
 
 The Warrior's introductory passive, **Warrior's Endurance**, restores energy to the Warrior when an adrenaline-cost skill resolves. An interruption cancels resolution, so the Warrior forfeits the energy return. Include at least one adrenaline-cost skill in the Warrior's starting active skill pool so players can use the passive immediately after earning it. Tune the amount restored in the playable prototype.
 
@@ -201,7 +210,7 @@ Each side's combatants stay anchored to their starting formation slots for the f
 
 The prototype party formation has one exposed front slot and two rear slots. Standard single-target enemy attacks favor the occupied front slot, then the first living rear slot in a fixed order. Specific skills can target the back line or everyone. The formation preview shows those exceptions next to the relevant enemy action.
 
-Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** lasts until consumed or the target leaves combat for good. It is limited to one per target, and each resolved Mark combo consumes it. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
+Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** is a cleansable ailment. Each independent stack increases direct damage after mitigation, periodic damage and indirect damage by 10% additively. Execute benefits from all stacks before consuming them. Keen Strike preserves them. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
 
 ### Skill synergies
 
@@ -223,7 +232,7 @@ The reference RPG uses [synergy tags](../../skill-node-roguelike-rpg/scripts/sys
 
 ### Stackable ailments
 
-A landed hit applies one base stack. Skills scale the number of stacks and can override the default duration. Poison deals 2 damage/s for 5 s (10 total per stack) from Venom Dart, Toxic Bite and Venom Strike. Poison, Bleed and Burn deal damage once per second through the final second, bypassing armor and direct-hit protection. Each Blind stack multiplies direct hit chance by 0.75. Roll per target before block, including damaging spells. A miss leaves Guard and Mark intact and skips on-hit effects. Each Freeze stack multiplies attack and cast speed by 0.8 when starting an action. An action already underway keeps its completion time. Neither ailment affects periodic damage, recovery or cooldowns.
+Mark lasts 5 s by default. Marksmanship scales the Mark skill’s stack count. A landed hit from the skills below applies one base stack. Skills scale the number of stacks and can override the default duration. Poison deals 2 damage/s for 5 s (10 total per stack) from Venom Dart, Toxic Bite and Venom Strike. Poison, Bleed and Burn deal damage once per second through the final second, bypassing armor and direct-hit protection. Each Blind stack multiplies direct hit chance by 0.75. Roll per target before block, including damaging spells. A miss leaves Guard and Mark intact and skips on-hit effects. Each Freeze stack multiplies attack and cast speed by 0.8 when starting an action. An action already underway keeps its completion time. Neither ailment affects periodic damage, recovery or cooldowns.
 
 Initial tuning values before attribute scaling
 
@@ -245,7 +254,12 @@ Each stance occupies one regular active slot. It requires its profession in eith
 | Profession | Stance | Effect | Duration attribute |
 | --- | --- | --- | --- |
 | Warrior | Berserker's Fury | +30% weapon damage | Strength |
+| Warrior | Gladiator's Defense | 50% weapon attack block chance. Blocking a weapon attack deals 15 damage to the attacker through armor and Guard. | Tactics |
+| Warrior | Battle Rage | +1 adrenaline per landed basic attack | Strength |
+| Warrior | Flurry | +50% attack speed, −25% weapon damage | Strength |
 | Ranger | Hunter's Fury | +33% attack speed | Marksmanship |
+| Ranger | Tiger's Reflexes | +33% attack speed and +20% cooldown recovery, including its own cooldown | Marksmanship |
+| Ranger | Monkey's Agility | 40% chance to block direct hits plus 1 percentage point per Wilderness Survival rank (provisional) | Wilderness Survival |
 | Cleric | Divine Protection | 35% chance to block a direct hit and its on-hit effects | Protection |
 | Paladin | Iron Resolve | +100 armor | Valor |
 | Sorcerer | Arcane Acceleration | +50% cooldown recharge rate | Channeling |

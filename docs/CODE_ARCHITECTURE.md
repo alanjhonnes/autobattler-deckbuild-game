@@ -86,7 +86,17 @@ Cooldown work is measured in simulation ticks. SkillSlotState keeps fractional p
 
 For a stat audit, call `unit.stats.breakdown(CombatStat.Type.ARMOR)`. The returned snapshot contains the base, individual source IDs and operations, flat total, additive increase, multiplier, winning override index (−1 when absent), value before limits and final value. Only explicit audits collect this detail.
 
-Direct hits use `hit_resolver.gd`. Attempt reactions see the base and conditional bonus before the block roll. A landed hit runs ordered mitigation behaviors followed by armor and a remaining-health cap. Mitigation behaviors receive HitResult and return the amount prevented. EffectContext copies that result into the battle event and applies health loss before resolved-hit reactions. For a landed hit, raw damage equals blocked damage plus armor prevention, health lost and overkill. A prevented hit skips on-hit children.
+### Effect resolution
+
+Skills call [EffectContext](../combat/simulation/effect_context.gd). Linked effects and reaction payloads get separate contexts and share their parent's dispatcher. Stateless resolvers borrow the current context for one synchronous call.
+
+| Component | Responsibility |
+| --- | --- |
+| [CombatEventContext](../combat/simulation/combat_event_context.gd) | Stores participants and action data, resolves event roles and records event attribution. An absent caster stays unavailable to actor-dependent rules. |
+| [StatusResolver](../combat/simulation/status_resolver.gd) | Applies, consumes, retimes and cleanses statuses through CombatantState. Checks the instance and version after nested reactions before emitting follow-up hooks. |
+| [HealthResolver](../combat/simulation/health_resolver.gd) | Commits healing, hit damage, indirect damage and periodic damage. Preserves the original transition for threshold, kill and defeat processing. |
+
+Direct hits use [HitResolver](../combat/simulation/hit_resolver.gd) for block, mitigation and armor. Attempt reactions see the base and conditional bonus before the block roll. HealthResolver caps health loss, records the hit and flushes deferred removal reactions before resolved-hit callbacks. For a landed hit, raw damage equals blocked damage plus armor prevention, health lost and overkill. A prevented hit skips on-hit children.
 
 Aegis mitigation precedes Guard, which is consumed on the next damaging direct hit. Periodic damage bypasses that mitigation as before. Poison stacks tick independently and cleanse removes the newest eligible stacks. Death clears effects. Battle end clears actions and pending orders. BattleState transfers independent status instances across fights, preserving elapsed ticks, remaining duration and application order. Checkpoints use catalog IDs and stable hero IDs. Effects from departed enemies have no actor in the new fight. Restoring a status updates stats without firing application hooks. Modifiers are derived from active instances, so expiry/removal cannot leave a stale contribution.
 
@@ -100,6 +110,7 @@ Action completion runs once after all recipients and before cooldown/aftercast c
 
 - Use `count`, `contains` and `first` for direct lookups. Use `matching` or `in_category` to work with a copy. Hit snapshots copy counts. Shortest and longest timer queries scan only the matching bucket because timers change every tick.
 - Ordered iteration and hook candidate lists return read-only snapshots. A mutation discards cached snapshots without changing an outer iteration. Hook buckets store instances. Dispatch reads their current rules and captures the version before callbacks. Custom behaviors still run their live subscription check. Prepared definitions are treated as immutable.
+- Self-only end rules are captured directly from the departing instance. They do not subscribe to sibling removals. A separate observing rule on the same instance still subscribes normally.
 - Stat changes evict keys from both the old and new modifier sets. Presentation revisions advance even for a status without modifiers. Resource caps update before callbacks. Full restore and cleanup invalidate every key.
 - `StatusApplicationResult.outcome` distinguishes rejection, creation, refresh, merge and rotation. Merges preserve source metadata and update the existing timer. The event actor remains the incoming caster. Save validation checks merge caps, extension ticks and order.
 

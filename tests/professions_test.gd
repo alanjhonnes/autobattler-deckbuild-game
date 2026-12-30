@@ -32,7 +32,7 @@ func test_weapon_damage(t) -> void:
 			var keen := actor.loadout.slots[0].definition
 			context = EffectContext.new(1, actor, target, keen, [])
 			keen.effects[0].resolve(context)
-			t.check(context.damage == (43 if choice == "Bow" else 54), "marked bonus uses weapon and Tactics")
+			t.check(context.damage == (47 if choice == "Bow" else 59), "marked bonus uses weapon and Tactics")
 			t.check(target.has_status(&"Mark"), "Keen Strike preserves Mark")
 
 

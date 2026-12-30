@@ -16,14 +16,14 @@ func run(t) -> bool:
 	var context := EffectContext.new(0, units[1], target, mark, sim.events)
 	for i in 2:
 		mark.effects[0].resolve(context)
-	t.check(target.statuses.size() == 1 and mark.relationships()[&"produces"] == [&"Mark"], "unique Mark")
+	t.check(target.statuses.size() == 2 and mark.relationships()[&"produces"] == [&"Mark"], "independent Marks")
 	units[1].apply_status(StatusDefinition.flag(&"Mark"), units[1].id)
 	context = EffectContext.new(1, units[0], target, execute, sim.events)
 	for i in 2:
 		execute.effects[0].resolve(context)
 	t.check(execute.relationships().has(&"consumes") and units[1].has_status(&"Mark"), "only consume on target")
 	t.check(sim.events.size() == 4 and sim.events[2].bonus > 0 and sim.events[3].bonus == 0, "one hit per Execute, one bonus")
-	t.check(sim.events[2].amount == sim.events[3].amount + sim.events[2].bonus, "combined damage")
+	t.check(sim.events[2].amount == roundi(1.2 * (sim.events[3].amount + sim.events[2].bonus)), "combined damage")
 	var burn := ApplyStatusEffect.new()
 	burn.status = StatusDefinition.flag(&"Burning")
 	var cinder := DamageEffect.new()
@@ -44,6 +44,6 @@ func run(t) -> bool:
 	target = sim.state.units[1]
 	t.check(sim.start(user, user.loadout.get_slot(0), target), "start saved free skill")
 	sim.advance(2)
-	t.check(sim.events.size() == 3 and sim.events[1].kind == &"hit" and sim.events[2].kind == &"status", "saved effect order")
+	t.check(sim.events.size() == 3 and sim.events[1].kind == &"hit" and sim.events[2].kind == BattleEvent.APPLY_STACK, "saved effect order")
 	t.check(target.health == 138 and target.has_status(&"Mark"), "saved effects applied")
 	return true

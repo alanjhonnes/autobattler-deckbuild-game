@@ -394,7 +394,7 @@ func _profession_controls() -> void:
 
 
 func _passive_changed() -> void:
-	var passive := setup.builds[active].primary.passive
+	var passive := setup.equipped_passive(active)
 	_save(passive.title + "   ·   " + passive.describe() if setup.passive_slots.has(active) else "Passive returned to the pool.")
 
 

@@ -48,6 +48,7 @@ enum Amount { NONE, POTENCY, STACK_COUNT }
 ## Set on prepared copies only. Persistent triggers keep the original caster ranks.
 var trigger_ranks := {}
 @export var behaviors: Array[StatusBehavior] = []
+@export var block_from_potency := false
 @export var modifiers: Dictionary[CombatStat.Type, float] = {}
 
 func merges() -> bool:
@@ -83,6 +84,7 @@ func modifier_summary(stacks := 1) -> String:
 		var value: float = modifiers[stat] * stacks
 		var label := String(CombatStat.Type.keys()[stat]).replace("_"," ").to_lower()
 		match stat:
+			CombatStat.Type.ATTACK_BLOCK_CHANCE: parts.append("%d%% chance to block weapon attacks" % roundi(value*100))
 			CombatStat.Type.BLOCK_CHANCE: parts.append("%d%% chance to block a direct hit and its on-hit effects" % roundi(value*100))
 			CombatStat.Type.ATTACK_SPEED, CombatStat.Type.CAST_SPEED, CombatStat.Type.WEAPON_DAMAGE, CombatStat.Type.RECHARGE_RATE:
 				if stat == CombatStat.Type.RECHARGE_RATE: label = "cooldown recharge rate"
@@ -93,6 +95,10 @@ func modifier_summary(stacks := 1) -> String:
 func multiplier_summary(stacks: int) -> String:
 	var parts := PackedStringArray()
 	for modifier in stat_modifiers:
+		if modifier.operation == Modifier.Operation.INCREASED:
+			var name := String(CombatStat.Type.keys()[modifier.stat]).replace("_"," ").to_lower()
+			parts.append("%+d%% %s" % [roundi(modifier.value * stacks * 100),name])
+			continue
 		if modifier.operation != Modifier.Operation.MULTIPLY:
 			continue
 		var label := String(CombatStat.Type.keys()[modifier.stat]).replace("_"," ").to_lower()

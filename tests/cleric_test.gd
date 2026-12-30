@@ -31,7 +31,7 @@ func run(t) -> bool:
 	var duel: BattleSimulation = t.duel(enemy.definition.basic_attack)
 	var ally := duel.state.units[0]
 	ctx = EffectContext.new(0, duel.state.units[1], ally, enemy.definition.basic_attack, duel.events)
-	ctx.apply_status(preload("res://content/statuses/mark.tres"))
+	ctx.apply_status(preload("res://content/statuses/mark.tres"),0,0.5)
 	ctx.protect(6, 1.5)
 	ctx.hit(10, 0, &"")
 	t.check(duel.events.back().amount == 4 and duel.events.back().blocked == 6, "direct protection")
@@ -39,7 +39,7 @@ func run(t) -> bool:
 	ctx.poison(5, 1)
 	ctx.poison(7, 1)
 	ctx.cleanse(2)
-	t.check(ally.in_category(StatusDefinition.Category.AILMENT).size() == 1 and ally.in_category(StatusDefinition.Category.AILMENT)[0].potency == 3, "remove newest stacks first")
+	t.check(ally.in_category(StatusDefinition.Category.AILMENT).size() == 2 and ally.in_category(StatusDefinition.Category.AILMENT)[1].potency == 3, "remove newest stacks first")
 	t.check(ally.has_status(&"Mark") and ally.has_status(&"Aegis"), "preserve other effects")
 	var hp := ally.health
 	duel.advance(0.5)

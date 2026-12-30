@@ -140,15 +140,17 @@ func _hero(panel: Control) -> void:
 		flow._render())
 	caption(panel,"PASSIVE SKILL",Rect2(PAD,y+115,w-2*PAD,22),GOLD,13)
 	var titles := {"None":""}
-	var templates := Run.Party.CATALOG.playable()
+	var primary: ProfessionDefinition = Run.Party.CATALOG.playable()[starter].primary
+	var hints := {}
 	for id in game.starting_passives(starter):
-		var passive: ProfessionDefinition.Passive = templates[id].primary.passive
+		var passive: ProfessionDefinition.Passive = primary.passive if id == starter else primary.find_passive(id)
+		hints[id] = passive.describe()
 		titles[passive.title] = id
 	var current := unit.passive.title if unit.passive else "None"
 	var selector_passive := picker(panel,"StartingPassive",titles.keys(),current,Rect2(PAD,y+141,w-2*PAD,54),func(title):
 		flow.starting_passive = titles[title]
 		flow._render())
-	passive_style(selector_passive,titles.values())
+	passive_style(selector_passive,titles.values().map(func(key): return starter if key else ""))
 	y += 12
 	if selector_passive.disabled:
 		selector_passive.text = "Defeat a guardian or the Heart"
@@ -156,7 +158,7 @@ func _hero(panel: Control) -> void:
 		Inspect.hint(selector_passive,current,unit.passive.describe())
 	for i in range(1,titles.size()):
 		var school: String = titles[selector_passive.get_item_text(i)]
-		selector_passive.get_popup().set_item_tooltip(i,school+"   ·   "+templates[school].primary.passive.describe())
+		selector_passive.get_popup().set_item_tooltip(i,starter+"   ·   "+hints[school])
 	rule(panel,y+198)
 	caption(panel,"Starting skills   %d / %d" % [bar.size(),roster.setup.limit()],Rect2(PAD,y+206,w-2*PAD,26),GOLD,15)
 	if flow.skill_slot<0:
@@ -202,7 +204,7 @@ func _slots(panel: Control) -> void:
 	section(panel,"Skill priority",17,"%d / %d" % [bar.size(),limit])
 	paragraph(panel,"Select a slot, then choose a skill. Heroes try skills in order from top to bottom.",Rect2(PAD,64,w,69))
 	var passive := plate(panel,Rect2(PAD,112,w,62),GOLD,Color("2b2630"))
-	build_icon(passive,Icons.profession(flow.starting_passive,true),Rect2(50,13,36,36))
+	build_icon(passive,Icons.profession(flow.starter if flow.starting_passive else "",true),Rect2(50,13,36,36))
 	Details.SkillStats.icon(passive,"Passive",Vector2(8,18),26)
 	caption(passive,"PASSIVE",Rect2(105,6,w-120,20),GOLD,12)
 	caption(passive,unit.passive.title if unit.passive else "Empty",Rect2(105,26,w-120,28),PAPER,16)

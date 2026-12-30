@@ -119,7 +119,7 @@ func change_equipment(id: String, field: String, choice: String) -> String:
 		"weapon":
 			if not build.equip_weapon(choice): return ""
 		"passive":
-			if choice and choice != build.primary.passive.id: return ""
+			if choice and not build.primary.find_passive(choice): return ""
 			hero.passive = choice
 			save()
 			return ""
@@ -277,8 +277,6 @@ func _build_party(fight: EncounterDefinition, saved: Dictionary) -> void:
 		var hero: Dictionary = saved.heroes[id]
 		var key := setup.formation[i]
 		setup.builds[key] = _build_for(hero)
-		if not hero.passive:
-			setup.passive_slots.erase(key)
 		setup.bars[key].clear()
 		for skill in hero.bar:
 			var binding := setup.acquire(rules[skill])
@@ -286,6 +284,7 @@ func _build_party(fight: EncounterDefinition, saved: Dictionary) -> void:
 			if skill in hero.manual:
 				setup.reserved.append(binding)
 		var unit := setup.combatant(key)
+		unit.passive = setup.builds[key].primary.find_passive(hero.passive)
 		unit.instance_id = StringName(id)
 		unit.title = hero.job if id == HERO else id
 		fight.party.append(unit)
@@ -426,7 +425,7 @@ func valid(d: Dictionary) -> bool:
 		if not h is Dictionary or not _count(h.get("xp")) or h.get("job") not in Region.STARTERS:
 			return false
 		var build := _build_for(h)
-		if not build or not h.get("passive") is String or (h.passive and h.passive != build.primary.passive.id):
+		if not build or not h.get("passive") is String or (h.passive and not build.primary.find_passive(h.passive)):
 			return false
 		if id != HERO and (id not in Region.COMPANIONS or Region.COMPANIONS[id][0] != h.job):
 			return false

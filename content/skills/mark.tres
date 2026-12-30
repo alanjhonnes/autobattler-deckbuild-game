@@ -17,8 +17,18 @@ gain = -0.015
 minimum = 0.7
 integer = false
 
+[sub_resource type="Resource" id="Scale_stacks"]
+script = ExtResource("scaling_type")
+weights = {"Marksmanship":1}
+
+[sub_resource type="Resource" id="Stacks"]
+script = ExtResource("param_type")
+base = 1
+scaling = SubResource("Scale_stacks")
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3")
+stack_count_parameter = SubResource("Stacks")
 status = ExtResource("status_Mark")
 
 [sub_resource type="Resource" id="Parameter_1"]

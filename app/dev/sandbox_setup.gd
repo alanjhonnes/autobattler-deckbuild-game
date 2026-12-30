@@ -34,8 +34,8 @@ func _init() -> void:
 	for weapon in CATALOG.weapons:
 		weapons[String(weapon.id)] = weapon
 	for profession in CATALOG.professions:
-		if profession.passive:
-			passives[String(profession.passive.id)] = profession.passive
+		for passive in profession.passives():
+			if passive: passives[String(passive.id)] = passive
 	for file in ResourceLoader.list_directory("res://content/arenas"):
 		if file.ends_with(".tres"):
 			var level = load("res://content/arenas/"+file)

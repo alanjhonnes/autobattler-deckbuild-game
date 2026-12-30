@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/passive_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/grant_empowerment_effect.gd" id="payload"]
+[ext_resource type="Resource" path="res://content/visuals/hunters_fury.tres" id="visual"]
+[ext_resource type="Resource" path="res://content/statuses/dancing_strike.tres" id="status"]
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 5
+recipient = 0
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
+[resource]
+script = ExtResource("script")
+id = &"stance_dancing"
+title = "Stance Dancing"
+description = "Entering a stance grants +50% damage to your next attack skill. Does not stack."
+visual = ExtResource("visual")
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

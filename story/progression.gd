@@ -8,9 +8,10 @@ const TIERS := [
 	{"name":"Master","gold":400,"level":1,"quest":"keep"}
 ]
 const ADVANCED := ["heavy_blow","keen_strike","brace","venom_dart","replenishing_strike","life_flask",
-	"lacerate","ignite","blinding_shot","frostbolt"]
+	"lacerate","ignite","blinding_shot","frostbolt","apply_bandage"]
 const EXPERT := ["berserkers_fury","hunters_fury","divine_protection","iron_resolve",
-	"arcane_acceleration","dark_focus","lions_fortitude","arcane_renewal"]
+	"arcane_acceleration","dark_focus","gladiators_defense","battle_rage","flurry",
+	"tigers_reflexes","monkeys_agility","endure_pain","lions_fortitude","arcane_renewal"]
 const MASTER_RULE = preload("res://content/ai/charged_attack.tres")
 
 static func tier(key: String) -> Dictionary:

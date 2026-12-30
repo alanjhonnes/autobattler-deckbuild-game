@@ -32,8 +32,8 @@ func base_value(key: CombatStat.Type) -> float:
 		Stat.ATTACK_SPEED: return unit.attack_speed
 		Stat.CAST_SPEED: return unit.cast_speed
 		Stat.ARMOR: return unit.armor
-		Stat.BLOCK_CHANCE: return 0.0
-		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE: return 1.0
+		Stat.BLOCK_CHANCE, Stat.ATTACK_BLOCK_CHANCE: return 0.0
+		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE, Stat.DAMAGE_TAKEN: return 1.0
 		Stat.MAX_HEALTH: return unit.max_health
 		Stat.MAX_ENERGY: return unit.max_energy
 		Stat.MAX_ADRENALINE: return unit.max_adrenaline
@@ -52,6 +52,7 @@ func status_changed(data: StatusDefinition, previous: StatusDefinition = null) -
 	if previous and previous != data: _evict(previous)
 
 func _evict(data: StatusDefinition) -> void:
+	if data.block_from_potency: _cache.erase(Stat.BLOCK_CHANCE)
 	for key in data.modifiers: _cache.erase(key)
 	for entry in data.stat_modifiers: _cache.erase(entry.stat)
 
@@ -84,6 +85,8 @@ func _resolve(key: CombatStat.Type, flat: float, ticks_ahead: int, trace: Varian
 			if ticks_ahead > 0 and status.timed and status.remaining <= ticks_ahead: continue
 			# Original status dictionaries store flat additions in the stat's own units.
 			var addition := float(status.definition.modifiers.get(key, 0.0))
+			if key == Stat.BLOCK_CHANCE and status.definition.block_from_potency:
+				addition += status.potency / 100.0
 			flat += addition
 			if trace != null and addition != 0:
 				trace.sources.append({"id": status.definition.id, "operation": Modifier.Operation.FLAT, "value": addition, "priority": 0})

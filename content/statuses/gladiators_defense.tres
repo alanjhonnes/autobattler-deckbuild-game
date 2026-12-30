@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="script"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="effect"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="payload"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="param"]
+
+[sub_resource type="Resource" id="Amount"]
+script = ExtResource("param")
+base = 15
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount_parameter = SubResource("Amount")
+
+[sub_resource type="Resource" id="Trigger"]
+script = ExtResource("rule")
+key = &"amount"
+trigger = 14
+side = 1
+recipient = 1
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("effect")]([SubResource("Payload")])
+
+[resource]
+script = ExtResource("script")
+id = &"gladiators_defense"
+title = "Gladiator's Defense"
+description = "On blocking a weapon attack, deal 15 damage to the attacker, ignoring armor and Guard."
+category = 4
+stacking = 1
+duration = 6.0
+report_expiry = true
+prominent = true
+modifiers = {12: 0.5}
+reactions = Array[ExtResource("rule")]([SubResource("Trigger")])

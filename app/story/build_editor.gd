@@ -260,19 +260,19 @@ func _equipped() -> void:
 		style(btn,false,slot==PASSIVE or (key!="" and picked==key))
 		_wire(btn,key,slot)
 		if key:
-			var entry = build.primary.passive if slot==PASSIVE else game.rules[key].skill
+			var entry = build.primary.find_passive(key) if slot==PASSIVE else game.rules[key].skill
 			btn.accessibility_name = entry.title
 			Inspect.bind(btn,_details(key))
 			_icon(btn,entry.visual,Vector2(27,23),.9)
 		elif slot==PASSIVE: btn.tooltip_text = "Passive"
 	equipped = _scroll(center,Rect2(10,94,538,443))
 	var list := equipped.get_child(0)
-	if hero.passive: _passive_card(list,PASSIVE)
+	if hero.passive: _passive_card(list,PASSIVE,build.primary.find_passive(hero.passive))
 	for i in hero.bar.size(): _skill_card(list,hero.bar[i],i)
 
 func _details(key: String) -> Dictionary:
-	if key==build.primary.passive.id:
-		var passive := build.primary.passive
+	if build.primary.find_passive(key):
+		var passive := build.primary.find_passive(key)
 		return {"title":passive.title,"kind":build.primary.title+" · Passive","body":passive.describe(),"icon":passive.visual}
 	var unit := build.configure(game.templates[hero.job])
 	var hero_title: String = hero.job if id==Campaign.HERO else id
@@ -296,8 +296,7 @@ func _compare(refund: String) -> void:
 		label.text = result.text
 		label.add_theme_color_override("font_color",ROSE if result.change<0 else MINT if result.change>0 else MUTED)
 
-func _passive_card(list: Node, slot: int) -> void:
-	var passive := build.primary.passive
+func _passive_card(list: Node, slot: int, passive: ProfessionDefinition.Passive) -> void:
 	var key := String(passive.id)
 	var card := _card(list,key,slot,true)
 	_icon(card,passive.visual,Vector2(25,25))
@@ -454,9 +453,11 @@ func _library() -> void:
 	library = _scroll(side,Rect2(10,84,336,412))
 	var list := library.get_child(0)
 	var total := 0
-	if not hero.passive and quick in [0,2,3] and _matches_passive():
-		_passive_card(list,POOL)
-		total += 1
+	if quick in [0,2,3]:
+		for passive in build.primary.passives():
+			if passive.id != hero.passive and _matches_passive(passive):
+				_passive_card(list,POOL,passive)
+				total += 1
 	if quick!=2:
 		for key in game.data.learned:
 			if key in hero.bar or not game.eligible(build,key): continue
@@ -475,8 +476,8 @@ func _filter(index: int) -> void:
 	picked = ""
 	_refresh()
 
-func _matches_passive() -> bool:
-	return filters.is_empty() or (filters.size()==1 and filters.has("name") and build.primary.passive.title.containsn(filters.name))
+func _matches_passive(passive: ProfessionDefinition.Passive) -> bool:
+	return filters.is_empty() or (filters.size()==1 and filters.has("name") and passive.title.containsn(filters.name))
 
 func _matches(info: Preview) -> bool:
 	var skill := info.skill
@@ -559,14 +560,14 @@ func _drag(_pos: Vector2, btn: Button, key: String) -> Variant:
 	var ghost := PanelContainer.new()
 	ghost.add_theme_stylebox_override("panel",frame(DEEP,GOLD))
 	var title := Label.new()
-	title.text = "  %s  " % (build.primary.passive.title if key==build.primary.passive.id else game.rules[key].skill.title)
+	title.text = "  %s  " % (build.primary.find_passive(key).title if build.primary.find_passive(key) else game.rules[key].skill.title)
 	ghost.add_child(title)
 	btn.set_drag_preview(ghost)
 	return key
 
 func _can_drop(_pos: Vector2, data: Variant, slot: int) -> bool:
 	if not data is String or not data: return false
-	if data==build.primary.passive.id:
+	if build.primary.find_passive(data):
 		return slot==PASSIVE or (slot==POOL and hero.passive==data)
 	if slot==POOL: return data in hero.bar
 	return slot>=0 and data in game.data.learned and game.eligible(build,data)
@@ -576,7 +577,7 @@ func _drop(_pos: Vector2, data: Variant, slot: int) -> void:
 
 func _move(key: String, slot: int) -> void:
 	if not _can_drop(Vector2.ZERO,key,slot): return
-	if key==build.primary.passive.id:
+	if build.primary.find_passive(key):
 		game.change_equipment(id,"passive","" if slot==POOL else key)
 	elif slot==POOL:
 		game.toggle(id,key)

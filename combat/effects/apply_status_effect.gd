@@ -113,6 +113,8 @@ func formula_text() -> String:
 func describe() -> String:
 	var seconds := lifetime() if lifetime() >= 0 else status.duration
 	var time := String.num(seconds,2).trim_suffix(".0")
+	if status.category == StatusDefinition.Category.BUFF and status.description and not strength():
+		return "%s for %ss. %s" % [status.title, time, status.description]
 	if status.stuns: return "Stun for %ss" % time + formula_text()
 	var label := status.title if (stack_count == 1 and not stack_count_parameter.scaling) or stack_count_parameter.formula else "%d × %s" % [stack_count,status.title]
 	var modifiers := status.multiplier_summary(1)

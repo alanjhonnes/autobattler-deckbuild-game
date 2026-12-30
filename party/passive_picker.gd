@@ -13,6 +13,8 @@ func _init(setup: Setup, hero: String, changed: Callable) -> void:
 		passive = setup.builds[hero].primary.passive
 	for title in setup.passive_labels(hero):
 		add_icon_item(Inspect.Content.SkillStats.texture("Passive"),title)
+	for i in range(1, options.size()):
+		get_popup().set_item_tooltip(i, setup.passive_for_copy(options[i]).describe())
 	select(options.find(setup.passive_slots.get(hero, "")))
 	Inspect.hint(self, passive.title, passive.describe())
 	item_selected.connect(func(index: int):

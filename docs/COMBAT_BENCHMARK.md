@@ -10,7 +10,26 @@ Run from the repository root with Godot 4.8 stable.
 godot --headless --path . --script tools/combat_benchmark.gd -- --verify
 ```
 
-The [benchmark](../tools/combat_benchmark.gd) runs two warmups and seven measured trials for each case. A separate untimed trial collects operation counts and checks a signature of ordered events and final state. The optional `--verify` flag returns a failure exit code on any mismatch with the P2 baseline. Changes to the fixtures or game content can change signatures. Investigate the first changed outcome before updating them.
+The [benchmark](../tools/combat_benchmark.gd) runs two warmups and seven measured trials for each case. A separate untimed trial collects operation counts and checks a signature of ordered events and final state. The optional `--verify` flag returns a failure exit code on any mismatch with the stored signatures. Changes to the fixtures or game content can change signatures. Investigate the first changed outcome before updating them.
+
+## Reactive combat and status policies
+
+The current suite verifies 14 traces. The normal encounter now uses the shared Poison rate of 2 damage per second. Restoring Venom Strike's former rate of 3 in an isolated run reproduced the historical signature. The seven other original signatures are unchanged. The six additional signatures were captured before splitting EffectContext into resolvers. All 14 matched after extraction.
+
+These are median times from one headless Godot 4.8 invocation after extraction on the reference machine. Each case measures the entire operation except for merges and rotation, which report time per application across 128 applications. Timings vary with machine load. Use the trace signatures for correctness.
+
+| Case | Work measured | Indexed candidates | Median |
+| --- | --- | ---: | ---: |
+| `listeners` | One damage event, 512 independent healing reactions | 512 | 32.87 ms |
+| `nested` | 32 retaliations, each triggering a heal on the attacker | 64 | 4.47 ms |
+| `end_payloads` | 128 stacks expiring together, each healing on its own departure | 0 | 14.06 ms |
+| `merges` | Add Potency on a single Burn | 0 | 72.68 µs |
+| `rotation` | Refresh Oldest on 32 full Burn slots | 0 | 86.20 µs |
+| `reactive_multi` | 12 strikes with 32 healing listeners and a Poison application per strike | 384 | 23.40 ms |
+
+The expiry case previously visited 8,128 sibling candidates and sorted 127 times. The dispatcher already captures each departing rule directly. Omitting self-only rules from the shared index reduced that to zero sibling visits and one sort. The median fell from 89.55 ms to 14.06 ms with the same events and final state. The 512-listener and reactive strike cases still exceed 16.67 ms for one tick, even without rendering.
+
+## Historical indexing comparison
 
 The reference machine ran Windows on an Intel Core i7-10750H with Godot 4.8 stable in headless mode. The baseline is the P2 working tree with the benchmark and counters added, before indexing or new policies. One baseline invocation and three final invocations used the same fixtures. All eight signatures matched in every final run.
 
