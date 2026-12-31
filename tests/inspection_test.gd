@@ -81,7 +81,7 @@ func run():
 	ranger.adjust("Wilderness Survival",1)
 	ranger.adjust("Wilderness Survival",1)
 	var dart = content.describe(ranger.tuned(rule.skill),ranger.configure(editor.setup.roster.Ranger),rule,false)
-	check(dart.body.contains("12 damage") and dart.glossary.contains("2 damage per second"),"poison uses tuned effect")
+	check(dart.body.contains("12 damage") and dart.glossary.contains("10 damage per second"),"poison uses tuned effect")
 	var skill = editor.get_node("Library/Skills/Skill_fireball")
 	await hover(skill)
 	check(tips.shown.get("title") == "Fireball","hover skill")

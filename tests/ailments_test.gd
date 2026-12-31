@@ -2,6 +2,7 @@ extends RefCounted
 
 const Catalog = preload("res://content/catalog.tres")
 const Stat = CombatStat.Type
+const MARK = preload("res://content/statuses/mark.tres")
 const BLEED = preload("res://content/statuses/bleed.tres")
 const BURN = preload("res://content/statuses/burn.tres")
 const BLIND = preload("res://content/statuses/blind.tres")
@@ -16,10 +17,13 @@ func run(t) -> bool:
 		t.check(rule in Catalog.collectibles and rule in Catalog.reserve,rule.skill.title + " available")
 		for manual in [false,true]:
 			_test_skill(t,rule,manual)
-	for data in [BLEED,BURN,BLIND,FREEZE]:
+	for data in [BLEED,BURN,BLIND,FREEZE,MARK]:
 		_test_stacks(t,data)
+	_test_mark(t)
 	_test_scaling(t)
+	_test_enemy_poison_cooldowns(t)
 	_test_rates(t)
+	_test_combined_ticks(t)
 	_test_damage(t)
 	_test_speed(t)
 	_test_misses(t)
@@ -72,6 +76,28 @@ func _test_stacks(t, data: StatusDefinition) -> void:
 	t.check(not unit.has_status(data.id),"last stack expires")
 
 
+func _test_mark(t) -> void:
+	var skill := preload("res://content/skills/mark.tres").prepared({"Marksmanship":20})
+	var sim: BattleSimulation = t.duel(skill)
+	var target := sim.state.units[1]
+	var ctx := EffectContext.new(0,sim.state.units[0],target,skill,sim.events)
+	skill.effects[0].resolve(ctx)
+	t.check(target.status_index.count(MARK.id) == 3 and MARK.modifier_summary(3) == "+30% damage taken","Marksmanship adds independent Marks")
+	t.check(ctx.hit(20,0,&"").amount == 26,"additive Mark damage")
+	ctx.cleanse(1)
+	var before := target.health
+	ctx.indirect_damage(20)
+	t.check(before - target.health == 24,"cleansing one Mark reduces indirect damage")
+	ctx.cleanse(1)
+	ctx.heal(10)
+	t.check(target.health == before - 14,"Mark leaves healing unchanged")
+	before = target.health
+	ctx.poison(2,5)
+	sim.advance(5)
+	t.check(before - target.health == 11,"small Poison ticks accumulate fractional Mark damage")
+	t.check(ctx.hit(20,0,&"").amount == 20,"Mark expires after five seconds")
+
+
 func _test_scaling(t) -> void:
 	var lacerate := LACERATE.duplicate(true) as SkillDefinition
 	lacerate.tune({"Strength":10,"Tactics":5})
@@ -85,6 +111,19 @@ func _test_scaling(t) -> void:
 		t.check(tuned.effects[0].hit.amount == 20 and tuned.effects[0].on_hit[0].stack_count == 2,"hit and stacks scale for " + skill.title)
 
 
+func _test_enemy_poison_cooldowns(t) -> void:
+	for skill in [preload("res://content/skills/bite.tres"), preload("res://content/skills/venom_strike.tres")]:
+		var sim: BattleSimulation = t.duel(skill)
+		var enemy := sim.state.units[1]
+		var slot := enemy.loadout.get_slot(0)
+		t.check(sim.start(enemy,slot,sim.state.units[0]),skill.title + " available immediately")
+		while enemy.action: sim.step()
+		sim.advance(5)
+		t.check(not sim.state.units[0].has_status(&"Poison") and slot.remaining == BattleState.ticks(3),skill.title + " still cooling down after Poison expires")
+		sim.advance(3)
+		t.check(slot.is_ready(),skill.title + " ready after eight seconds")
+
+
 func _test_rates(t) -> void:
 	for skill in [preload("res://content/skills/bite.tres"), preload("res://content/skills/venom_strike.tres"),
 			preload("res://content/skills/venom_dart.tres"), LACERATE, IGNITE]:
@@ -93,7 +132,7 @@ func _test_rates(t) -> void:
 		var ctx := EffectContext.new(0,sim.state.units[0],target,skill,sim.events)
 		var effect := skill.effects[0].on_hit[0].duplicate(true) as DamageOverTimeEffect
 		var seconds := 10 if skill == LACERATE else (3 if skill == IGNITE else 5)
-		var total := 60 if skill == LACERATE else (42 if skill == IGNITE else 10)
+		var total := 60 if skill == LACERATE else (42 if skill == IGNITE else 50)
 		effect.resolve(ctx)
 		t.check(target.statuses.size() == 1 and target.statuses[0].remaining == seconds * BattleState.HZ,skill.title + " inherits duration")
 		sim.advance(seconds)
@@ -103,6 +142,34 @@ func _test_rates(t) -> void:
 		effect.resolve(ctx)
 		sim.advance(1)
 		t.check(target.health == target.max_health - total - 2 * effect.strength() and target.statuses.is_empty(),skill.title + " two short stacks")
+
+
+func _test_combined_ticks(t) -> void:
+	var sim: BattleSimulation = t.duel(IGNITE)
+	var target := sim.state.units[1]
+	target.apply_status(MARK,0)
+	target.apply_status(BLEED,0,6,2)
+	target.apply_status(BURN,0,14,1)
+	sim.advance(0.5)
+	target.apply_status(BLEED,0,6,2)
+	sim.advance(0.5)
+	var ticks := sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE)
+	t.check(ticks.size() == 2 and ticks[0].status_id == BLEED.id and ticks[0].amount == 13 and ticks[1].status_id == BURN.id and ticks[1].amount == 15,"one rounded hit per ailment, including staggered stacks")
+	sim.advance(1.5)
+	ticks = sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE)
+	t.check(ticks.size() == 3 and ticks[2].amount == 13 and not target.has_status(BLEED.id),"no extra tick on staggered expiry")
+
+	sim = BattleSimulation.new(t.ENCOUNTER,t.Passive.new())
+	target = sim.state.units[3]
+	target.apply_status(BLEED,0,6,1)
+	target.apply_status(BLEED,1,12,1)
+	sim.advance(1)
+	ticks = sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE and e.status_id == BLEED.id)
+	t.check(ticks.size() == 1 and ticks[0].amount == 18 and ticks[0].actor_id == 0,"shared tick across sources")
+	if ticks.is_empty(): return
+	var meter := preload("res://combat/simulation/battle_metrics.gd").new(3)
+	meter.record(ticks[0])
+	t.check(meter.team.damage == 18 and meter.heroes[0].damage == 6 and meter.heroes[1].damage == 12,"combined damage credited proportionally")
 
 
 func _test_damage(t) -> void:

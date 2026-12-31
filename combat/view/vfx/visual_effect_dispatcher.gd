@@ -97,6 +97,13 @@ func dispatch(event: BattleEvent, field) -> void:
 				field.contact(event,cue.visual,cue.unit(event,cue.anchor),cue.unit(event,cue.source),BattleState.ticks(cue.delay))
 	if replaced or not event.applied or event.missed: return
 	match event.kind:
+		BattleEvent.APPLY_STACK:
+			# Prominent standalone applications get one impact per activation.
+			var status: StatusDefinition = statuses.get(event.status_id)
+			if not status or not status.prominent: return
+			var key := [event.activation_id,event.actor_id,event.target_id,event.status_id]
+			if _contacts.has(key): return
+			_contacts[key] = true
 		BattleEvent.PERIODIC_DAMAGE:
 			var key := [event.target_id,event.status_id if event.status_id else event.skill_id]
 			if _contacts.has(key): return

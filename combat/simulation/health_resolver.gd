@@ -70,7 +70,7 @@ static func _incoming(ctx: EffectContext, amount: int, stack: StatusInstance = n
 	if amount <= 0: return 0
 	var scaled := amount * ctx.target().stats.get_value(CombatStat.Type.DAMAGE_TAKEN)
 	if not stack: return roundi(scaled)
-	# Carry fractional damage between ticks so even 2/s Poison benefits.
+	# Carry fractional damage between ticks so small ticks benefit.
 	scaled += stack.damage_remainder
 	var rounded := roundi(scaled)
 	stack.damage_remainder = scaled - rounded
@@ -89,8 +89,9 @@ static func indirect_damage(ctx: EffectContext, amount: int) -> void:
 	_damage_events(ctx,change)
 	_finish_loss(ctx,change)
 
-static func periodic_hit(ctx: EffectContext, status: StatusInstance, amount := -1) -> void:
+static func periodic_hit(ctx: EffectContext, status: StatusInstance, amount := -1, weights: Dictionary[int, int] = {}) -> void:
 	var event := ctx.record_periodic(status,BattleEvent.PERIODIC_DAMAGE)
+	event.periodic_weights = weights
 	# The last tick can remove the status before the view consumes this event.
 	event.status_icon = status.definition.icon
 	event.status_tint = status.definition.tint

@@ -33,9 +33,14 @@ script = ExtResource("hit_group")
 hit = SubResource("Hit")
 on_hit = Array[ExtResource("2")]([SubResource("Poison")])
 
+[sub_resource type="Resource" id="Cooldown"]
+script = ExtResource("param_type")
+base = 8
+
 [resource]
 script = ExtResource("1")
 id = &"venom_strike"
+cooldown_parameter = SubResource("Cooldown")
 title = "Venom Strike"
 visual = ExtResource("visual")
 effects = Array[ExtResource("2")]([SubResource("HitGroup")])

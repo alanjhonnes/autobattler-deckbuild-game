@@ -12,8 +12,8 @@
 script = ExtResource("1")
 id = &"burrowers"
 title = "Burrower swarm"
-scouting = "Three burrowers bite the front
-every 1.3s and stack Poison.
+scouting = "Three bites stack Poison up front.
+Toxic Bite has an 8s cooldown.
 Try Sweep, Brace and Purify."
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
 enemies = Array[ExtResource("2")]([ExtResource("burrower"), ExtResource("burrower"), ExtResource("burrower")])

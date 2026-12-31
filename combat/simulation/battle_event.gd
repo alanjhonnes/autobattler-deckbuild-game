@@ -56,6 +56,8 @@ var mitigations: Array[Dictionary] = []
 var skill: String
 var kind: StringName
 var amount := 0
+# Raw shares for a combined periodic hit, before rounding and the HP cap.
+var periodic_weights: Dictionary[int, int] = {}
 var bonus := 0
 var manual := false
 var guard_used := false

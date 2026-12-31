@@ -45,7 +45,7 @@ func run(t) -> bool:
 	duel.advance(0.5)
 	ctx.poison(2, 1)
 	duel.advance(0.5)
-	t.check(ally.health == hp - 3 and ally.has_status(&"Aegis"), "poison bypasses protection")
+	t.check(ally.health == hp - 5 and ally.has_status(&"Aegis"), "staggered Poison joins the next tick through protection")
 	duel.advance(0.5)
 	t.check(ally.health == hp - 5 and ally.in_category(StatusDefinition.Category.AILMENT).size() == 1 and not ally.has_status(&"Aegis"), "independent expiry")
 	duel.advance(0.5)

@@ -28,7 +28,9 @@ func record(event: BattleEvent) -> void:
 	var target := _hero(event.target_id)
 	match event.kind:
 		BattleEvent.HIT, BattleEvent.PERIODIC_DAMAGE, BattleEvent.INDIRECT_DAMAGE:
-			if actor and not target:
+			if not target and event.periodic_weights.size() > 1:
+				_record_periodic(event)
+			elif actor and not target:
 				actor.damage += event.amount
 				team.damage += event.amount
 			if target:
@@ -51,6 +53,23 @@ func record(event: BattleEvent) -> void:
 			if actor and not target:
 				actor.interrupts += 1
 				team.interrupts += 1
+
+
+func _record_periodic(event: BattleEvent) -> void:
+	# Round cumulative shares so credited damage always sums to actual HP lost.
+	var total := 0
+	for weight in event.periodic_weights.values(): total += weight
+	if total <= 0: return
+	var running := 0
+	var credited := 0
+	for id in event.periodic_weights:
+		running += event.periodic_weights[id]
+		var through := roundi(float(event.amount) * running / total)
+		var hero := _hero(id)
+		if hero:
+			hero.damage += through - credited
+			team.damage += through - credited
+		credited = through
 
 
 func _hero(id: int) -> Totals:

@@ -201,7 +201,7 @@ func _events(t) -> void:
 	foe.apply_status(F.Poison,0,3,4)
 	foe.apply_status(F.Poison,0,3,4)
 	sim.advance(1)
-	t.check(ticks.activations == 2 and loss.activations == 2 and foe.health == 144,"separate periodic events")
+	t.check(ticks.activations == 1 and loss.activations == 1 and foe.health == 144,"one combined periodic event")
 	foe.health = 2
 	sim.advance(1)
 	t.check(kills.activations == 1 and sim.state.outcome == "Victory","periodic kill credit")
@@ -646,14 +646,14 @@ func _checkpoint_guards(t) -> void:
 	var catalog := preload("res://content/catalog.tres").duplicate() as ContentCatalog
 	var sim: BattleSimulation = t.duel(Basic)
 	var hero := sim.state.units[0]
-	for data in [F.Poison,F.Burn,F.Bleed,F.Freeze,preload("res://content/statuses/blind.tres"),preload("res://content/statuses/withering_hex.tres")]:
+	for data in [F.Poison,F.Burn,F.Bleed,F.Freeze,preload("res://content/statuses/blind.tres"),preload("res://content/statuses/mark.tres"),preload("res://content/statuses/withering_hex.tres")]:
 		var timed := StatusInstance.new(data,0,1,0.5,1).snapshot("hero")
 		t.check(BattleState.valid_statuses({"hero":[timed]},catalog,["hero"]),data.title + " accepts a positive duration override")
 		timed.duration = 0
 		timed.remaining = 0
 		t.check(not BattleState.valid_statuses({"hero":[timed]},catalog,["hero"]),data.title + " rejects a permanent checkpoint")
 		t.check(not hero.apply_status(data,0,1,0).applied,data.title + " cannot create an unrestorable timer")
-	for data in [preload("res://content/statuses/mark.tres"),preload("res://content/statuses/guard.tres")]:
+	for data in [preload("res://content/statuses/guard.tres")]:
 		var untimed := hero.apply_status(data,0,1).instance.snapshot("hero")
 		t.check(untimed.duration == 0 and BattleState.valid_statuses({"hero":[untimed]},catalog,["hero"]),data.title + " retains its untimed default")
 	var stun := StatusDefinition.flag(&"timed_stun")

@@ -21,7 +21,7 @@ id = &"mark_and_execute"
 title = "Hollow Crossing"
 scouting = "Nightfall hits the front for {charge}.
 Interrupt its 4.5s wind-up.
-Venom Strike inflicts Poison."
+Venom Strike poisons (8s cooldown)."
 scouting_parameters = Array[ExtResource("scout_type")]([SubResource("Scouting")])
 party = Array[ExtResource("2")]([ExtResource("warrior"), ExtResource("ranger"), ExtResource("cleric")])
 enemies = Array[ExtResource("2")]([ExtResource("warden")])

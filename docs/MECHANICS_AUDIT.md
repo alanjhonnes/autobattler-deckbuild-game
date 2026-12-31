@@ -97,7 +97,7 @@ Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon ac
 | Lion's Fortitude | Warrior; self | Instant | 3A | 10 / 0 | Heal 30 (Strength) |
 | Disrupting Shot | Ranger + bow; one foe | W / 1.6 | 9E | 8 / 0.45 | Interrupt only, no damage; Wilderness Survival reduces cooldown |
 | Blinding Shot | Ranger, one foe | Cast 0.5 | 6E | 4 / 0.35 | 10 damage (Marksmanship) plus Blind for 5s on hit |
-| Venom Dart | Ranger; one foe | Cast 0.5 | 6E | 5 / 0.35 | 12 damage (Marksmanship); on landed hit against surviving target add Poison 3/s for 4s (Wilderness Survival) |
+| Venom Dart | Ranger; one foe | Cast 0.5 | 6E | 5 / 0.35 | 12 damage (Marksmanship); on landed hit against surviving target add Poison 10/s for 5s (Wilderness Survival scales stacks) |
 | Life Flask | Ranger; self | Instant | 5E | 12 / 0 | Heal total 40 over 8 one-second ticks (Wilderness Survival) |
 | Heal | Cleric; one ally | Cast 0.65 | 9E | 3 / 0.3 | Restore 30 HP (Devotion) |
 | Purify | Cleric; one ally | Cast 0.35 | 6E | 4 / 0.3 | Remove up to 2 newest ailment stacks (Protection) |
@@ -116,8 +116,8 @@ Notation: E = energy, A = adrenaline; W = equipped weapon attack time. Weapon ac
 | Withering Hex | Warlock; one foe | Cast 0.7 | 8E | 6 / 0.35 | Refreshing curse, 5 damage/s for 5s (Hexes); Disruption reduces cooldown |
 | Life Drain | Warlock; one foe | Cast 1 | 10E | 5 / 0.35 | 24 damage (Hexes); heal self for rounded 50% of actual HP damage; Disruption reduces cooldown |
 | Strike (`raid`) | Unrestricted; used by enemies; one foe | W | — | 0 / 0 | Damage from raw attack stat |
-| Toxic Bite | Unrestricted; used by enemies; one foe | W | — | 0 / 0 | Raw attack damage; on landed hit against surviving target add Poison 2/s for 4s |
-| Venom Strike | Unrestricted; used by enemies; one foe | W | — | 0 / 0 | 100% weapon damage; on landed hit against surviving target add Poison 3/s for 5s |
+| Toxic Bite | Unrestricted; used by enemies; one foe | W | — | 8 / 0 | Raw attack damage; on landed hit against surviving target add Poison 10/s for 5s |
+| Venom Strike | Unrestricted; used by enemies; one foe | W | — | 8 / 0 | 100% weapon damage; on landed hit against surviving target add Poison 10/s for 5s |
 | Nightfall (`charged_attack`) | Unrestricted; used by enemies; one foe | Cast 4.5 | 14E | 9.5 / 1.25 | 55 damage |
 | Barrage | Unrestricted; used by enemies; all rear foes | Cast 4 | — | 9 / 1 | 48 damage per rear target |
 
@@ -231,7 +231,7 @@ Source: [AI presets](../content/ai/), [priority evaluation](../combat/ai/priorit
 | Burn | Ailment / independent stacks | 2s | 7 damage each second before scaling |
 | Blind | Ailment / independent stacks | 5s | Multiply chance to hit by 0.75 per stack before checking block |
 | Freeze | Ailment / independent stacks | 5s | Multiply attack and cast speed by 0.8 per stack at activation |
-| Poison | Ailment / independent stacks | Effect supplies 4s or 5s | Each stack ticks independently once per second |
+| Poison | Ailment / independent stacks | 5s by default | 10 damage per second per stack, combined into one tick per target |
 | Withering Hex | Curse / refresh | 5s | One instance; repeated application replaces potency/source and refreshes remaining time |
 | Life Flask | Buff / refresh | 8s | Total healing split across one-second ticks using cumulative rounding |
 | Arcane Renewal | Buff / refresh | 8s | Healing hook after successful energy-cost action resolution |
@@ -265,7 +265,7 @@ All five enemy templates inherit 50 max energy, 2 energy/s, 3 max adrenaline, an
 | Bombardier | 245 | 19 | 2.1s | Strike | Barrage |
 | Hollow Warden | 460 | 16 | 1.85s | Venom Strike (100% weapon damage) | Nightfall |
 
-Adventure enemy HP multiplier is `1 + 0.05 × (level − 1)`. Damage multiplier is `lerp(0.48, 0.65, clamp((level − 3)/4, 0, 1)) × (1 + 0.1 × (level − 1))`. It scales raw attack, fixed direct-damage amounts, and poison/curse damage-per-second. This does not increase enemy energy, speed, healing, protection, conditional damage bonuses, or skill timings. Practice routes can keep unscaled enemy templates.
+Adventure enemy HP multiplier is `1 + 0.05 × (level − 1)`. Damage multiplier is `lerp(0.48, 0.65, clamp((level − 3)/4, 0, 1)) × (1 + 0.1 × (level − 1))`. It scales raw attack, fixed direct-damage amounts, Poison stack count, and curse damage per second. This does not increase enemy energy, speed, healing, protection, conditional damage bonuses, or skill timings. Practice routes can keep unscaled enemy templates.
 
 Expedition uses a separate generator. Let `scale = (1 + 0.14 × threat_tier + 0.09 × difficulty)`, multiplied by 1.25 for local corruption, and by 1.3 for a regional guardian under Ancient Power. HP is `round(base_HP × scale × (1 + 0.09 × tier))`, with base HP 50 for opening guards, 105 ordinary, 135 elite, 310 guardian, or 440 final leader. It doubles generated HP while party level is at most 3. Weapon damage scales by `scale` with minimum 1 and a 0.65 multiplier for leaders; fixed damage/periodic effects scale by `scale × 0.65` on leaders or `scale × 0.75` otherwise. Local corruption multiplies attack speed by 1.15. Enemy level is metadata here; generation uses tier/difficulty and does not apply the Adventure level formula. Region/role add collectible skills to enemy bars, including support spells; units without a primary bypass profession requirements in action validation.
 

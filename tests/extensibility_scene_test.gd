@@ -55,7 +55,7 @@ func _run() -> void:
 	check(icons[1].visual.icon == &"skull" and icons[1].stacks == 2, "poison shares one symbol across sources")
 	check(icons[1].fraction == 0.5, "stack countdown tracks next expiry")
 	check(icons[2].fraction == 0.25, "duration override sets the full perimeter")
-	check(icons[3].fraction == 0 and icons[3].visible, "untimed mark has no countdown")
+	check(icons[3].fraction == 1 and icons[3].visible, "Mark starts with a full countdown")
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/status-proof.png")

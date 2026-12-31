@@ -14,7 +14,7 @@ The [benchmark](../tools/combat_benchmark.gd) runs two warmups and seven measure
 
 ## Reactive combat and status policies
 
-The current suite verifies 14 traces. The normal encounter now uses the shared Poison rate of 2 damage per second. Restoring Venom Strike's former rate of 3 in an isolated run reproduced the historical signature. The seven other original signatures are unchanged. The six additional signatures were captured before splitting EffectContext into resolvers. All 14 matched after extraction.
+The current suite verifies 14 traces. At the time of the resolver extraction, the normal encounter used a shared Poison rate of 2 damage per second. Restoring Venom Strike's former rate of 3 in an isolated run reproduced the historical signature. The seven other original signatures are unchanged. The six additional signatures were captured before splitting EffectContext into resolvers. All 14 matched after extraction.
 
 These are median times from one headless Godot 4.8 invocation after extraction on the reference machine. Each case measures the entire operation except for merges and rotation, which report time per application across 128 applications. Timings vary with machine load. Use the trace signatures for correctness.
 

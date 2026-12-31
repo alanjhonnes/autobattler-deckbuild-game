@@ -102,7 +102,7 @@ func _status_feedback() -> void:
 	view.refresh(scene.battle.events)
 	var stacked: BattleEvent = view.history.back()
 	check(stacked.applied and stacked.amount == 2, "reapplying Mark grants a second stack")
-	check(field.pulses.size() == pulses + 1 and pulses == 1, "each Mark gets a success pulse")
+	check(field.pulses.size() == pulses and pulses == 1, "simultaneous Marks share one impact")
 	ctx.guard(2)
 	ctx.guard(4)
 	view.refresh(scene.battle.events)

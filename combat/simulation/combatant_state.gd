@@ -159,6 +159,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 		result.instance.replenish()
 	else:
 		result.instance = StatusInstance.new(data,source,potency,duration,status_sequence)
+	_join_periodic_timer(result.instance)
 	result.instance.version = _generation
 	statuses.append(result.instance)
 	status_index.update(result.instance,true)
@@ -191,6 +192,7 @@ func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potenc
 		status_sequence += 1
 		stack.order = status_sequence
 		stack.elapsed = 0
+		_join_periodic_timer(stack)
 		statuses.append(stack)
 	stack.definition = data
 	stack.source_id = source
@@ -207,6 +209,17 @@ func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potenc
 	if rotate: status_index.update(stack,true)
 	elif previous != data: _rebuild_index()
 	_stats_changed(data,previous)
+
+func _join_periodic_timer(stack: StatusInstance) -> void:
+	var data := stack.definition
+	if data.category != StatusDefinition.Category.AILMENT or data.stacking != Stacking.INDEPENDENT: return
+	var first := status_index.first(data.id)
+	if not first: return
+	for behavior in data.behaviors:
+		if behavior is PeriodicDamageBehavior:
+			# Only the tick phase is shared. Each application owns its lifetime.
+			stack.elapsed = first.elapsed % behavior.interval_ticks()
+			return
 
 func remove_status(identity: StringName, reason := StatusInstance.EndReason.REMOVED) -> void:
 	for status in status_index.matching(identity): remove_instance(status,reason)

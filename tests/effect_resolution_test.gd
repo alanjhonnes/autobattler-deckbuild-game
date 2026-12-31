@@ -22,7 +22,7 @@ func run(t) -> bool:
 	skill.effects = [hit, heal, poison]
 	skill.tune({&"Strength": 1})
 	t.check(hit.weapon_percent == 137.5 and hit.damage_for(200) == 275, "coefficient retains fractional precision")
-	t.check(heal.amount == 17 and poison.stack_count == 1 and poison.strength() == 2, "integer potency rounds once")
+	t.check(heal.amount == 17 and poison.stack_count == 1 and poison.strength() == 10, "integer potency rounds once")
 	t.check(skill.all_scalings().size() == 3 and skill.scaling_description().contains("137.5%"), "scaling metadata follows tuned values")
 	rule.gain = -1
 	hit.tune({&"Strength": 1})

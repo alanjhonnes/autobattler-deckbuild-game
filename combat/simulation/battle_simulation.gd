@@ -225,10 +225,22 @@ func _finish_defeats(first_event: int) -> void:
 
 func _tick_statuses(unit: CombatantState) -> void:
 	if unit.statuses.is_empty(): return
-	for status in unit.ordered_statuses():
-		if not unit.status_index.contains(status): continue
+	var ordered := unit.ordered_statuses()
+	var groups := {}
+	# Advance the snapshot before reactions so every contributing stack has
+	# spent this tick, including stacks that will expire immediately afterward.
+	for status in ordered:
 		status.elapsed += 1
 		if status.timed: status.remaining -= 1
+		var data := status.definition
+		if data.category != StatusDefinition.Category.AILMENT or data.stacking != StatusDefinition.Stacking.INDEPENDENT: continue
+		for behavior in data.behaviors:
+			if behavior is PeriodicDamageBehavior and behavior.due(status.elapsed):
+				if not groups.has(data.id): groups[data.id] = []
+				groups[data.id].append(status)
+				break
+	for status in ordered:
+		if not unit.status_index.contains(status): continue
 		# Most periodic stacks have no work between scheduled ticks.
 		if not (status.timed and status.remaining <= 0):
 			var behaviors := status.definition.behaviors
@@ -242,7 +254,13 @@ func _tick_statuses(unit: CombatantState) -> void:
 		var context := EffectContext.new(state.tick, source, unit, null, events)
 		for behavior in status.definition.behaviors:
 			if not unit.status_index.contains(status) or status.version != version: break
-			behavior.tick(context, status)
+			if behavior is PeriodicDamageBehavior and groups.has(status.definition.id):
+				var group: Array = groups[status.definition.id]
+				if group.is_empty() or not behavior.due(status.elapsed): continue
+				behavior.tick_group(context,group)
+				group.clear()
+			else:
+				behavior.tick(context, status)
 			if unit.health <= 0:
 				_check_end(unit, status.source_id)
 				return

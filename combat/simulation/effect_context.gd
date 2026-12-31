@@ -165,8 +165,8 @@ func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> Hi
 func indirect_damage(amount: int) -> void:
 	HealthResolver.indirect_damage(self,amount)
 
-func periodic_hit(status: StatusInstance, amount := -1) -> void:
-	HealthResolver.periodic_hit(self,status,amount)
+func periodic_hit(status: StatusInstance, amount := -1, weights: Dictionary[int, int] = {}) -> void:
+	HealthResolver.periodic_hit(self,status,amount,weights)
 
 func heal_actor(amount: int, status: StatusInstance = null) -> void:
 	linked(trigger_result,true).heal(amount,status)

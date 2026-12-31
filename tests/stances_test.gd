@@ -48,7 +48,7 @@ func check_stance(t, hero: String, rank: int) -> void:
 			t.check(context.damage == 13, "weapon multiplier")
 			enemy.apply_status(preload("res://content/statuses/mark.tres"), actor.id)
 			other.definition.effects[0].resolve(context)
-			t.check(context.last_hit.amount == roundi(13 * 3.12 * (1 + rank * 0.1)) + 47, "weapon bonus and rank")
+			t.check(context.last_hit.amount == roundi((roundi(13 * 3.12 * (1 + rank * 0.1)) + 47) * 1.1), "weapon bonus and rank")
 		"Ranger":
 			t.check(is_equal_approx(actor.activation_time(actor.definition.basic_attack), 1.3/1.33), "faster bow")
 		"Paladin":

@@ -188,6 +188,8 @@ func test_route(scene,view) -> void:
 	scene._pause()
 	await capture("route_walk")
 	scene._focus(4)
+	# Carryover is verified above. Make Heal available for the travel-order check.
+	view.state.units[2].loadout.slots[0].remaining = 0
 	scene._request(2,0,0)
 	scene._process(remaining + 0.25)
 	check(view.state.focus_id == 4 and view.state.tick == BattleState.ticks(0.25) and not view.walking,"travel time excluded")
@@ -236,8 +238,9 @@ func test_route(scene,view) -> void:
 	check(scene.route[0].title == "Burrower swarm" and scene.route[1].title == "Shield Wall" and scene.route[2].title == "Hollow Crossing","rotate route")
 	check(scene.route[1].opening_focus == -1 and scene.route[1].party[1].priorities[0].manual_only,"preserve build and clear focus")
 	scene.restart()
+	# A lone wounded Ranger cannot heal between Toxic Bite cooldowns.
 	for i in 3:
-		view.state.units[i].health = 1
+		view.state.units[i].health = 1 if i == 1 else 0
 	scene._process(90)
 	check(view.state.outcome == "Defeat" and scene.stage == 0 and not scene.can_resume(),"defeat stops travel")
 
@@ -422,6 +425,9 @@ func run() -> void:
 			scene._process(0.25)
 			for popup in card.popups:
 				check(popup.born > heal.tick,"only newer effects remain")
+			scene._process(0.2)
+			var poison_numbers: Array = card.popups.filter(func(p): return p.source == &"Poison")
+			check(poison_numbers.size() == 1 and poison_numbers[0].text == "−30","three Burrowers produce one Poison number")
 		scene._focus(4)
 		check(view.state.focus_id == -1,"clear focus")
 		scene._process(90.0)

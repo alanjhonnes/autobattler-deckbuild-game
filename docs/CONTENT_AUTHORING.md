@@ -111,7 +111,7 @@ Weapons and statuses accept `stat_modifiers` entries from `combat/definitions/st
 
 The resolver clamps block chance to 0–1 and rounds capacity to whole units with a minimum of one health and zero for other pools. In combat, increasing capacity leaves current resources unchanged and reducing it discards excess. Treat authored resources as immutable during battle. Applying or removing a status invalidates cached stats. Current actions capture speed at activation. Live previews use current stats and cooldown estimates account for known expirations, assuming no new effects.
 
-The periodic application module defaults to Poison but accepts another StatusDefinition, as Frostbite demonstrates. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
+DamageOverTimeEffect takes a periodic StatusDefinition. Independent stacks of one ailment on a target share a tick schedule across casters. Their combined damage triggers one AILMENT_TICK and one damage event. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
 
 ## AI and targeting
 
@@ -210,7 +210,7 @@ If Hero A’s Burn deals 10 damage per second with 3 seconds left and Hero B app
 
 Accepted repeat applications on a single instance and oldest-stack refreshes emit one `STATUS_APPLIED` with `refreshed = true`. This includes merges already at both caps. They do not end the status. Set `preserve_on_refresh` on rules whose cooldown and use count should survive. Rejected attempts grant no application rewards.
 
-For independent stacks, `at_limit = REJECT` is the default. Set `at_limit = REFRESH_OLDEST` with a positive `max_stacks` to rotate stacks. At the authored limit, the earliest application takes the incoming potency, duration and owner, restarts its periodic schedule and becomes newest. Given A, B, C in order, the first refresh yields B, C, A. The next refresh selects B, and a cleanse immediately after that removes B first. Conversion and duplication always require a free destination slot.
+For independent stacks, `at_limit = REJECT` is the default. Set `at_limit = REFRESH_OLDEST` with a positive `max_stacks` to rotate stacks. At the authored limit, the earliest application takes the incoming potency, duration and owner, joins the remaining stacks’ periodic schedule for ailments and becomes newest. Given A, B, C in order, the first refresh yields B, C, A. The next refresh selects B, and a cleanse immediately after that removes B first. Conversion and duplication always require a free destination slot.
 
 #### Stack limits and expiry
 
