@@ -7,6 +7,7 @@ const HealthResolver = preload("res://combat/simulation/health_resolver.gd")
 
 var damage := 0
 var last_hit: HitResult
+var last_health_event: BattleEvent
 ## Captured only for dynamic on-hit branches, scoped to one hit and recipient.
 var strike_values := {}
 
@@ -167,7 +168,10 @@ func periodic_hit(status: StatusInstance, amount := -1, weights: Dictionary[int,
 	HealthResolver.periodic_hit(self,status,amount,weights)
 
 func heal_actor(amount: int, status: StatusInstance = null) -> void:
-	linked(trigger_result,true).heal(amount,status)
+	var recipient := linked(trigger_result,true)
+	recipient.heal(amount,status)
+	# A multi-target attack can return health from a secondary victim.
+	if recipient.last_health_event: recipient.last_health_event.transfer_source = _target.id
 
 func restore_energy(amount: int) -> void:
 	_actor.energy = clampf(_actor.energy + amount, 0, _actor.max_energy)

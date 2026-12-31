@@ -137,9 +137,13 @@ func contact(event: BattleEvent, style: SkillVisual, anchor: int, source: int, d
 	p.foot = cards[anchor].anchor
 	p.point = cards[anchor].actor.chest()
 	p.tip = cards[anchor].actor.weapon_tip()
+	p.grip = cards[anchor].actor.weapon_grip()
+	for id in event.contributors:
+		if id >= 0 and id < cards.size(): p.targets.append(cards[id].actor.chest())
 	p.source = cards[source].actor.chest() if source >= 0 and source < cards.size() else p.point
 	p.target = cards[event.target_id].actor.chest() if event.target_id >= 0 else p.point
 	p.original = cards[event.anchor_id].actor.chest() if event.anchor_id >= 0 else p.target
+	if event.transfer_source >= 0: p.source = cards[event.transfer_source].actor.chest()
 	p.duration = 28 if event.bonus or event.kind != BattleEvent.HIT else 19
 	if style and style.impact:
 		p.colors(style)
@@ -301,6 +305,8 @@ func _aura(card: Control, stack: StatusInstance, style: SkillVisual) -> void:
 	ctx.foot = card.actor.position
 	ctx.point = card.actor.chest()
 	ctx.tip = card.actor.weapon_tip()
+	ctx.grip = card.actor.weapon_grip()
+	ctx.strength = clampf(card.actor.swing,0,1)
 	ctx.target = ctx.point
 	ctx.original = ctx.point
 	ctx.source = cards[stack.source_id].actor.chest() if stack.source_id >= 0 else ctx.point
@@ -338,6 +344,7 @@ func _charge(unit: CombatantState) -> void:
 	elif cards[unit.id].actor.weapon and cards[unit.id].actor.weapon.shape == WeaponDefinition.Shape.BOW:
 		cards[unit.id].actor.draw_bow = smoothstep(0,.75,c.progress)
 	c.tip = cards[unit.id].actor.weapon_tip()
+	c.grip = cards[unit.id].actor.weapon_grip()
 	c.point = c.tip
 	for id in action.target_ids:
 		if state.units[id].health <= 0:

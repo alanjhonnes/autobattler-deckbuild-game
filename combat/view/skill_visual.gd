@@ -9,6 +9,8 @@ extends Resource
 @export var projectile: ProjectileProfile
 @export var impact: VisualPhase
 @export var persistent: VisualPhase
+## Allow this status to show its own weapon-triggered damage and minor stack applications.
+@export var on_hit_feedback := false
 @export var cast_audio := false
 @export var icon: StringName = &"sword"
 
@@ -19,7 +21,7 @@ const AUDIO := [&"",&"frost",&"fire",&"shadow",&"ward",&"cast",&"heavy",&"bow",&
 
 func valid_style() -> bool:
 	if not Vector4(tint.r,tint.g,tint.b,tint.a).is_finite(): return false
-	if icon not in ICONS or audio_family not in AUDIO or not is_finite(power) or power < 0: return false
+	if (icon not in ICONS and not preload("res://combat/view/vfx/insignia.gd").PATHS.has(icon)) or audio_family not in AUDIO or not is_finite(power) or power < 0: return false
 	if casting is ProjectileProfile or impact is ProjectileProfile or persistent is ProjectileProfile: return false
 	for phase: VisualPhase in [casting,projectile,impact,persistent]:
 		if phase and not phase.valid(): return false

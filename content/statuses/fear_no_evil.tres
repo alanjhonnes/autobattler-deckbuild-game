@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/fear_no_evil.tres" id="art"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r0"]
 
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
@@ -23,6 +24,9 @@ value_parameter = SubResource("Scaled0")
 
 [resource]
 script = ExtResource("r0")
+visual = ExtResource("art")
+icon = &"dawn"
+tint = Color(1.0, 0.8275, 0.349, 1)
 id = &"fear_no_evil"
 title = "Fear No Evil!"
 duration = 5

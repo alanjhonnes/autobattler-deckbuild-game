@@ -61,6 +61,9 @@ func _pose(pose: Transform2D) -> void:
 	draw_set_transform_matrix(REFLECTION * pose if reflecting else pose)
 
 
+func weapon_grip() -> Vector2:
+	return position + (_body()*GRIP)*scale
+
 func weapon_tip() -> Vector2:
 	var tip := weapon.tip if weapon else Vector2(19,-34)
 	if weapon and weapon.shape == WeaponDefinition.Shape.BOW:

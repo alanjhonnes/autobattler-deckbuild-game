@@ -167,7 +167,19 @@ func _check_impact(lab, skill: SkillDefinition) -> void:
 	if skill.follows_weapon:
 		check(primary == lab.state.units[0].definition.equipment.visual.impact,"Equipped weapon for "+skill.title)
 	else:
-		check(primary == load("res://content/vfx/impact/%s.tres"%skill.id),"Dedicated profile for "+skill.title)
+		# These older abilities intentionally share another ability's presentation.
+		const SHARED := {
+			&"apply_bandage":&"life_flask", &"endure_pain":&"lions_fortitude",
+			&"battle_rage":&"berserkers_fury", &"flurry":&"berserkers_fury",
+			&"gladiators_defense":&"iron_resolve", &"monkeys_agility":&"hunters_fury",
+			&"tigers_reflexes":&"hunters_fury"
+		}
+		check(primary == load("res://content/vfx/impact/%s.tres"%SHARED.get(skill.id,skill.id)),"Expected impact for "+skill.title)
+	if skill.id == &"fear_no_evil":
+		var cleanses := 0
+		for pulse in lab.field.pulses:
+			if pulse.event.kind == BattleEvent.CLEANSE and pulse.profile != primary: cleanses += 1
+		check(cleanses > 0,"cleanse has its own chain-breaking cue")
 	if skill.id in [&"life_drain",&"replenishing_strike"]:
 		var recovery := "drain_recovery" if skill.id == &"life_drain" else "replenishing_strike"
 		var cue := load("res://content/vfx/impact/%s.tres"%recovery)

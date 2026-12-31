@@ -23,6 +23,7 @@ var point := Vector2.ZERO
 var source := Vector2.ZERO
 var target := Vector2.ZERO
 var original := Vector2.ZERO
+var grip := Vector2.ZERO
 var tip := Vector2.ZERO
 var targets: Array[Vector2] = []
 var progress := 0.0
@@ -67,6 +68,7 @@ func reset() -> void:
 	source = Vector2.ZERO
 	target = Vector2.ZERO
 	original = Vector2.ZERO
+	grip = Vector2.ZERO
 	tip = Vector2.ZERO
 
 func colors(data: SkillVisual) -> void:

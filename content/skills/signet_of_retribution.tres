@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r0"]
 [ext_resource type="Resource" path="res://content/professions/paladin.tres" id="r2"]
-[ext_resource type="Resource" path="res://content/visuals/hammerfall.tres" id="r3"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_retribution.tres" id="r3"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r4"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r5"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r6"]

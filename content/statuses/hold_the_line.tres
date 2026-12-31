@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/hold_the_line.tres" id="art"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r0"]
 
 [ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
@@ -23,6 +24,9 @@ value_parameter = SubResource("Scaled0")
 
 [resource]
 script = ExtResource("r0")
+visual = ExtResource("art")
+icon = &"rampart"
+tint = Color(0.5373, 0.8118, 1.0, 1)
 id = &"hold_the_line"
 title = "Hold the Line!"
 duration = 5

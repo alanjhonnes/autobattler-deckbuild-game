@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="part"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="art"]
+[ext_resource type="Resource" path="res://content/vfx/impact/apply_poison.tres" id="impact"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("art")
+key = &"vial"
+symbol = &"vial"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("phase")
+seconds = 1.6
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("style")
+motif = &"weapon_vial"
+icon = &"vial"
+tint = Color(0.5843, 0.851, 0.2627, 1)
+audio_family = &"bow"
+on_hit_feedback = true
+cast_audio = true
+casting = ExtResource("impact")
+impact = ExtResource("impact")
+persistent = SubResource("Active")

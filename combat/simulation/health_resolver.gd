@@ -11,6 +11,7 @@ static func heal(ctx: EffectContext, amount: float, status: StatusInstance = nul
 	var action := ctx.direct_action()
 	if action: action.result.heal(ctx.target().id,restored)
 	var event := ctx.record(BattleEvent.HEAL)
+	ctx.last_health_event = event
 	event.amount = restored
 	if status:
 		event.origin = BattleEvent.Origin.STATUS
@@ -26,10 +27,12 @@ static func heal(ctx: EffectContext, amount: float, status: StatusInstance = nul
 
 static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringName, dynamic := false) -> HitResult:
 	var result := HitResult.new()
+	var modifier_id: StringName
 	result.prior_counts = ctx.target().status_index.counts()
 	if ctx.direct_action() and GameplayTag.ATTACK in ctx.tags() and GameplayTag.BASIC not in ctx.tags():
 		for stack in ctx.actor().status_index.attack_modifiers:
 			if stack.definition.attack_condition.matches(ctx.actor(),ctx.target(),ctx):
+				modifier_id = stack.definition.id
 				var factor: float = 1.0 + stack.definition.attack_bonus
 				base *= factor
 				bonus *= factor
@@ -61,6 +64,8 @@ static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringNa
 	result.amount = change.amount
 	result.lethal = change.lethal()
 	event.capture_hit(result)
+	ctx.last_health_event = event
+	if result.landed: event.attack_modifier = modifier_id
 	var action := ctx.direct_action()
 	if action: action.result.hit(ctx.target().id,result)
 	ctx.damage += result.amount

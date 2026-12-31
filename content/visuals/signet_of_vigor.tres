@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/signet_of_vigor.tres" id="impact"]
+
+[resource]
+script = ExtResource("style")
+motif = &"signet_lion"
+icon = &"lion"
+tint = Color(1.0, 0.6392, 0.3059, 1)
+audio_family = &"heavy"
+cast_audio = true
+casting = ExtResource("impact")
+impact = ExtResource("impact")

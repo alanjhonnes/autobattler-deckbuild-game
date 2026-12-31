@@ -97,10 +97,13 @@ func apply_stacks(context: EffectContext, replacing: StatusInstance = null) -> v
 		seconds = duration_parameter.evaluate(context,seconds if seconds >= 0 else status.duration)
 		if seconds <= 0: return
 	var amount := application_amount(context)
+	var first: BattleEvent
 	for i in stacks:
 		if not context.participants_alive(): break
 		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,replacing,status_types if override_types else -1)
 		if not result.applied: break
+		if not first: first = result.event
+		first.stacks_applied += 1
 
 
 func application_amount(context: EffectContext) -> float:

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/sharpen_blade.tres" id="art"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r2"]
@@ -32,6 +33,9 @@ effects = Array[ExtResource("r2")]([SubResource("s1")])
 
 [resource]
 script = ExtResource("r4")
+visual = ExtResource("art")
+icon = &"hone"
+tint = Color(0.8392, 0.9294, 1.0, 1)
 id = &"sharpen_blade"
 title = "Sharpen Blade"
 duration = 18

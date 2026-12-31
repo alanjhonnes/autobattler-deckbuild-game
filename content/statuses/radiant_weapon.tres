@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/radiant_weapon.tres" id="art"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r2"]
@@ -32,6 +33,9 @@ effects = Array[ExtResource("r2")]([SubResource("s1")])
 
 [resource]
 script = ExtResource("r4")
+visual = ExtResource("art")
+icon = &"sunblade"
+tint = Color(1.0, 0.9059, 0.5294, 1)
 id = &"radiant_weapon"
 title = "Radiant Weapon"
 duration = 15

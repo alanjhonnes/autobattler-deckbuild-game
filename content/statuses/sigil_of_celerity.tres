@@ -1,5 +1,7 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/sigil_of_celerity.tres" id="art"]
+[ext_resource type="Resource" path="res://content/vfx/sigil_of_celerity_overlay.tres" id="overlay"]
 [ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
 
@@ -25,6 +27,10 @@ percent_parameter = SubResource("Scaled0")
 
 [resource]
 script = ExtResource("r1")
+visual = ExtResource("art")
+icon = &"hourglass"
+tint = Color(0.3451, 0.9098, 1.0, 1)
+empowered_visual = ExtResource("overlay")
 id = &"sigil_of_celerity"
 title = "Sigil of Celerity"
 duration = 15

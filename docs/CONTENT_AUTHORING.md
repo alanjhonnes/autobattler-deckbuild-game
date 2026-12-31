@@ -164,6 +164,17 @@ To make a new projectile skill, create a SkillVisual and assign the [fire circle
 - Event cues may select a caster, target, original target, granter or reaction owner. All matching cues run in order. Choose event, activation, recipient per activation, status application or recipient per tick for repetition. Conditions are combined with AND. Disable `replace_default` to layer a visual over the usual effect. [Replenishing Strike](../content/visuals/replenishing_strike.tres) uses a separate caster heal while retaining weapon contact. [Focused Casting](../app/dev/examples/focused_casting.tres) gives its grant a persistent visual, consumption and expiry cues, and a separate [overlay](../content/vfx/empowered.tres) for the action that spends it.
 - Test a phase in **Tools → VFX & Game Feel**. Select a skill or preset near the bottom, open **Diagnostics** to isolate a component or switch layers, then pause, step or jump to contact. Simulation mode supplies real prerequisites. Single and triple modes permit unrestricted art checks.
 
+### Skill emblems and persistent effects
+
+Use the same symbol from [Insignia](../combat/view/vfx/insignia.gd) for the skill icon, status badge and effect component. Keep each primary impact under `content/vfx/impact/<skill_id>.tres`. Assign the visual to the skill and its lasting status so loading an active effect restores its appearance even when the original caster is absent.
+
+- Shouts draw one wave at the speaker and a crest per recipient. Attach a separate cleanse cue for chains, as in [Fear No Evil!](../content/visuals/fear_no_evil.tres).
+- Signets draw an engraved medallion during activation. The resolution event records contributor IDs, actual new stacks or the healing condition so later animation frames use the original outcome.
+- Weapon effects use the current grip and tip. Physical coatings sit inside the magical outlines. Enable `on_hit_feedback` on the status visual to show indirect damage and non-prominent ailment applications. Budget decorative particles with `canvas.reserve()`.
+- Sigils use separate orbit lanes on a shared clock. Set the same lane on the persistent glyph and its [empowered overlay](../content/vfx/sigil_of_celerity_overlay.tres). The number of dots follows the live use count. Consumed overlays travel with the matching activation through casting, flight and impact.
+
+Run the `skill_visuals` simulation suite for event snapshots and overlay routing. Run `tests/visual_runtime_test.gd` with rendering enabled to exercise active layers, charge consumption and projectile overlays.
+
 FormationProfile stores party ranks and the currently supported spacing/depth presets. Combat targeting ranks are independent of scenery placement. The game still supports its existing party and encounter sizes.
 
 To add a drawing primitive, subclass [VisualComponent](../combat/view/vfx/visual_component.gd), implement `paint` and validate its exported fields. Keep playback data in VisualEffectContext. Use the canvas particle allowance for decorative loops. See [SparkEffect](../combat/view/vfx/spark_effect.gd).

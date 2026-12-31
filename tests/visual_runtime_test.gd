@@ -158,6 +158,58 @@ func _dispatch(lab) -> void:
 	field.react(passive)
 	check(field.pulses.back().style == extra.visual,"Passive profile wins over identical skill ID")
 
+const Passive = preload("res://tests/run_tests.gd").Passive
+const Base = preload("res://tests/combat_mechanics_test.gd")
+
+func _stacked_visuals(view) -> void:
+	var sim := Base.new()._fight(self,[preload("res://content/skills/sigil_of_amplification.tres"),
+		preload("res://content/skills/sigil_of_celerity.tres"),preload("res://content/skills/fireball.tres")])
+	var hero := sim.state.units[0]
+	var field = view.get_node("Field")
+	view.bind(sim.state)
+	for i in 2: sim.start(hero,hero.loadout.slots[i],hero)
+	view.refresh(sim.events,false)
+	check(field.persistent.size() == 2 and field.persistent[1].uses == 2,"two separate orbits and initial charges")
+	await process_frame
+	sim.start(hero,hero.loadout.slots[2],sim.state.units[1])
+	var due := hero.action.due
+	sim.step()
+	view.refresh(sim.events,false)
+	check(field.persistent.size() == 1 and field.persistent[0].uses == 1,"one Celerity pip after spending both Sigils")
+	check(field.charges.size() == 1 and field.charges[0].overlays.size() == 2,"both cast overlays")
+	await process_frame
+	while sim.state.tick < due-1: sim.step()
+	view.refresh(sim.events,false)
+	check(field.shots.size() == 1 and field.shots[0].overlays.size() == 2,"both projectile overlays")
+	await process_frame
+	sim.step()
+	view.refresh(sim.events,false)
+	check(field.pulses.any(func(p): return p.event.kind == BattleEvent.HIT and p.overlays.size() == 2),"both impact overlays")
+	await process_frame
+	sim = Base.new()._fight(self,[preload("res://content/skills/apply_poison.tres"),
+		preload("res://content/skills/flame_weapon.tres"),preload("res://content/skills/blinding_shot.tres")])
+	hero = sim.state.units[0]
+	view.bind(sim.state)
+	for i in 2:
+		sim.start(hero,hero.loadout.slots[i],hero)
+		sim.advance(.75)
+		view.refresh(sim.events,false)
+		await process_frame
+		sim.advance(.85)
+		view.refresh(sim.events,false)
+	check(field.persistent.size() == 2 and field.persistent[0].grip != field.persistent[0].tip,"two independently anchored weapon layers")
+	sim.start(hero,hero.loadout.slots[2],sim.state.units[1])
+	sim.advance(.6)
+	view.refresh(sim.events,false)
+	for key in [&"apply_poison",&"flame_weapon"]:
+		check(field.pulses.any(func(p): return p.event.emitter_id == key and p.profile != null),"render hit payload "+str(key))
+	await process_frame
+	hero.remove_status(&"apply_poison")
+	sim.step()
+	view.refresh(sim.events,false)
+	check(field.persistent.size() == 1 and field.persistent[0].style.icon == &"brand","removing the coating leaves the Imbuement")
+	await process_frame
+
 func _run() -> void:
 	_resources()
 	_pools()
@@ -230,6 +282,7 @@ func _run() -> void:
 	lab.scenario.select(0)
 	lab._play()
 	check(lab.field.dispatcher.empowered.is_empty() and lab.field.persistent.is_empty(),"Restart discards overlays")
+	await _stacked_visuals(lab.view)
 	lab.view.feedback.stop_combat()
 	lab.queue_free()
 	await process_frame

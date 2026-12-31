@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/flame_weapon.tres" id="art"]
 [ext_resource type="Resource" path="res://content/statuses/burn.tres" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r2"]
@@ -47,6 +48,9 @@ effects = Array[ExtResource("r3")]([SubResource("s2")])
 
 [resource]
 script = ExtResource("r5")
+visual = ExtResource("art")
+icon = &"brand"
+tint = Color(1.0, 0.4588, 0.1686, 1)
 id = &"flame_weapon"
 title = "Flame Weapon"
 duration = 15

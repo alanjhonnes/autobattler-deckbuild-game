@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/aim_for_the_eyes.tres" id="art"]
 [ext_resource type="Resource" path="res://content/statuses/blind.tres" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r1"]
 
@@ -31,6 +32,9 @@ value = SubResource("BlindStacks")
 
 [resource]
 script = ExtResource("r1")
+visual = ExtResource("art")
+icon = &"keen_eye"
+tint = Color(1.0, 0.7137, 0.2, 1)
 id = &"aim_for_the_eyes"
 title = "Aim for the Eyes!"
 duration = 5

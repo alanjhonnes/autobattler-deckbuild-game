@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="part"]
+[ext_resource type="Script" path="res://combat/view/vfx/sigil_art.gd" id="art"]
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="plain"]
+[ext_resource type="Resource" path="res://content/vfx/impact/sigil_of_amplification.tres" id="impact"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("art")
+key = &"prism"
+symbol = &"prism"
+lane = 1
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("phase")
+seconds = 1.6
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("style")
+motif = &"sigil_prism"
+icon = &"prism"
+tint = Color(1.0, 0.3922, 0.8588, 1)
+audio_family = &"cast"
+casting = ExtResource("plain")
+impact = ExtResource("impact")
+persistent = SubResource("Active")

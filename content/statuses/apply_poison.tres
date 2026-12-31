@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/apply_poison.tres" id="art"]
 [ext_resource type="Resource" path="res://content/statuses/poison.tres" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r2"]
@@ -41,6 +42,9 @@ effects = Array[ExtResource("r3")]([SubResource("s2")])
 
 [resource]
 script = ExtResource("r5")
+visual = ExtResource("art")
+icon = &"vial"
+tint = Color(0.5843, 0.851, 0.2627, 1)
 id = &"apply_poison"
 title = "Apply Poison"
 duration = 15

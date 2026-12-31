@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r2"]
 [ext_resource type="Resource" path="res://content/professions/ranger.tres" id="r4"]
-[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="r5"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_the_hunt.tres" id="r5"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r6"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r7"]
 

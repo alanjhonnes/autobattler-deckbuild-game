@@ -45,9 +45,10 @@ func resolve(context: EffectContext) -> void:
 				recipient = context.linked(context.trigger_result)
 				recipient._target = lowest
 			var value := amount_parameter.evaluate(recipient)
-			if bonus_condition and bonus_condition.matches(recipient.actor(),recipient.target(),recipient):
-				value *= bonus_multiplier
+			var boosted := bonus_condition != null and bonus_condition.matches(recipient.actor(),recipient.target(),recipient)
+			if boosted: value *= bonus_multiplier
 			recipient.heal(value,null,amount_formula != null)
+			if boosted and recipient.last_health_event: recipient.last_health_event.boosted_heal = true
 
 
 func scalable_values() -> Array[Value]:

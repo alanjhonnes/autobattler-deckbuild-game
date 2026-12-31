@@ -64,6 +64,7 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 		if result.instance is EmpowermentState:
 			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
 	var event := ctx.record(kind)
+	result.event = event
 	event.status_id = status.id
 	event.status_title = status.title
 	if result.applied:

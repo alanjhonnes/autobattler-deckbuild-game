@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="part"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="art"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("art")
+key = &"holy_edge"
+symbol = &"holy_edge"
+
+[resource]
+script = ExtResource("phase")
+seconds = 0.38
+components = Array[ExtResource("part")]([SubResource("Emblem")])

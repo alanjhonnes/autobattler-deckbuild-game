@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Resource" path="res://content/visuals/vampiric_weapon.tres" id="art"]
 [ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r2"]
@@ -34,6 +35,9 @@ effects = Array[ExtResource("r1")]([SubResource("s0")])
 
 [resource]
 script = ExtResource("r3")
+visual = ExtResource("art")
+icon = &"fangs"
+tint = Color(1.0, 0.2157, 0.3373, 1)
 id = &"vampiric_weapon"
 title = "Vampiric Weapon"
 duration = 15

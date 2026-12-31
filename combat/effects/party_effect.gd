@@ -22,13 +22,22 @@ func resolve(ctx: EffectContext) -> void:
 	var actor := ctx.actor()
 	var total := base_parameter.evaluate_int(ctx)
 	var bonus := per_unit_parameter.evaluate_int(ctx)
+	var contributors := PackedInt32Array()
 	for id in ctx.battle.living(actor.hostile != enemies):
 		var member := ctx.battle.unit(id)
-		if not injured_only or member.health < member.max_health: total += bonus
+		if not injured_only or member.health < member.max_health:
+			contributors.append(id)
+			total += bonus
 	if output == Output.ADRENALINE:
 		actor.adrenaline = mini(actor.max_adrenaline, actor.adrenaline + total)
+		# The adrenaline award accompanies the preceding heal in the same resolution.
+		if ctx.last_health_event and ctx.last_health_event.kind == BattleEvent.HEAL:
+			ctx.last_health_event.contributors = contributors
 	else:
-		ctx.after_hit(ctx.hit(total,0,&""))
+		ctx.last_health_event = null
+		var result := ctx.hit(total,0,&"")
+		if ctx.last_health_event: ctx.last_health_event.contributors = contributors
+		ctx.after_hit(result)
 
 func gameplay_tags() -> Array[StringName]:
 	if output == Output.DAMAGE: return [GameplayTag.DAMAGE]

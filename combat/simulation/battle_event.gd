@@ -58,6 +58,12 @@ var kind: StringName
 var amount := 0
 # Raw shares for a combined periodic hit, before rounding and the HP cap.
 var periodic_weights: Dictionary[int, int] = {}
+# Resolution snapshots for presentation. A delayed frame may see different HP or statuses.
+var contributors := PackedInt32Array()
+var stacks_applied := 0
+var boosted_heal := false
+var transfer_source := -1
+var attack_modifier: StringName
 var bonus := 0
 var manual := false
 var guard_used := false

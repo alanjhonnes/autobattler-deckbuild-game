@@ -457,6 +457,8 @@ func _simulate(skill: SkillDefinition, at_impact: bool) -> void:
 	rule.skill = skill
 	unit.priorities = [rule]
 	unit.passive = null
+	# A solo preview may lack capacity bonuses supplied by a normal build.
+	unit.max_adrenaline = maxi(unit.max_adrenaline,skill.adrenaline_cost)
 	encounter.party.append(unit)
 	var dummy := preload("res://content/units/warden.tres")
 	if skill.targets_ally: encounter.party.append(dummy)

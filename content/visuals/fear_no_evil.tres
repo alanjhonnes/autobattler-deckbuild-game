@@ -1,0 +1,45 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="part"]
+[ext_resource type="Script" path="res://combat/view/vfx/shout_art.gd" id="art"]
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="plain"]
+[ext_resource type="Resource" path="res://content/vfx/impact/fear_no_evil.tres" id="impact"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="cue"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("art")
+key = &"dawn"
+symbol = &"dawn"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("phase")
+seconds = 1.6
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[sub_resource type="Resource" id="Break"]
+script = ExtResource("phase")
+seconds = 0.36
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[sub_resource type="Resource" id="Chains"]
+script = ExtResource("style")
+tint = Color(0.86, 0.65, 1, 1)
+impact = SubResource("Break")
+
+[sub_resource type="Resource" id="Release"]
+script = ExtResource("cue")
+event = &"cleanse"
+visual = SubResource("Chains")
+
+[resource]
+script = ExtResource("style")
+motif = &"shout_dawn"
+icon = &"dawn"
+tint = Color(1.0, 0.8275, 0.349, 1)
+audio_family = &"ward"
+casting = ExtResource("plain")
+impact = ExtResource("impact")
+persistent = SubResource("Active")
+cues = Array[ExtResource("cue")]([SubResource("Release")])

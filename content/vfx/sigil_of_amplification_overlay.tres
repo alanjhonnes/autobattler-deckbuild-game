@@ -1,0 +1,33 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="phase"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="part"]
+[ext_resource type="Script" path="res://combat/view/vfx/sigil_art.gd" id="art"]
+[ext_resource type="Script" path="res://combat/view/vfx/projectile_profile.gd" id="path"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("art")
+key = &"prism"
+symbol = &"prism"
+lane = 1
+empowered = true
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("phase")
+seconds = 0.36
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[sub_resource type="Resource" id="Flight"]
+script = ExtResource("path")
+seconds = 0.2
+components = Array[ExtResource("part")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("style")
+motif = &"sigil_prism"
+icon = &"prism"
+tint = Color(1.0, 0.3922, 0.8588, 1)
+casting = SubResource("Impact")
+impact = SubResource("Impact")
+projectile = SubResource("Flight")

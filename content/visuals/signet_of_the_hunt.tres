@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="style"]
+[ext_resource type="Resource" path="res://content/vfx/impact/signet_of_the_hunt.tres" id="impact"]
+
+[resource]
+script = ExtResource("style")
+motif = &"signet_antlers"
+icon = &"antlers"
+tint = Color(0.3216, 0.9451, 0.7529, 1)
+audio_family = &"bow"
+cast_audio = true
+casting = ExtResource("impact")
+impact = ExtResource("impact")

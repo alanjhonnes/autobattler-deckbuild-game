@@ -13,6 +13,10 @@ func _draw() -> void:
 
 func _draw_symbol() -> void:
 	var color := visual.tint
+	const Art = preload("res://combat/view/vfx/insignia.gd")
+	if Art.PATHS.has(visual.icon):
+		Art.draw(self,visual.icon,Vector2.ZERO,16,color)
+		return
 	match visual.icon:
 		&"drop":
 			draw_colored_polygon(PackedVector2Array([Vector2(0,-17),Vector2(10,3),Vector2(-10,3)]),color)
