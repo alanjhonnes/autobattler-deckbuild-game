@@ -98,8 +98,7 @@ func scale_enemy(multiplier: float, scaled: Dictionary) -> void:
 		scaled[effect] = true
 		effect.scale_enemy(multiplier)
 
-func tune(ranks: Dictionary) -> void:
-	var seen := {}
+func tune(ranks: Dictionary, seen := {}) -> void:
 	for value in scalable_values():
 		value.tune(ranks,seen)
 	for effect in all_effects(true):
@@ -109,11 +108,11 @@ func tune(ranks: Dictionary) -> void:
 
 ## Prepare isolated status/passive payloads without walking back through status
 ## references used only as filters. Reuse the same visited set across all rules.
-static func tune_reactions(rules: Array[TriggeredReaction], ranks: Dictionary) -> void:
+static func tune_reactions(rules: Array[TriggeredReaction], ranks: Dictionary, seen := {}) -> void:
 	if ranks.is_empty() or rules.is_empty(): return
 	var graph := SkillDefinition.new()
 	for rule in rules: graph.effects.append_array(rule.effects)
-	graph.tune(ranks)
+	graph.tune(ranks,seen)
 
 
 func scaling_description() -> String:

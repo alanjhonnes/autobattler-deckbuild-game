@@ -13,10 +13,7 @@ enum ScalingMode { RELATIVE, FIXED }
 
 func tune(ranks: Dictionary) -> void:
 	if not scaling: return
-	if scaling_mode == ScalingMode.FIXED:
-		coefficient += scaling.gain * scaling.weighted_rank(ranks)
-	else:
-		coefficient *= scaling.multiplier(ranks)
+	coefficient = scaling.apply(coefficient,ranks,true,scaling_mode == ScalingMode.FIXED)
 
 func valid(event_allowed: bool, caster_only: bool) -> bool:
 	return value and value.valid(not caster_only,event_allowed) and (not caster_only or value.caster) \

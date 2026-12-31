@@ -180,6 +180,8 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				var value = effect.get(key)
 				if not _whole(value):
 					return false
+			var paid = effect.get("paid_through",0)
+			if not _whole(paid) or paid > effect.elapsed + effect.remaining: return false
 			if effect.duration == 0 and definition.requires_timer(): return false
 			var extra = effect.get("extension",0)
 			if not _whole(extra) or extra > 2147483647: return false
@@ -200,10 +202,11 @@ func restore_statuses(saved: Dictionary, catalog: ContentCatalog) -> void:
 	var slots := {}
 	for i in party_size:
 		slots[String(units[i].definition.instance_id)] = i
+	var prepared := {}
 	for hero in slots:
 		var effects: Array[StatusInstance] = []
 		for effect in saved.get(hero,[]):
-			effects.append(StatusInstance.from_snapshot(effect,definitions[effect.id],slots.get(effect.source,-1)))
+			effects.append(StatusInstance.from_snapshot(effect,definitions[effect.id],slots.get(effect.source,-1),prepared))
 		units[slots[hero]].restore_statuses(effects)
 
 

@@ -24,6 +24,7 @@ func run(t) -> bool:
 	_test_enemy_poison_cooldowns(t)
 	_test_rates(t)
 	_test_combined_ticks(t)
+	_test_fractional_expiry(t)
 	_test_damage(t)
 	_test_speed(t)
 	_test_misses(t)
@@ -240,3 +241,52 @@ func _test_misses(t) -> void:
 	target.apply_status(preload("res://content/statuses/divine_protection.tres"),1)
 	t.check(context.hit(10,10,&"Mark").missed and target.has_status(&"Mark"),"miss preserves Mark")
 	t.check(target.block_rng.state == block_state,"miss skips defender block roll")
+
+
+func _test_fractional_expiry(t) -> void:
+	for seconds in [0.25,1.0,1.5,3.95,4.0]:
+		var duel: BattleSimulation = t.duel(IGNITE)
+		var victim := duel.state.units[1]
+		victim.apply_status(BURN,0,8,seconds)
+		duel.advance(seconds)
+		var ticks := duel.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE)
+		t.check(victim.max_health - victim.health == roundi(8 * seconds) and ticks.size() == ceili(seconds),"natural Burn expiration at %s seconds" % seconds)
+	var sim: BattleSimulation = t.duel(IGNITE)
+	var target := sim.state.units[1]
+	target.apply_status(BURN,0,8,1.75)
+	sim.advance(1.5)
+	target.remove_status(BURN.id,StatusInstance.EndReason.CLEANSED)
+	sim.advance(0.5)
+	t.check(target.max_health - target.health == 8,"early cleanse discards unpaid fraction")
+	target.apply_status(BURN,0,1,0.5)
+	target.apply_status(BURN,0,1,0.5)
+	sim.advance(0.5)
+	t.check(target.max_health - target.health == 9,"combine fractional stacks before rounding")
+	target.apply_status(BURN,0,8,0.05)
+	sim.advance(0.05)
+	t.check(sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE).size() == 2,"no zero damage expiry event")
+	var extended := target.apply_status(BURN,0,8,1.25).instance
+	sim.advance(1)
+	var context := EffectContext.new(0,sim.state.units[0],target,IGNITE,sim.events)
+	context.retime(extended,extended.remaining + BattleState.ticks(0.5))
+	sim.advance(0.25)
+	t.check(target.max_health - target.health == 17,"extension postpones final payment")
+	sim.advance(0.5)
+	t.check(target.max_health - target.health == 23,"extended fraction uses the new expiration")
+	for legacy in [false,true]:
+		sim = t.duel(IGNITE)
+		target = sim.state.units[1]
+		target.apply_status(BURN,0,8,2)
+		sim.advance(0.75)
+		var late := target.apply_status(BURN,0,8,1.5).instance
+		sim.advance(0.5)
+		t.check(BURN.behaviors[0].pending_damage(late) == 4,"late join has only a half tick outstanding")
+		var saved := late.snapshot("hero")
+		if legacy: saved.erase("paid_through")
+		var copy := StatusInstance.from_snapshot(saved,BURN,0)
+		t.check(copy.paid_through == late.paid_through,"restore late stack payment phase")
+		target.restore_statuses([copy])
+		sim.advance(0.75)
+		t.check(target.max_health - target.health == 16,"late stack waits for expiry instead of receiving an extra full tick")
+		sim.advance(0.25)
+		t.check(target.max_health - target.health == 20,"restored late stack pays its remaining fraction once")

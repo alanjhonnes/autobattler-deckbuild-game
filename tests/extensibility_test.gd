@@ -179,7 +179,7 @@ func _statuses_and_hits(t) -> void:
 	sim.advance(0.5)
 	t.check(target.health == 148, "periodic interval starts at application")
 	sim.advance(1.5)
-	t.check(target.health == 146 and target.statuses.is_empty(), "fractional-duration status expires without a partial extra tick")
+	t.check(target.health == 145 and target.statuses.is_empty(), "natural expiry pays the last half second of ailment damage")
 	var attack := FROST.duplicate(true) as SkillDefinition
 	attack.timing = SkillDefinition.Timing.INSTANT
 	attack.effects[0].on_hit.append(Recovery.new())

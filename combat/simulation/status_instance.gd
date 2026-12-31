@@ -32,6 +32,8 @@ var carried_types: Array[StringName] = []
 var source_types: Array[StringName] = []
 var potency: int
 var elapsed := 0
+# Position on the shared ailment clock through which damage has been accounted for.
+var paid_through := 0
 var remaining: int
 var duration_ticks: int
 var extension_ticks := 0
@@ -59,17 +61,22 @@ func snapshot(source: String) -> Dictionary:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
 	return {"source_types":Array(source_types,TYPE_STRING,"",null),"carried_types":Array(carried_types,TYPE_STRING,"",null),
 		"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
-		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
+		"potency":potency,"elapsed":elapsed,"paid_through":paid_through,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
-static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
+static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int, prepared := {}) -> StatusInstance:
 	var instance: StatusInstance
 	var ranks: Dictionary = data.get("trigger_ranks",{})
 	if not ranks.is_empty() and status.trigger_ranks.is_empty():
-		status = status.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as StatusDefinition
-		status.trigger_ranks = ranks.duplicate()
-		var seen := {}
-		for binding in status.scalable_values(): binding.tune(ranks,seen)
-		SkillDefinition.tune_reactions(status.reactions,ranks)
+		# Scope the cache to one restore. Only definitions are shared across instances.
+		var key := [status,JSON.stringify(ranks)]
+		if not prepared.has(key):
+			var copy := status.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as StatusDefinition
+			copy.trigger_ranks = ranks.duplicate()
+			var seen := {}
+			for binding in copy.scalable_values(): binding.tune(ranks,seen)
+			SkillDefinition.tune_reactions(copy.reactions,ranks,seen)
+			prepared[key] = copy
+		status = prepared[key]
 	if status is EmpowermentDefinition:
 		instance = EmpowermentState.new(status,source,data.potency,0,data.order)
 		instance.load_bonuses(data)
@@ -85,6 +92,15 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 	instance.source_types.assign(data.get("source_types",[]))
 	instance.carried_types.assign(data.get("carried_types",[]))
 	instance.elapsed = int(data.elapsed)
+	instance.paid_through = int(data.get("paid_through",0))
+	if not data.has("paid_through") and status.category == StatusDefinition.Category.AILMENT:
+		for behavior in status.behaviors:
+			if behavior is PeriodicDamageBehavior:
+				var step: int = behavior.interval_ticks()
+				var phase := posmod(instance.elapsed + int(data.remaining) - int(data.duration) - int(data.get("extension",0)),step)
+				# Old snapshots may already have received a full tick for a partial interval.
+				instance.paid_through = mini(instance.elapsed + int(data.remaining),phase + instance.elapsed - instance.elapsed % step)
+				break
 	instance.duration_ticks = int(data.duration)
 	instance.extension_ticks = int(data.get("extension",0))
 	instance.remaining = int(data.remaining)

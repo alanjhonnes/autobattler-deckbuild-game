@@ -141,7 +141,7 @@ Weapons and statuses accept `stat_modifiers` entries from `combat/definitions/st
 
 The resolver clamps block chance to 0–1 and rounds capacity to whole units with a minimum of one health and zero for other pools. In combat, increasing capacity leaves current resources unchanged and reducing it discards excess. Treat authored resources as immutable during battle. Applying or removing a status invalidates cached stats. Current actions capture speed at activation. Live previews use current stats and cooldown estimates account for known expirations, assuming no new effects.
 
-DamageOverTimeEffect takes a periodic StatusDefinition. Independent stacks of one ailment on a target share a tick schedule across casters. Their combined damage triggers one AILMENT_TICK and one damage event. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
+DamageOverTimeEffect takes a periodic StatusDefinition. Independent stacks of one ailment on a target share a tick schedule across casters. Their combined damage triggers one AILMENT_TICK and one damage event. Natural expiration pays the unpaid fraction of the last interval. For example, 8 damage/s over 1.5 seconds deals 8 damage at one second and 4 at expiry. Cleansing, replacing or spending a stack grants no extra tick. New ticking behavior can extend StatusBehavior. It must expose validation and use EffectContext operations rather than scene nodes.
 
 ## AI and targeting
 
@@ -186,7 +186,7 @@ See the [dynamic skill fixtures and regression tests](../tests/dynamic_skills_te
 
 Create a [CombatValue](../combat/definitions/combat_value.gd) for each input. Choose the target by default or enable `caster`. Read HP, maximum or missing HP, health fraction (0–1), energy, adrenaline, armor, stacks of one status, distinct ailment types, or the shortest or longest remaining time in seconds for a named status. Missing stacks give zero. Paid resources require an action. Event amounts require a compatible reaction.
 
-Attach an [EffectFormula](../combat/definitions/effect_formula.gd) to a supported parameter. Each [FormulaTerm](../combat/definitions/formula_term.gd) references a CombatValue and has a coefficient, operation and optional attribute rule. Relative scaling multiplies the coefficient by the attribute multiplier. Fixed scaling adds gain × weighted rank, even when the coefficient starts at zero. Coefficients keep fractional precision.
+Attach an [EffectFormula](../combat/definitions/effect_formula.gd) to a supported parameter. Each [FormulaTerm](../combat/definitions/formula_term.gd) references a CombatValue and has a coefficient, operation and optional attribute rule. Relative scaling multiplies the coefficient by the attribute multiplier. Fixed scaling adds gain × weighted rank, even when the coefficient starts at zero. A nonzero add_per_step overrides either mode and adds that amount per completed step_ranks interval of weighted rank. Coefficients keep fractional precision.
 
 1. Add all **Add** contributions to the prepared base. For a weapon hit, use the damage derived from the weapon percentage.
 2. Multiply by one plus the sum of **Increase** contributions. Clamp that factor to zero or higher.
@@ -197,6 +197,8 @@ For 10% more damage per Poison stack, set operation to More, coefficient to 0.10
 
 | Parameter | When the game reads it |
 | --- | --- |
+| Party effect base_parameter and per_unit_parameter | Evaluate each formula once against the original target. Add the per-unit result for every eligible member. |
+| RestoreEnergyEffect flat_parameter | Evaluate against the original target before routing energy to the recipient. A formula takes precedence over the adrenaline fallback even when the base is zero. |
 | SkillDefinition energy_cost_parameter, adrenaline_cost_parameter and cast_time_parameter | Use caster values before payment at actual start. A timed cast takes at least one tick. |
 | SkillDefinition cooldown_parameter | Use caster values at completion, cancellation or interruption. Completed actions include refunds and resolution reactions. |
 | MultiHitEffect hit_count_parameter | Once per recipient when the effect starts. Zero skips the strikes. The maximum is 64. |

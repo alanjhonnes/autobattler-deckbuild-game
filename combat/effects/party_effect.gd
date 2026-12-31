@@ -20,10 +20,11 @@ func scalable_values() -> Array[Value]:
 
 func resolve(ctx: EffectContext) -> void:
 	var actor := ctx.actor()
-	var total := base
+	var total := base_parameter.evaluate_int(ctx)
+	var bonus := per_unit_parameter.evaluate_int(ctx)
 	for id in ctx.battle.living(actor.hostile != enemies):
 		var member := ctx.battle.unit(id)
-		if not injured_only or member.health < member.max_health: total += per_unit
+		if not injured_only or member.health < member.max_health: total += bonus
 	if output == Output.ADRENALINE:
 		actor.adrenaline = mini(actor.max_adrenaline, actor.adrenaline + total)
 	else:
@@ -42,4 +43,5 @@ func describe() -> String:
 	var unit := "enemy" if enemies else "party member"
 	if injured_only: unit = "injured " + unit
 	var value := "damage" if output == Output.DAMAGE else "adrenaline"
-	return ("%d %s + " % [base,value] if base else "") + "%d %s per living %s" % [per_unit,value,unit]
+	var initial := "%s%s %s + " % [str(base_parameter.base).trim_suffix(".0"),base_parameter.rule_text(),value] if base or base_parameter.formula else ""
+	return initial + "%s%s %s per living %s" % [str(per_unit_parameter.base).trim_suffix(".0"),per_unit_parameter.rule_text(),value,unit]

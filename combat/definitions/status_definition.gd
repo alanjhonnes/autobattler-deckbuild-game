@@ -152,9 +152,10 @@ func scalable_values() -> Array[Binding]:
 
 func validate() -> PackedStringArray:
 	var errors := Modifier.validate_all(stat_modifiers)
-	errors.append_array(Binding.errors(scalable_values()))
+	var bindings := scalable_values()
+	if bindings: errors.append_array(Binding.errors(bindings))
 	if description_values.has(null): errors.append("Missing description parameter")
-	for binding in scalable_values():
+	for binding in bindings:
 		if binding.parameter.formula: errors.append("Status modifiers only support rank scaling")
 	if exclusive_group == &"stance" or (exclusive_group and stacking == Stacking.INDEPENDENT):
 		errors.append("Invalid exclusive status group")

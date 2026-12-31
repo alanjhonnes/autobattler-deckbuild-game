@@ -235,7 +235,7 @@ func _tick_statuses(unit: CombatantState) -> void:
 		var data := status.definition
 		if data.category != StatusDefinition.Category.AILMENT or data.stacking != StatusDefinition.Stacking.INDEPENDENT: continue
 		for behavior in data.behaviors:
-			if behavior is PeriodicDamageBehavior and behavior.due(status.elapsed):
+			if behavior is PeriodicDamageBehavior and behavior.due(status):
 				if not groups.has(data.id): groups[data.id] = []
 				groups[data.id].append(status)
 				break
@@ -246,7 +246,7 @@ func _tick_statuses(unit: CombatantState) -> void:
 			var behaviors := status.definition.behaviors
 			if behaviors.is_empty(): continue
 			if behaviors.size() == 1 and behaviors[0].get_script() == preload("res://combat/effects/periodic_damage_behavior.gd"):
-				if not (behaviors[0] as PeriodicDamageBehavior).due(status.elapsed): continue
+				if not (behaviors[0] as PeriodicDamageBehavior).due(status): continue
 		# A prior enemy or benched caster has no slot in this encounter.
 		var source := state.units[status.source_id] if status.source_id >= 0 else unit
 		var first_event := events.size()
@@ -256,7 +256,7 @@ func _tick_statuses(unit: CombatantState) -> void:
 			if not unit.status_index.contains(status) or status.version != version: break
 			if behavior is PeriodicDamageBehavior and groups.has(status.definition.id):
 				var group: Array = groups[status.definition.id]
-				if group.is_empty() or not behavior.due(status.elapsed): continue
+				if group.is_empty() or not behavior.due(status): continue
 				behavior.tick_group(context,group)
 				group.clear()
 			else:

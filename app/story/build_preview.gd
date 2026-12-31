@@ -26,12 +26,30 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 	for effect in skill.effects:
 		if effect is HitEffect:
 			recovery.append_array(effect.on_damage_self)
-	var tuned := skill.bindings()
+	var direct := skill.all_effects()
+	var by_effect := {}
+	var indices := {}
+	var successes := {}
 	var index := skill.scalable_values().size()
-	for effect in skill.all_effects():
-		var bindings := effect.scalable_values()
+	var needs_links := false
+	for effect in direct:
+		if effect is ApplyStatusEffect and effect.status and effect.status.description_values:
+			needs_links = true
+		if effect is InterruptActivationEffect:
+			for payload in effect.on_interrupt: successes[payload] = true
+	if needs_links:
+		# Match SkillDefinition.bindings() order, including reaction payloads.
+		var cursor := index
+		for effect in skill.all_effects(true):
+			var bindings := effect.scalable_values()
+			by_effect[effect] = bindings
+			for binding in bindings:
+				if not indices.has(binding.parameter): indices[binding.parameter] = cursor
+				cursor += 1
+	for effect in direct:
+		var bindings: Array[Value] = by_effect[effect] if needs_links else effect.scalable_values()
 		if not effect is HitEffect:
-			var line := effect.describe_for(attack)
+			var line: String = effect.summary() if effect is InterruptActivationEffect else effect.describe_for(attack)
 			if effect in recovery and effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT and not effect.amount_formula:
 				line = "Heal self for %d HP on a damaging hit" % effect.amount
 			if effect is DamageEffect and not effect.amount_formula:
@@ -44,7 +62,7 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 				var detail := status.description_template
 				for i in status.description_values.size():
 					var parameter := status.description_values[i]
-					var value_index := tuned.find_custom(func(v): return v.parameter == parameter)
+					var value_index: int = indices.get(parameter,-1)
 					var text := number(parameter.base)
 					if value_index >= 0: text = tag(value_index,text)
 					detail = detail.replace("{%d}" % i,text)
@@ -63,7 +81,7 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 					var offset := line.find(token)
 					if offset >= 0:
 						line = line.left(offset)+tag(index+i,token)+line.substr(offset+token.length())
-			if line: parts.append(line)
+			if line: parts.append("On success: " + line if successes.has(effect) else line)
 		index += bindings.size()
 	var target := skill.targeting.label(skill.targets_ally)
 	if target: parts.append(target)

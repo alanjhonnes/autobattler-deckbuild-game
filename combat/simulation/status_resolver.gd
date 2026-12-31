@@ -60,6 +60,7 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 			result.instance.extension_ticks = copy.extension_ticks
 			result.instance.remaining = copy.remaining
 			result.instance.elapsed = copy.elapsed
+			result.instance.paid_through = copy.paid_through
 		if result.instance is EmpowermentState:
 			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
 	var event := ctx.record(kind)

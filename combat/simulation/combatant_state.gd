@@ -226,12 +226,14 @@ func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potenc
 func _join_periodic_timer(stack: StatusInstance) -> void:
 	var data := stack.definition
 	if data.category != StatusDefinition.Category.AILMENT or data.stacking != Stacking.INDEPENDENT: return
+	stack.paid_through = 0
 	var first := status_index.first(data.id)
 	if not first: return
 	for behavior in data.behaviors:
 		if behavior is PeriodicDamageBehavior:
 			# Only the tick phase is shared. Each application owns its lifetime.
 			stack.elapsed = first.elapsed % behavior.interval_ticks()
+			stack.paid_through = stack.elapsed
 			return
 
 func remove_status(identity: StringName, reason := StatusInstance.EndReason.REMOVED) -> void:

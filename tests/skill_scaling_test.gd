@@ -51,6 +51,9 @@ func run(t) -> bool:
 		t.check(preview.description.find("{0}") < 0 and "[url=" in preview.description,key + " preview " + preview.description)
 		for i in bindings.size():
 			t.check(is_equal_approx(bindings[i].parameter.base,spec[i+2][0]),key + " base unchanged")
+	_descriptions(t)
+	_restoration(t)
+	_formulas(t)
 	_combat(t)
 	return true
 
@@ -110,3 +113,87 @@ func _combat(t) -> void:
 	sim.start(hero,hero.loadout.slots[0],foe)
 	sim.advance(1.5)
 	t.check(foe.health == 75,"55 damage plus 20 per injured ally")
+
+
+func _descriptions(t) -> void:
+	const Codex = preload("res://app/skill_codex.gd")
+	var disruption := ranked("signet_of_disruption",0)
+	var text := Codex._scaling(disruption)
+	t.check("-0.4s cooldown" in text and "+0.25 energy restored" in text and "+10" not in text,"Codex reports fixed gains and cooldown reduction")
+	text = Codex._scaling(ranked("signet_of_the_hunt",0))
+	t.check("+1 stack " in text and "every 5 ranks" in text,"Codex reports completed steps")
+	t.check("+2.5 percentage points" in Codex._scaling(ranked("sigil_of_celerity",0)),"Codex uses percentage points")
+	var build := preload("res://party/profession_build.gd").new(disruption.profession)
+	build.ranks["Disruption"] = 20
+	var stats := CombatantState.Stats.new(CombatantDefinition.new(),[])
+	var preview := preload("res://app/story/build_preview.gd").new(disruption,build,stats)
+	t.check(preview.description.count("Recover") == 1 and "On success" in preview.description and "]10[/color]" in preview.description,"one linked conditional refund")
+	var flame := ranked("flame_weapon",0)
+	build = preload("res://party/profession_build.gd").new(flame.profession)
+	build.ranks["Fire Mastery"] = 19
+	preview = preload("res://app/story/build_preview.gd").new(flame,build,stats)
+	t.check(preview.description.count("[url=") == 2 and "]3.95[/color]" in preview.description,"nested Burn parameters remain individually linked")
+
+func _restoration(t) -> void:
+	var data := preload("res://content/statuses/hold_the_line.tres").duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as StatusDefinition
+	var heal := HealEffect.new()
+	heal.amount_parameter = data.stat_modifiers[0].value_parameter
+	var rule := TriggeredReaction.new()
+	rule.key = &"shared"
+	rule.trigger = CombatReaction.Hook.STATUS_ENDED
+	rule.effects.append(heal)
+	data.reactions.append(rule)
+	var saved := StatusInstance.new(data,0,0,5,1).snapshot("hero")
+	saved.trigger_ranks = {"Tactics":20}
+	var prepared := {}
+	for i in 3:
+		var stack := StatusInstance.from_snapshot(JSON.parse_string(JSON.stringify(saved)),data,0,prepared)
+		t.check(stack.definition.stat_modifiers[0].value == 60 and stack.triggers[0].rule.effects[0].amount == 60,"shared armor and end heal tuned once on restore")
+		saved = stack.snapshot("hero")
+	var first := StatusInstance.from_snapshot(saved,data,0,prepared)
+	var second := StatusInstance.from_snapshot(saved,data,1,prepared)
+	first.remaining = 1
+	first.triggers[0].activations += 1
+	t.check(first.definition == second.definition and first.remaining != second.remaining and second.triggers[0].activations == 0,"restore cache shares only prepared definitions")
+	saved.trigger_ranks = {"Tactics":5}
+	var other := StatusInstance.from_snapshot(saved,data,0,prepared)
+	t.check(other.definition.stat_modifiers[0].value == 30 and data.stat_modifiers[0].value == 20 and prepared.size() == 2,"cache isolates ranks and leaves original untouched")
+
+func _hp_formula(factor: float) -> EffectFormula:
+	var term := FormulaTerm.new()
+	term.value = CombatValue.new()
+	term.coefficient = factor
+	var result := EffectFormula.new()
+	result.terms.append(term)
+	return result
+
+func _formulas(t) -> void:
+	var scaling := AttributeScaling.new()
+	scaling.weights[&"Valor"] = 1
+	scaling.add_per_step = 0.125
+	scaling.step_ranks = 5
+	for mode in FormulaTerm.ScalingMode.values():
+		var term := _hp_formula(0.25).terms[0]
+		term.scaling = scaling
+		term.scaling_mode = mode
+		term.tune({"Valor":4})
+		t.check(term.coefficient == 0.25,"no premature coefficient step")
+		term.tune({"Valor":10})
+		t.check(term.coefficient == 0.5,"preserve fractional additive coefficient steps")
+	var skill := ranked("signet_of_retribution",0)
+	var party := skill.effects[0]
+	party.base_parameter.formula = _hp_formula(0.1)
+	party.per_unit_parameter.formula = _hp_formula(0.02)
+	var sim := Base.new()._fight(t,[skill])
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	hero.health = 100
+	var ctx := EffectContext.new(0,hero,foe,skill,sim.events)
+	party.resolve(ctx)
+	t.check(foe.health == 150 - (25+15+10+3),"party base and per-member formulas use target HP")
+	var refund := RestoreEnergyEffect.new()
+	refund.to_caster = true
+	refund.flat_parameter.formula = _hp_formula(0.1)
+	hero.energy = 0
+	refund.resolve(ctx)
+	t.check(hero.energy == 9 and foe.energy == foe.max_energy,"formula-only refund evaluates original target and pays caster")

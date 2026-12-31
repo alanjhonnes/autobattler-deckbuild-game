@@ -13,8 +13,11 @@ func resolve(context: EffectContext) -> void:
 		if context.participants_alive() and effect.can_target(context.target()): effect.resolve(context)
 
 
+func summary() -> String:
+	return "Interrupts a charged attack"
+
 func describe() -> String:
-	var text := "Interrupts a charged attack"
+	var text := summary()
 	for payload in on_interrupt:
 		if payload and payload.describe(): text += ". On success: " + payload.describe()
 	return text

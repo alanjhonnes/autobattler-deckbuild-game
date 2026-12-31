@@ -37,6 +37,21 @@ func label() -> String:
 	var suffix: String = ["","% weapon damage","s","%"][unit]
 	return "%s (%s%s)" % [LABELS[role],str(base).trim_suffix(".0"),suffix]
 
+func growth() -> PackedStringArray:
+	var lines := PackedStringArray()
+	if parameter.formula:
+		lines.append(label() + parameter.rule_text())
+		for term in parameter.formula.terms:
+			if term.scaling:
+				lines.append_array(term.scaling.growth("on " + term.describe(),"",term.scaling_mode == FormulaTerm.ScalingMode.FIXED))
+	if rule:
+		var suffix: String = [""," percentage points","s"," percentage points"][unit]
+		var subject := label()
+		if role == Role.STACKS and absf(rule.add_per_step) == 1:
+			subject = subject.replace("stacks","stack")
+		lines.append_array(rule.growth(subject,suffix))
+	return lines
+
 func describe() -> String:
 	match unit:
 		Unit.WEAPON_PERCENT, Unit.PERCENT: return rule.describe(base) + "%"
