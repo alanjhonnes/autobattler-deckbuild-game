@@ -81,8 +81,9 @@ func check_switch(t) -> void:
 	saved.version = 3
 	saved.copies.erase("dark_focus")
 	var restored := Setup.new(t.ENCOUNTER)
-	t.check(restored.restore(saved) and restored.rules.has(&"dark_focus") and restored.bars == setup.bars, "migrate old reserve")
-	t.check(restored.restore(saved, false) and not restored.rules.has(&"dark_focus"), "no free Expedition copies")
+	t.check(not restored.restore(saved),"reject version 3 party")
+	saved.version = Setup.VERSION
+	t.check(restored.restore(saved) and not restored.rules.has(&"dark_focus"),"preserve the saved reserve exactly")
 	setup.set_secondary("Warrior", "")
 	t.check(setup.owner(&"hunters_fury").is_empty() and setup.equip("Ranger", &"hunters_fury"), "transfer stance")
 

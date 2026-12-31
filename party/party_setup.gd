@@ -337,10 +337,10 @@ func serialize() -> Dictionary:
 	return {"version":VERSION, "passives":passive_slots.duplicate(), "copies":identities, "level":level, "professions": choices, "reserved": reserved.duplicate(), "opening_focus": opening_focus, "encounter": String(encounters[encounter_index].id), "formation": formation.duplicate(), "bars": bars.duplicate(true)}
 
 
-func restore(data: Variant, include_reserves := true) -> bool:
+func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("formation") is Array or not data.get("bars") is Dictionary:
 		return false
-	if (data.get("version") != 2 and data.get("version") != 3 and data.get("version") != VERSION) or not data.get("copies") is Dictionary:
+	if data.get("version") != VERSION or not data.get("copies") is Dictionary:
 		return false
 	var next_rules: Dictionary[StringName, SkillRule] = {}
 	var next_copies: Dictionary[StringName, SkillCopy] = {}
@@ -356,18 +356,12 @@ func restore(data: Variant, include_reserves := true) -> bool:
 			return false
 		next_rules[StringName(key)] = preset
 		next_copies[StringName(key)] = SkillCopy.new(StringName(key), preset)
-	if include_reserves and data.version < VERSION:
-		# Existing parties gain the new reserve skills without changing bars.
-		for key in starting_rules:
-			if not next_rules.has(key):
-				next_rules[key] = starting_rules[key]
-				next_copies[key] = SkillCopy.new(key, starting_rules[key])
 	if data.formation.size() != roster.size():
 		return false
-	var saved_level = data.get("level", 1)
+	var saved_level = data.get("level")
 	if typeof(saved_level) not in [TYPE_INT, TYPE_FLOAT] or saved_level < 1 or saved_level > TABLE.max_level or int(saved_level) != saved_level:
 		return false
-	var choices = data.get("professions",{})
+	var choices = data.get("professions")
 	if not choices is Dictionary:
 		return false
 	for key in choices:
@@ -383,7 +377,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 		var choice = choices.get(hero)
 		if not choice is Dictionary:
 			return false
-		var primary = choice.get("primary",String(original[hero].primary.id) if data.version == 2 else null)
+		var primary = choice.get("primary")
 		if not primary is String:
 			return false
 		var base := _template(hero,primary)
@@ -392,7 +386,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 		next_roster[hero] = base
 		var build := Build.new(base.primary, catalog.professions)
 		build.level = int(saved_level)
-		if not build.restore(choices.get(hero,{})):
+		if not build.restore(choice):
 			return false
 		candidates[hero] = build
 		var bar = data.bars.get(hero)
@@ -408,7 +402,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 			next[hero].append(id)
 			seen[id] = true
 	var selected: Dictionary[String, String] = {}
-	var equipped = data.get("passives", {})
+	var equipped = data.get("passives")
 	if not equipped is Dictionary: return false
 	for hero in equipped:
 		if not hero is String or not candidates.has(hero): return false
@@ -417,7 +411,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 		if passive_pool[copy]!=candidates[hero].primary.id: return false
 		selected[hero] = copy
 	var manual: Array[StringName] = []
-	var saved = data.get("reserved", [])
+	var saved = data.get("reserved")
 	if not saved is Array:
 		return false
 	for key in saved:
@@ -429,8 +423,11 @@ func restore(data: Variant, include_reserves := true) -> bool:
 		manual.append(id)
 	var next_encounter := -1
 	for i in encounters.size():
-		if encounters[i].id == data.get("encounter", ""): next_encounter = i
+		if encounters[i].id == data.get("encounter"): next_encounter = i
 	if next_encounter < 0: return false
+	var focus = data.get("opening_focus")
+	if typeof(focus) not in [TYPE_INT,TYPE_FLOAT] or focus != int(focus) or focus < -1 or focus >= encounters[next_encounter].enemies.size():
+		return false
 	level = int(saved_level)
 	roster = next_roster
 	rules = next_rules
@@ -439,10 +436,7 @@ func restore(data: Variant, include_reserves := true) -> bool:
 	passive_slots = selected
 	reserved = manual
 	encounter_index = next_encounter
-	opening_focus = -1
-	var focus = data.get("opening_focus",-1)
-	if typeof(focus) in [TYPE_INT,TYPE_FLOAT] and focus >= 0 and focus < encounters[encounter_index].enemies.size():
-		opening_focus = int(focus)
+	opening_focus = int(focus)
 	formation.assign(data.formation)
 	bars = next
 	return true

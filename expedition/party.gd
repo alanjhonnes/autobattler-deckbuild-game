@@ -80,23 +80,14 @@ func _restore(data: Dictionary, starter_reward: bool, unlocked: Array) -> bool:
 			return false
 	professions.assign(data.classes)
 	setup = _make_setup()
-	var school = data.get("starting_passive","")
-	if not school is String or (school and school not in unlocked):
+	var school = data.get("starting_passive")
+	if not school is String or (school and (school != professions[0] or school not in unlocked)):
 		return false
-	# Older runs could equip a foreign passive under the special "starter" key.
-	# Retire that copy without changing the rest of the saved party.
-	if school and school!=professions[0]:
-		if not data.get("setup") is Dictionary or not data.setup.get("passives") is Dictionary:
-			return false
-		data = data.duplicate(true)
-		var starter := setup.formation[0]
-		if data.setup.passives.get(starter)=="starter":
-			data.setup.passives.erase(starter)
-	elif school:
+	if school:
 		setup.add_starting_passive(school)
 	for i in setup.formation.size():
 		if i > 0 or starter_reward: setup.grant_passive(setup.formation[i])
-	if not setup.restore(data.get("setup"), false) or data.active.size() != mini(ACTIVE_LIMIT,professions.size()):
+	if not setup.restore(data.get("setup")) or data.active.size() != mini(ACTIVE_LIMIT,professions.size()):
 		return false
 	active.clear()
 	for key in data.active:
@@ -126,19 +117,19 @@ func _restore(data: Dictionary, starter_reward: bool, unlocked: Array) -> bool:
 		if not skill or not SkillSlotState.valid_timer(data.timers[key],skill): return false
 	if typeof(data.get("xp")) not in [TYPE_FLOAT,TYPE_INT] or int(data.xp) != data.xp:
 		return false
-	if not data.get("fallen",[]) is Array:
+	if not data.get("fallen") is Array:
 		return false
 	fallen.clear()
-	for key in data.get("fallen",[]):
+	for key in data.fallen:
 		if not key is String or not setup.roster.has(key) or key in fallen:
 			return false
 		fallen.append(key)
-	if not BattleState.valid_statuses(data.get("statuses",{}),CATALOG,setup.formation):
+	if not BattleState.valid_statuses(data.get("statuses"),CATALOG,setup.formation):
 		return false
-	statuses = data.get("statuses",{}).duplicate(true)
+	statuses = data.statuses.duplicate(true)
 	vitals = data.hp
 	timers = data.timers
-	xp = int(data.get("xp",-1))
+	xp = int(data.xp)
 	return xp >= 0 and setup.level == mini(20,1 + xp/100)
 
 func deploy(fight: EncounterDefinition) -> void:

@@ -36,19 +36,7 @@ func load_slot(file: String) -> bool:
 		return true
 	for suffix in ["",".bak"]:
 		var candidate := Store.read(file+suffix)
-		if candidate.get("version") == 1 and candidate.get("heroes") is Dictionary:
-			for hero in candidate.heroes.values():
-				if hero is Dictionary and _count(hero.get("xp")):
-					hero.xp = Progression.convert_legacy(hero.xp)
-			candidate.version = 2
-		if candidate.get("version") == 2 and candidate.get("heroes") is Dictionary:
-			for hero in candidate.heroes.values():
-				if hero is Dictionary and hero.get("job") in templates:
-					_default_loadout(hero)
-			candidate.version = SAVE_VERSION
 		if valid(candidate):
-			candidate.get_or_add("mission","main")
-			candidate.get_or_add("side_wins",[])
 			data = candidate
 			recovered = not suffix.is_empty()
 			return true
@@ -86,8 +74,7 @@ func level(id: String) -> int:
 func _build_for(hero: Dictionary) -> Setup.Build:
 	var build := Setup.Build.new(templates[hero.job].primary)
 	build.level = Progression.level(hero.xp)
-	# Older Story saves never stored ranks. Their full level budget is available.
-	if not build.restore({"attributes":hero.get("attributes",{}),"secondary":hero.get("secondary"),"weapon":hero.get("weapon")}):
+	if not build.restore(hero):
 		return null
 	return build
 
@@ -314,8 +301,8 @@ func prepare(state: BattleState) -> void:
 		unit.energy = saved.energy
 		unit.adrenaline = int(saved.adrenaline)
 		for slot in unit.loadout.slots:
-			slot.work_remaining = saved.timers.get(String(slot.binding_id),0)
-	state.restore_statuses(data.get("statuses",{}),Setup.CATALOG)
+			slot.work_remaining = saved.timers[String(slot.binding_id)]
+	if data.has("statuses"): state.restore_statuses(data.statuses,Setup.CATALOG)
 
 func _carry(state: BattleState) -> void:
 	for i in data.active.size():
@@ -401,9 +388,9 @@ func valid(d: Dictionary) -> bool:
 		return false
 	if d.roster.size() != d.heroes.size():
 		return false
-	if not d.get("mission","main") is String or not d.get("side_wins",[]) is Array:
+	if not d.get("mission") is String or not d.get("side_wins") is Array:
 		return false
-	for win in d.get("side_wins",[]):
+	for win in d.side_wins:
 		if not win is String:
 			return false
 		var parts: PackedStringArray = win.split("/")
@@ -437,13 +424,13 @@ func valid(d: Dictionary) -> bool:
 		for skill in h.manual:
 			if skill not in h.bar:
 				return false
-	if not BattleState.valid_statuses(d.get("statuses",{}),Setup.CATALOG,d.active):
+	if d.has("statuses") and not BattleState.valid_statuses(d.statuses,Setup.CATALOG,d.active):
 		return false
 	if d.site.is_empty():
 		return d.active.is_empty() and d.vitals.is_empty() and d.group.is_empty() and d.wave == 0
 	if not Region.SITES.has(d.site) or d.active.is_empty():
 		return false
-	var mission: String = d.get("mission","main")
+	var mission: String = d.mission
 	if mission not in Region.ENCOUNTERS[d.site]:
 		return false
 	var site := Region.mission(d.site,mission)
@@ -456,5 +443,5 @@ func valid(d: Dictionary) -> bool:
 	if d.wave > 0:
 		var fight := EncounterDefinition.new()
 		_build_party(fight,d)
-		return BattleState.valid_party_resources(fight,Setup.CATALOG,d.get("statuses",{}),d.vitals,"timers",false)
+		return d.has("statuses") and BattleState.valid_party_resources(fight,Setup.CATALOG,d.statuses,d.vitals,"timers",false)
 	return d.vitals.is_empty()

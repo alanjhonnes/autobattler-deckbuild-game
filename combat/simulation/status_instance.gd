@@ -65,7 +65,7 @@ func snapshot(source: String) -> Dictionary:
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int, prepared := {}) -> StatusInstance:
 	var instance: StatusInstance
-	var ranks: Dictionary = data.get("trigger_ranks",{})
+	var ranks: Dictionary = data.trigger_ranks
 	if not ranks.is_empty() and status.trigger_ranks.is_empty():
 		# Scope the cache to one restore. Only definitions are shared across instances.
 		var key := [status,JSON.stringify(ranks)]
@@ -82,27 +82,19 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 		instance.load_bonuses(data)
 	else:
 		instance = StatusInstance.new(status,source,data.potency,0,data.order)
-	instance.binding_id = StringName(data.get("binding",""))
+	instance.binding_id = StringName(data.binding)
 	for trigger in instance.triggers:
-		var values: Array = data.get("triggers",{}).get(String(trigger.rule.key),[0,0])
+		var values: Array = data.triggers[String(trigger.rule.key)]
 		trigger.activations = int(values[0])
 		trigger.remaining = int(values[1])
 	instance.source_hero = data.source
 	instance.skill_id = StringName(data.skill)
-	instance.source_types.assign(data.get("source_types",[]))
-	instance.carried_types.assign(data.get("carried_types",[]))
+	instance.source_types.assign(data.source_types)
+	instance.carried_types.assign(data.carried_types)
 	instance.elapsed = int(data.elapsed)
-	instance.paid_through = int(data.get("paid_through",0))
-	if not data.has("paid_through") and status.category == StatusDefinition.Category.AILMENT:
-		for behavior in status.behaviors:
-			if behavior is PeriodicDamageBehavior:
-				var step: int = behavior.interval_ticks()
-				var phase := posmod(instance.elapsed + int(data.remaining) - int(data.duration) - int(data.get("extension",0)),step)
-				# Old snapshots may already have received a full tick for a partial interval.
-				instance.paid_through = mini(instance.elapsed + int(data.remaining),phase + instance.elapsed - instance.elapsed % step)
-				break
+	instance.paid_through = int(data.paid_through)
 	instance.duration_ticks = int(data.duration)
-	instance.extension_ticks = int(data.get("extension",0))
+	instance.extension_ticks = int(data.extension)
 	instance.remaining = int(data.remaining)
 	instance.timed = instance.duration_ticks > 0
 	return instance

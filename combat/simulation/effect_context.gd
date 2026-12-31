@@ -91,9 +91,7 @@ func advance_other_cooldowns(origin: StatusInstance, seconds: int) -> void:
 	var count := 0
 	for slot in _actor.loadout.slots:
 		if slot.is_ready(): continue
-		if origin.binding_id:
-			if slot.binding_id == origin.binding_id: continue
-		elif slot.definition.id == (origin.skill_id if origin.skill_id else origin.definition.id): continue
+		if slot.binding_id == origin.binding_id: continue
 		slot.advance_cooldown(seconds * BattleState.HZ)
 		count += 1
 	if count:

@@ -48,8 +48,3 @@ static func progress(xp: int) -> String:
 	if current == TABLE.max_level:
 		return "MAX"
 	return "%d / %d XP" % [xp-start_xp(current),needed(current)]
-
-static func convert_legacy(xp: int) -> int:
-	# Version 1 awarded a level every 100 XP. Preserve the fraction already earned.
-	var current := mini(1+floori(xp/100.0),TABLE.max_level)
-	return start_xp(current)+floori((xp%100)*needed(current)/100.0)

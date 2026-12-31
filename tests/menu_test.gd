@@ -195,6 +195,18 @@ func run() -> void:
 	check(reload_scene.setup.serialize() == main.setup.serialize() and reload_scene.speed == 2, "fresh session restored")
 	reload_scene.queue_free()
 	await process_frame
+	const ProfileStore = preload("res://app/save_store.gd")
+	var profile := ProfileStore.read(main.save_path)
+	var incomplete := profile.duplicate(true)
+	incomplete.audio.erase("Music")
+	incomplete.speed = 1
+	check(ProfileStore.write(main.save_path,incomplete),"stage incomplete settings with a current backup")
+	var recovered = load("res://app/main.tscn").instantiate()
+	recovered.save_path = main.save_path
+	root.add_child(recovered)
+	check(recovered.speed == 2 and recovered.setup.serialize() == main.setup.serialize(),"reject missing audio channels and load current backup")
+	recovered.queue_free()
+	check(ProfileStore.write(main.save_path,profile,false),"restore valid primary settings")
 	var saved = JSON.parse_string(JSON.stringify(main.setup.serialize()))
 	check(not main.setup.restore({"formation":["Warrior","Warrior"],"bars":{"Warrior":[]}}),"reject corrupt save")
 	main.setup.reset()

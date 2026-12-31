@@ -116,10 +116,7 @@ func serialize() -> Dictionary:
 func restore(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("secondary") is String or not data.get("weapon") is String or not data.get("attributes") is Dictionary:
 		return false
-	if not choose(data.get("secondary","")):
-		return false
-	var weapon = data.get("weapon")
-	if not weapon is String or not equip_weapon(weapon):
+	if not choose(data.secondary) or not equip_weapon(data.weapon):
 		return false
 	return restore_ranks(data.attributes)
 

@@ -115,9 +115,14 @@ func _test_combat_routes(t) -> void:
 	var prior_save := game.snapshot()
 	prior_save.commitment = game.commitment.duplicate(true)
 	prior_save.commitment.approach.erase("%s/2" % game.commitment.id)
-	t.check(loaded.restore(JSON.parse_string(JSON.stringify(prior_save))) and loaded.commitment==game.commitment,"add a fight to the previous committed route")
-	prior_save.commitment = Run._lock(game.run_id,game.world,game.party,1,0,game.offers,true)
-	t.check(loaded.restore(JSON.parse_string(JSON.stringify(prior_save))) and loaded.commitment==game.commitment,"migrate a committed single encounter")
+	t.check(not loaded.restore(prior_save),"reject incomplete committed route")
+	prior_save.commitment.erase("approach")
+	t.check(not loaded.restore(prior_save),"reject finale-only commitment")
+	for field in ["run_id","commitment","final_level","message"]:
+		var incomplete := game.snapshot()
+		incomplete.erase(field)
+		t.check(not loaded.restore(incomplete),"require Expedition field " + field)
+	t.check(loaded.commitment == game.commitment,"invalid routes leave the loaded run untouched")
 	first.outcome = "Defeat"
 	t.check(game.resolve(first) and game.phase=="defeat" and game.threat==0 and game.offers.is_empty(),"defeat during approach ends Expedition")
 
@@ -127,14 +132,8 @@ func _test_combat_routes(t) -> void:
 		game.cleared = [0,1]
 		for id in game.world.sites[1].links:
 			if game.world.sites[id].kind == "Elite" and game.commit(id):
-				var old_elite := Run._lock(game.run_id,game.world,game.party,id,game.threat,game.offers,true)
-				var saved := game.snapshot()
-				saved.commitment = old_elite
-				var migrated := loaded.restore(JSON.parse_string(JSON.stringify(saved)))
-				t.check(migrated,"migrate a committed elite")
-				if migrated:
-					t.check(loaded.commitment.enemies==old_elite.enemies and loaded.combat_route(id).size()==4,"preserve the committed elite formation")
-					_reload(t,loaded)
+				var elite := _reload(t,game)
+				t.check(elite.commitment == game.commitment and elite.combat_route(id).size() == 4,"preserve the complete elite route")
 				return
 	t.check(false,"expected a reachable elite in the seed sample")
 

@@ -16,7 +16,7 @@ The game composes typed Godot Resources. Add content to [the catalog](../content
 | [Honed Edge](../app/dev/examples/honed_edge.tres) | Physical Enhancement with an AFTER_HIT reaction requiring `attack`. The extra damage is indirect to avoid another hit. Set `once_per_action` to limit the payout across hits and targets. |
 | [Last Light](../app/dev/examples/last_light.tres) | Flash Enchantment with a self-only end heal. Change the payload or duration. The heal also fires on dispel. |
 
-For a dispel, use CleanseEffect with category BUFF and `required_types` containing `enchantment`. For reactions, choose ACTION to inspect the current action, STATUS for the affected effect, or SOURCE_SKILL for the original skill. On expiry there may be no current action. The original types remain on each saved stack. Refresh replaces that stack's source, extension preserves it, and older saves without types load with empty lists.
+For a dispel, use CleanseEffect with category BUFF and `required_types` containing `enchantment`. For reactions, choose ACTION to inspect the current action, STATUS for the affected effect, or SOURCE_SKILL for the original skill. On expiry there may be no current action. The original types remain on each saved stack. Refresh replaces that stack's source and extension preserves it. Every saved stack includes both type lists, even when empty.
 
 ### Reusable combat rules
 
@@ -382,7 +382,7 @@ For Bank the Flame, use the `spell` tag and a single `ENERGY_REFUND` modifier wi
 
 For nested effects implement children() and links(). Use occurrences() to display each authored occurrence and all_effects() for identity-based tuning. ScalableValue owns the base value, unit, parameter role, rule and setter. Use prepared(ranks) for player and Sandbox tuning. Call private_copy() before other mutations. Use a unique nonempty key for any effect referenced by scouting.
 
-PartySetup reconstructs passive copies from their origin and saves the equipped hero-to-copy mapping. Expedition recruitment grants one copy per recruit and the first boss grants the starter's copy. During restore, the roster and completed bosses establish which copies are available. Older saves without a mapping keep their passive slots empty. Tests use probes and forced outcomes to verify these interfaces.
+PartySetup reconstructs passive copies from their origin and saves the equipped hero-to-copy mapping. Expedition recruitment grants one copy per recruit and the first boss grants the starter's copy. During restore, the roster and completed bosses establish which copies are available. Save an empty mapping when no passives are equipped. Tests use probes and forced outcomes to verify these interfaces.
 
 ## Validation and verification
 

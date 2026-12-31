@@ -45,15 +45,15 @@ func _ready() -> void:
 	var errors := Setup.CATALOG.validate()
 	assert(errors.is_empty(), "\n".join(errors))
 	setup = Setup.new(encounter)
-	var migrated := []
-	var volumes: Variant = {}
+	var volumes := {}
 	if save_path:
 		for suffix in ["",".bak"]:
 			var data := Store.read(save_path + suffix)
-			if setup.restore(data):
-				migrated.append(setup)
-				volumes = data.get("audio",{})
-				speed = 2 if data.get("speed") == 2 else 1
+			if not data.get("audio") is Dictionary or (data.get("speed") != 1 and data.get("speed") != 2):
+				continue
+			if data.audio.has_all(feedback.DEFAULTS.keys()) and setup.restore(data):
+				volumes = data.audio
+				speed = int(data.speed)
 				break
 		for suffix in ["",".bak"]:
 			var saved := Store.read(run_path + suffix)
@@ -63,12 +63,11 @@ func _ready() -> void:
 				var candidate := Adventure.new(setup)
 				if candidate.restore(saved):
 					checkpoint = candidate
-					migrated.append(candidate.party)
 					break
 	feedback.restore(volumes)
 	feedback.settings_changed.connect(_save)
 	knowledge = Knowledge.new(setup.catalog)
-	knowledge.load_profile(save_path+".knowledge" if save_path else "",migrated)
+	knowledge.load_profile(save_path+".knowledge" if save_path else "")
 	selected = setup.formation[0]
 	show_menu()
 

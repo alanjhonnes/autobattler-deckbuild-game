@@ -11,9 +11,9 @@ const NAMES := [["Briar","Adder","Herbalist"],["Cinder","Scorch","Firebrand"],["
 const APPROACH_POWER := [0.45, 0.66, 0.82, 0.93]
 const APPROACH_TITLES := ["Scouts","Reinforcements","Vanguard","Retinue"]
 
-static func route(world: World, party: Party, id: int, threat: int, identity: String, legacy_finale := false) -> Array[EncounterDefinition]:
+static func route(world: World, party: Party, id: int, threat: int, identity: String) -> Array[EncounterDefinition]:
 	var kind: String = world.sites[id].kind
-	var finale := make(world,party,id,threat,-1,legacy_finale)
+	var finale := make(world,party,id,threat)
 	finale.id = StringName(identity)
 	var count := 4 if kind == "Boss" else 3 if kind == "Elite" else 2
 	var fights: Array[EncounterDefinition] = []
@@ -27,7 +27,7 @@ static func route(world: World, party: Party, id: int, threat: int, identity: St
 	fights.append(finale)
 	return fights
 
-static func make(world: World, party: Party, id: int, threat: int, wave := -1, legacy := false) -> EncounterDefinition:
+static func make(world: World, party: Party, id: int, threat: int, wave := -1) -> EncounterDefinition:
 	var site := world.sites[id]
 	var region: int = site.region
 	var finale := wave == -1
@@ -59,7 +59,7 @@ static func make(world: World, party: Party, id: int, threat: int, wave := -1, l
 		count = 2 if wave >= 2 else 1
 	for i in count:
 		var leader := i == 0 and (guardian or final)
-		var elite_leader := i == 0 and elite and not legacy
+		var elite_leader := i == 0 and elite
 		var base: CombatantDefinition = WARDEN if leader else (BURROWER if region == 0 else ESCORT)
 		if opening:
 			base = GUARD
@@ -84,7 +84,7 @@ static func make(world: World, party: Party, id: int, threat: int, wave := -1, l
 		if corrupt:
 			unit.attack_speed *= 1.15
 		var hp := 50 if opening else 105 if not elite else 135
-		if elite and not legacy:
+		if elite:
 			hp += 15 if elite_leader else -15
 		if leader:
 			hp = 440 if final else 310

@@ -52,7 +52,7 @@ These are real seconds without pauses or skips. The route timer follows battle s
 
 [Crossing](../assets/audio/crossing.wav) plays during exploration, menus and camp. Forest uses Briar, Emerald Steppe uses Gale, Ashlands uses Cinders, Ruins uses Vault, Waystation uses Lantern and Crimson uses Blood. [Siege](../assets/audio/siege.wav) covers unmapped arenas. Scores crossfade over 1.4 seconds and environments over 0.9 seconds. Consecutive battles in the same arena keep the music playing.
 
-Each of 16 combat sound families cycles through three shuffled recordings. The last take cannot start the next cycle. Only accepted triggers consume takes. Wand, staff and scepter have distinct releases. Spells share takes by effect and retain the sustained charge. Existing profiles get the new Music default and retain their other levels.
+Each of 16 combat sound families cycles through three shuffled recordings. The last take cannot start the next cycle. Only accepted triggers consume takes. Wand, staff and scepter have distinct releases. Spells share takes by effect and retain the sustained charge. Profiles store all six audio levels.
 
 | Category | Sound palette |
 | --- | --- |
@@ -100,7 +100,7 @@ Start with one original confirmation sound. Prove that it plays once, responds t
 - Add six labeled 0–100 sliders to [Settings & controls](../app/main_menu.gd). Apply changes live, mute at zero and convert positive values to decibels. Save on release or after keyboard input settles.
 - Extend [the existing profile](../app/main.gd) beside starting speed. Load validated values before opening the menu. Default missing values, clamp outliers and preserve backup recovery. Keep slider changes separate from run saves.
 
-**Pass when** an old profile loads, each slider controls the intended bus, Master affects all five groups, zero is silent and settings survive relaunch. Check keyboard access and layout at the smallest supported window.
+**Pass when** a current profile loads, each slider controls the intended bus, Master affects all five groups, zero is silent and settings survive relaunch. Check keyboard access and layout at the smallest supported window.
 
 ### 2. Produce and mix the sound library
 
@@ -160,7 +160,7 @@ Run the repository’s [Godot test commands](./CODE_ARCHITECTURE.md) after impor
 | --- | --- |
 | `run_tests.gd` | Existing combat, Story and Expedition suites. Compare event order, outcomes, rewards and progression. |
 | New `feedback_audio_test.gd` | Catalog, routing, mute, voice limits, duplicate suppression and loop changes using recorded requests. |
-| `menu_test.gd` | Old profiles, slider persistence, focus, rapid navigation and resume. |
+| `menu_test.gd` | Profile recovery, slider persistence, focus, rapid navigation and resume. |
 | `battle_effects_test.gd` | HP trail geometry and resets, interrupt fallback, focus and single final impact. |
 | `battle_scene_test.gd` | Route timing, pause, hover, skips, restart and travel at 1× and 2×. |
 | `story_scene_test.gd` | Boss tags, five-second timing, XP reveal, manual exits and save retry. |

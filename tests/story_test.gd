@@ -37,8 +37,7 @@ func _attributes(t) -> void:
 	t.check(initial.ranks.is_empty() and initial.remaining() == 13,"no automatic ranks")
 	var old := game.data.duplicate(true)
 	old.heroes.Hero.erase("attributes")
-	t.check(game.valid(old),"legacy campaign without ranks")
-	game.data = old
+	t.check(not game.valid(old),"reject campaign without ranks")
 	t.check(not game.adjust_attribute("Hero","Devotion",1),"only profession attributes")
 	for i in 4:
 		t.check(game.adjust_attribute("Hero","Strength",1),"spend available points")
@@ -56,12 +55,11 @@ func _build_editor(t) -> void:
 	var game := Campaign.new()
 	game.start("Ranger")
 	var path := "res://.godot/story_build_%d.json" % Time.get_ticks_usec()
-	var old := game.data.duplicate(true)
-	old.version = 2
-	for field in ["weapon","secondary","passive"]:
-		old.heroes.Hero.erase(field)
-	Campaign.Store.write(path,old)
-	t.check(game.load_slot(path) and game.data.heroes.Hero.passive=="opening_shot","migrate default passive")
+	for field in ["mission","side_wins"]:
+		var incomplete := game.data.duplicate(true)
+		incomplete.erase(field)
+		t.check(not game.valid(incomplete),"missing Story field " + field)
+	t.check(Campaign.Store.write(path,game.data) and game.load_slot(path),"current Story loadout")
 	var hero: Dictionary = game.data.heroes.Hero
 	game.change_equipment("Hero","secondary","Warrior")
 	t.check(game.adjust_attribute("Hero","Strength",1),"immediate secondary ranks")
@@ -181,16 +179,13 @@ func _progression(t) -> void:
 	t.check(not game.buy("charged_attack"),"signature requires victory")
 	game.data.cleared.append("keep")
 	t.check(game.buy("charged_attack") and game.data.gold==0,"master training")
-	var path := "res://.godot/story_legacy_%d.json" % Time.get_ticks_usec()
-	var legacy := game.data.duplicate(true)
-	legacy.version = 1
-	legacy.heroes.Hero.xp = 350
-	legacy.heroes.Garrick.xp = 200
-	legacy.learned.erase("charged_attack")
-	Campaign.Store.write(path,legacy)
-	var loaded := Campaign.new()
-	t.check(loaded.load_slot(path) and loaded.data.heroes.Hero.xp==637 and loaded.level("Garrick")==3 and "berserkers_fury" in loaded.data.learned,"legacy level, partial XP and skills")
-	t.check(loaded.save() and loaded.load_slot(path) and loaded.data.heroes.Hero.xp==637,"convert only once")
+	var path := "res://.godot/story_version_%d.json" % Time.get_ticks_usec()
+	for version in [1,2]:
+		var unsupported := game.data.duplicate(true)
+		unsupported.version = version
+		Campaign.Store.write(path,unsupported,false)
+		var loaded := Campaign.new()
+		t.check(not loaded.load_slot(path) and loaded.data.is_empty(),"reject unsupported Story version %d" % version)
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
@@ -220,6 +215,10 @@ func _effects(t) -> void:
 	game.data = JSON.parse_string(JSON.stringify(game.data))
 	t.check(game.valid(game.data),"stage checkpoint with effects")
 	var invalid := game.data.duplicate(true)
+	for field in ["binding","source_types","carried_types","trigger_ranks","triggers","paid_through","extension"]:
+		var incomplete := game.data.duplicate(true)
+		incomplete.statuses.Hero[0].erase(field)
+		t.check(not game.valid(incomplete),"reject incomplete status without " + field)
 	invalid.statuses.Hero[0].id = "unknown"
 	t.check(not game.valid(invalid),"reject unknown checkpoint effect")
 	var next := BattleSimulation.new(game.encounter(),t.Passive.new())

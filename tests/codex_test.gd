@@ -56,12 +56,14 @@ func run() -> void:
 	var path: String = main.knowledge.path
 	var book = main.knowledge
 	test_resolution(main.setup)
-	check(book.progress() == Vector2i(7,35),"fresh collection")
+	var total: int = main.setup.catalog.collectibles.size()
+	var known: int = main.setup.catalog.starting_knowledge.size()
+	check(book.progress() == Vector2i(known,total),"fresh collection")
 	check(not book.discover(&"basic_attack") and not book.discover(&"bite"),"exclude non-collectibles")
 	await capture("menu")
 	main.screen.get_node("Buttons/Codex").pressed.emit()
 	var page = main.screen
-	check(page.visible_ids.size() == 35,"all skills")
+	check(page.visible_ids.size() == total,"all skills")
 	check(page.selected == &"execute","open on the first signature skill")
 	for id in book.entries:
 		page._select(id)
@@ -69,13 +71,15 @@ func run() -> void:
 		var skill: SkillDefinition = book.entries[id].skill
 		var detail: String = page._scaling(skill)
 		for binding in skill.bindings():
-			if binding.rule: check(detail.contains(binding.label()),"typed scaling for "+String(id))
+			if binding.rule:
+				for line in binding.growth():
+					check(detail.contains(line),"typed scaling for "+String(id))
 	var execute_text: String = page._scaling(book.entries[&"execute"].skill)
 	check(execute_text.contains("312% weapon damage") and execute_text.contains("360% weapon damage"),"Execute percentages")
 	page._select(&"execute")
 	await capture("all")
 	page._category(&"Sorcerer")
-	check(page.visible_ids.size() == 7 and &"ignite" in page.visible_ids and &"frostbolt" in page.visible_ids,"profession")
+	check(page.visible_ids.size() == book.progress(&"Sorcerer").y and &"ignite" in page.visible_ids and &"frostbolt" in page.visible_ids,"profession")
 	page._select(&"flame_lance")
 	check(not book.is_discovered(&"flame_lance"),"unknown inspection is read-only")
 	await capture("sorcerer")
@@ -91,11 +95,11 @@ func run() -> void:
 	page._filter()
 	check(page.visible_ids.is_empty(),"empty filter")
 	page._clear()
-	check(page.visible_ids.size() == 35,"clear")
+	check(page.visible_ids.size() == total,"clear")
 	for state in 4:
 		page.filters[0].select(state)
 		page._filter()
-		check(page.visible_ids.size()==[35,7,28,0][state],"state count")
+		check(page.visible_ids.size()==[total,known,total-known,0][state],"state count")
 	page._clear()
 	for i in range(1,5):
 		page.filters[1].select(i)
@@ -111,6 +115,8 @@ func run() -> void:
 		for j in range(1,page.visible_ids.size()):
 			check(not page._before(page.visible_ids[j],page.visible_ids[j-1]),"ordered results")
 	page._clear(&"execute")
+	await process_frame
+	await process_frame
 	page.body.get_node("Links/Link_mark").pressed.emit()
 	check(page.selected == &"mark","jump to related skill")
 	await process_frame
@@ -154,22 +160,22 @@ func run() -> void:
 	main.setup.reset()
 	arena.restart()
 	var restored := Knowledge.new(main.setup.catalog)
-	restored.load_profile(path,[])
+	restored.load_profile(path)
 	check(restored.is_discovered(&"aegis") and not restored.is_new(&"aegis"),"permanent knowledge")
 	check(restored.is_new(&"sweep"),"unread survives reopening")
-	var migrated := Knowledge.new(main.setup.catalog)
-	migrated.load_profile(path+".legacy",[main.setup])
-	check(migrated.is_discovered(&"aegis") and not migrated.is_discovered(&"sweep"),"migrate equipped only")
+	var fresh := Knowledge.new(main.setup.catalog)
+	fresh.load_profile(path+".fresh")
+	check(not fresh.is_discovered(&"aegis") and fresh.is_discovered(&"heal"),"new profiles use only starting knowledge")
 	check(not restored.restore({"version":1,"known":42}),"invalid profile rejected")
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	file.store_string("{}")
 	file.close()
 	restored = Knowledge.new(main.setup.catalog)
-	restored.load_profile(path,[])
+	restored.load_profile(path)
 	check(restored.is_discovered(&"aegis"),"backup recovery")
 	port.queue_free()
 	await process_frame
-	for suffix in ["",".bak",".knowledge",".knowledge.bak",".knowledge.legacy",".run",".run.bak"]:
+	for suffix in ["",".bak",".knowledge",".knowledge.bak",".knowledge.fresh",".run",".run.bak"]:
 		var file_path: String = path.trim_suffix(".knowledge")+suffix
 		if FileAccess.file_exists(file_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(file_path))

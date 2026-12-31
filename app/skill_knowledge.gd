@@ -18,20 +18,13 @@ func _init(content: ContentCatalog) -> void:
 	known.assign(content.starting_knowledge)
 
 
-func load_profile(file: String, parties: Array) -> void:
+func load_profile(file: String) -> void:
 	path = file
 	if path.is_empty():
 		return
 	for suffix in ["",".bak"]:
 		if restore(Store.read(path+suffix)):
 			return
-	# Only the first migration uses equipped copies. Practice reserves are free.
-	for party in parties:
-		for hero in party.formation:
-			for key in party.bars[hero]:
-				var id: StringName = party.rules[key].skill.id
-				if entries.has(id) and id not in known:
-					known.append(id)
 	save()
 
 
@@ -90,18 +83,15 @@ func restore(data: Dictionary) -> bool:
 	for id in data.known:
 		if typeof(id) not in [TYPE_STRING,TYPE_STRING_NAME] or id in found:
 			return false
-		if entries.has(id):
-			found.append(id)
+		if not entries.has(id): return false
+		found.append(id)
 	for id in data.unread:
 		if typeof(id) not in [TYPE_STRING,TYPE_STRING_NAME] or id in pending:
 			return false
-		if entries.has(id):
-			if id not in found:
-				return false
-			pending.append(id)
+		if id not in found: return false
+		pending.append(id)
 	for id in catalog.starting_knowledge:
-		if id not in found:
-			found.append(id)
+		if id not in found: return false
 	known = found
 	unread = pending
 	return true

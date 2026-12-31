@@ -141,10 +141,10 @@ func test_primaries(t) -> void:
 	saved.party = setup.serialize()
 	t.check(not restored.restore(saved),"reject checkpoint with a different primary")
 	original.version = 2
-	for entry in original.professions.values():
-		entry.erase("primary")
-	original.copies.erase("life_drain")
-	t.check(copy.restore(original) and copy.hero_name("Warrior") == "Warrior" and copy.rules.has(&"life_drain"),"migrate v2 party and grant new reserve skills")
+	t.check(not copy.restore(original),"reject version 2 party")
+	original.version = Setup.VERSION
+	original.professions.Warrior.erase("primary")
+	t.check(not copy.restore(original),"require explicit primary")
 	setup.reset()
 	t.check(setup.formation == ["Warrior","Ranger","Cleric"] and setup.roster.Warrior.primary.id == "Warrior","reset original party")
 

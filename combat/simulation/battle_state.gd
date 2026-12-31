@@ -128,19 +128,19 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				return false
 			if not effect.get("skill") is String or not effect.get("source") is String or (effect.source and effect.source not in heroes):
 				return false
-			if not effect.get("binding","") is String or not effect.get("triggers",{}) is Dictionary: return false
+			if not effect.get("binding") is String or not effect.get("triggers") is Dictionary: return false
 			var definition: StatusDefinition = definitions[effect.id]
 			for key in ["source_types","carried_types"]:
-				var ids = effect.get(key,[])
+				var ids = effect.get(key)
 				if not ids is Array: return false
 				for id in ids:
 					if not id is String or StringName(id) not in SkillTypeRegistry.IDS: return false
-			var types: Array = effect.get("carried_types",[])
+			var types: Array = effect.carried_types
 			var slot := definition.group_for(types)
 			if slot:
 				if groups_seen.has(slot): return false
 				groups_seen[slot] = true
-			var ranks = effect.get("trigger_ranks",{})
+			var ranks = effect.get("trigger_ranks")
 			if not ranks is Dictionary: return false
 			for key in ranks:
 				if typeof(key) not in [TYPE_STRING,TYPE_STRING_NAME] or not attributes.has(key) or not _whole(ranks[key]): return false
@@ -158,7 +158,8 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				if definition.max_stacks and counts[effect.id] > definition.max_stacks: return false
 			var rules := {}
 			for rule in definition.reactions: rules[String(rule.key)] = rule
-			for key in effect.get("triggers",{}):
+			if effect.triggers.size() != rules.size(): return false
+			for key in effect.triggers:
 				var counters = effect.triggers[key]
 				if not rules.has(key) or not counters is Array or counters.size() != 2: return false
 				for value in counters:
@@ -176,15 +177,14 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 					if typeof(bonus[2]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(bonus[2]): return false
 					if bonus[1] == EmpowermentModifier.Modifier.Operation.MULTIPLY and bonus[2] < 0: return false
 					if bonus[0] == EmpowermentModifier.Stat.ENERGY_REFUND and (bonus[2] <= 0 or bonus[2] > 1): return false
-			for key in ["potency","elapsed","remaining","duration","order"]:
+			for key in ["potency","elapsed","paid_through","remaining","duration","extension","order"]:
 				var value = effect.get(key)
 				if not _whole(value):
 					return false
-			var paid = effect.get("paid_through",0)
-			if not _whole(paid) or paid > effect.elapsed + effect.remaining: return false
+			if effect.paid_through > effect.elapsed + effect.remaining: return false
 			if effect.duration == 0 and definition.requires_timer(): return false
-			var extra = effect.get("extension",0)
-			if not _whole(extra) or extra > 2147483647: return false
+			var extra = effect.extension
+			if extra > 2147483647: return false
 			var extends_timer := definition.stacking == StatusDefinition.Stacking.EXTEND_DURATION
 			if extra and (effect.duration <= 0 or (not extends_timer and definition.category != StatusDefinition.Category.AILMENT)): return false
 			if definition.merges():

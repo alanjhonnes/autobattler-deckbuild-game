@@ -164,8 +164,7 @@ func battle(id: int) -> EncounterDefinition:
 	return encounter
 
 func combat_route(id: int) -> Array[EncounterDefinition]:
-	var legacy_finale: bool = phase == "fight" and id == node and commitment.get("legacy_finale",false)
-	return Encounters.route(world,party,id,threat,"%s/%d" % [run_id,id],legacy_finale)
+	return Encounters.route(world,party,id,threat,"%s/%d" % [run_id,id])
 
 static func _formation(fight: EncounterDefinition) -> Dictionary:
 	var enemies := []
@@ -177,24 +176,19 @@ static func _formation(fight: EncounterDefinition) -> Dictionary:
 			String(unit.basic_attack.id),actions])
 	return {"enemies":enemies, "scout":Encounters.scout(fight)}
 
-static func _lock(identity: String, map: World, roster: Party, target: int, spent: int, rewards: Array, legacy := false, legacy_finale := false) -> Dictionary:
+static func _lock(identity: String, map: World, roster: Party, target: int, spent: int, rewards: Array) -> Dictionary:
 	var encounter_id := "%s/%d" % [identity,target]
 	var locked := {"id":encounter_id, "tier":map.tier(spent), "local":map.corrupted(target,spent),
 		"arena":Encounters.arena(map,target), "rewards":rewards}
-	if legacy:
-		locked.merge(_formation(Encounters.make(map,roster,target,spent,-1,true)))
-	else:
-		var fights := Encounters.route(map,roster,target,spent,encounter_id,legacy_finale)
-		locked.merge(_formation(fights.back()))
-		var approach := {}
-		for index in range(fights.size()-1):
-			var fight := fights[index]
-			approach[String(fight.id)] = _formation(fight)
-		locked["approach"] = approach
-		if legacy_finale:
-			locked["legacy_finale"] = true
+	var fights := Encounters.route(map,roster,target,spent,encounter_id)
+	locked.merge(_formation(fights.back()))
+	var approach := {}
+	for index in range(fights.size()-1):
+		var fight := fights[index]
+		approach[String(fight.id)] = _formation(fight)
+	locked["approach"] = approach
 	# Normalize nested integer fields to the numeric type used by JSON saves.
-	return JSON.parse_string(JSON.stringify(locked,"",true,not legacy))
+	return JSON.parse_string(JSON.stringify(locked,"",true,true))
 
 func discover(id: String) -> bool:
 	if id in profile or not party.skills.has(id):
@@ -475,16 +469,14 @@ func restore(data: Dictionary) -> bool:
 		return false
 	var candidate := Party.new()
 	var finished: bool = data.phase in ["victory","defeat"]
-	var summary = data.get("final_level",0)
+	var summary = data.get("final_level")
 	if typeof(summary) not in [TYPE_INT,TYPE_FLOAT] or int(summary) != summary:
 		return false
-	if finished and data.has("final_level"):
-		if summary < 1 or summary > Party.Setup.TABLE.max_level or data.get("party") != null or data.training:
+	if finished:
+		if summary < 1 or summary > Party.Setup.TABLE.max_level or not data.has("party") or data.party != null or data.training:
 			return false
 	elif summary != 0 or not data.get("party") is Dictionary or not candidate.restore(data.party, guardian_count > 0 or map.boss in visited,_unlocked_schools(data.profile)):
 		return false
-	elif finished:
-		summary = candidate.setup.level
 	for key in data.training:
 		if key not in CLASSES:
 			return false
@@ -527,30 +519,13 @@ func restore(data: Dictionary) -> bool:
 		return false
 	if data.phase in ["reward","camp","legacy"] and int(data.node) not in visited:
 		return false
-	var identity = data.get("run_id","legacy-%d" % int(data.seed))
-	if not identity is String or identity.is_empty():
+	var identity = data.get("run_id")
+	if not identity is String or identity.is_empty() or not data.get("message") is String:
 		return false
 	var locked := {}
-	var saved_lock = data.get("commitment")
 	if data.phase == "fight":
-		var legacy_finale: bool = saved_lock is Dictionary and saved_lock.get("legacy_finale") == true and kind == "Elite"
-		# The previous save format locked only the finale. Keep that result
-		# and derive the approach from the same seed when resuming.
-		var migrating := false
-		if saved_lock is Dictionary and not saved_lock.has("approach"):
-			migrating = saved_lock == _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers,true)
-			legacy_finale = migrating and kind == "Elite"
-		locked = _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers,false,legacy_finale)
-		if migrating:
-			saved_lock = locked
-		elif saved_lock is Dictionary and saved_lock.get("approach") is Dictionary:
-			# Previous routes had one fewer approach fight. Check the entire
-			# old lock before adding the new fight immediately before the finale.
-			var shorter := locked.duplicate(true)
-			shorter.approach.erase("%s/%d" % [locked.id,locked.approach.size()])
-			if saved_lock == shorter:
-				saved_lock = locked
-	if data.has("run_id") and saved_lock != locked:
+		locked = _lock(identity,map,candidate,int(data.node),visited.size()-1,data.offers)
+	if data.get("commitment") != locked:
 		return false
 	run_id = identity
 	final_level = int(summary)
@@ -559,11 +534,11 @@ func restore(data: Dictionary) -> bool:
 	party = candidate
 	node = int(data.node)
 	cleared = visited
-	training = [] if finished else data.training
+	training = data.training
 	revision = int(data.revision)
 	phase = data.phase
 	profile = data.profile
-	message = str(data.get("message",""))
+	message = data.message
 	offers = data.offers
 	guardians = int(data.guardians)
 	return true
