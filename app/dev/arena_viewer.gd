@@ -187,6 +187,7 @@ func _switch(index: int) -> void:
 func _particles(index: int) -> void:
 	var source := levels[level_picker.selected]
 	var ratio: float = [0.0,0.5,1.0,2.0][index]
+	arena.world.particle_density = ratio
 	arena.level.fireflies = roundi(source.fireflies*ratio)
 	arena.level.pollen = roundi(source.pollen*ratio)
 	arena.level.ember_sources = source.ember_sources if index else PackedFloat32Array()
@@ -220,9 +221,17 @@ func _restart(_index := 0) -> void:
 	field.previous_clock = 0
 	view.refresh(battle.events)
 	if mode.selected == Mode.WALK:
-		view.travel(0)
+		_preview_walk()
 	pause.text = "Pause"
 	paused = false
+
+
+func _preview_walk() -> void:
+	# Travel approaches stage_index from the preceding stage. Keep distant
+	# layers moving through the loop instead of rewinding every three seconds.
+	var legs := elapsed/3.0
+	view.stage_index = floori(legs)+1
+	view.travel(fmod(legs,1.0),elapsed)
 
 
 func _pause() -> void:
@@ -243,7 +252,7 @@ func _process(delta: float) -> void:
 				card.actor.clock = elapsed
 				card.actor.queue_redraw()
 		Mode.WALK:
-			view.travel(fmod(elapsed/3.0,1.0),elapsed)
+			_preview_walk()
 		Mode.COMBAT:
 			battle.advance(delta)
 			view.refresh(battle.events)

@@ -133,6 +133,26 @@ func _layouts() -> void:
 	_check_parallax(arena)
 	if DisplayServer.get_name() != "headless":
 		await _wet_paving(arena)
+	scene.preview_arena = preload("res://content/arenas/moonveil_road.tres")
+	scene.restart()
+	_check_parallax(arena)
+	check(arena.world.layers.size() == 5,"Moonveil has two pine rows, trunks, roadside and foreground")
+	check(arena.world.layers.back().foreground,"Moonveil ferns render in front of actors")
+	var grove := arena.world.layers[2].get_child(0) as MeshInstance3D
+	check((grove.transform * grove.get_aabb()).end.z < arena.level.ground_back_z,
+			"Moonveil roots stay behind the road and bushes")
+	arena.advance_to(1.)
+	check(-arena.world.layers[2].position.x > 0.,"Moonveil trees continue past the road wrap")
+	scene._process(.25)
+	scene._pause()
+	var mist_clock: float = arena.world.atmosphere[0].get_shader_parameter("clock")
+	scene._process(.5)
+	for air in arena.world.atmosphere:
+		check(is_equal_approx(air.get_shader_parameter("stage"),1.),"Mist follows unwrapped travel")
+		check(is_equal_approx(air.get_shader_parameter("clock"),mist_clock),"Pause holds mist and moonbeams")
+	scene._pause()
+	scene._process(.25)
+	check(arena.world.atmosphere[0].get_shader_parameter("clock") > mist_clock,"Mist resumes with combat")
 	scene.preview_arena = preload("res://content/arenas/crimson.tres")
 	scene.restart()
 	var lamp: OmniLight3D = arena.world.lamps[0]

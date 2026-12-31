@@ -9,3 +9,29 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1")
 encounter = ExtResource("2")
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 100
+
+[node name="FPS" type="Label" parent="Overlay"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -156.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 46.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 2
+
+[node name="Refresh" type="Timer" parent="Overlay"]
+process_mode = 3
+ignore_time_scale = true
+wait_time = 0.5
+
+[connection signal="timeout" from="Overlay/Refresh" to="." method="_refresh_fps"]

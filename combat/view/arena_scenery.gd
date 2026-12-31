@@ -11,6 +11,7 @@ var horizon_offset := 0.0
 var bank: Node3D
 var bank_offset := 0.0
 var surfaces: Array[ShaderMaterial] = []
+var particle_density := 1.0
 
 
 func mount() -> void:

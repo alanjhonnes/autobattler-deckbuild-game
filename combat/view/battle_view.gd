@@ -107,15 +107,23 @@ func _ready() -> void:
 	set_process(false)
 	resized.connect(_layout)
 	_layout()
-	$Performance.mode_changed.connect(queue_redraw)
+	$Performance.mode_changed.connect(_performance_changed)
 	$Result.draw.connect(_result)
 	$Orders.focus_requested.connect(focus_requested.emit)
 	$Orders.selection_changed.connect(_show_selection)
 
 
+func _performance_changed() -> void:
+	$Orders.unit_details = $Performance.current_tab == $Performance.Tab.UNIT
+	$Orders.queue_redraw()
+	queue_redraw()
+
+
 func _show_selection() -> void:
 	for card in cards:
 		card.selected = card.unit == $Orders.hero
+		if card.selected:
+			$Performance.select_card(card)
 		card.get_node("Overlay").queue_redraw()
 
 
@@ -297,8 +305,12 @@ func _gui_input(event: InputEvent) -> void:
 				$Orders.click_unit(card.unit.id)
 				return
 		$Orders.skills.hide()
-	if $Performance.showing_log and event is InputEventMouseButton and event.pressed and event.position.y > $Performance.position.y:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+	if event is InputEventMouseButton and event.pressed and event.position.y > $Performance.position.y:
+		if event.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			return
+		if $Performance.current_tab == $Performance.Tab.UNIT:
+			$Performance.scroll_unit(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		elif $Performance.showing_log:
 			scroll = clampi(scroll + (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,maxi(0,history.size()-_rows()))
 			queue_redraw()
 

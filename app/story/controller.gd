@@ -10,6 +10,7 @@ const BATTLE = preload("res://app/battle.tscn")
 const Victory = preload("res://app/story/victory.gd")
 const ARENAS := {"emerald_steppe":preload("res://content/arenas/emerald_steppe.tres"),
 	"forest":preload("res://content/arenas/forest.tres"),
+	"moonveil_road":preload("res://content/arenas/moonveil_road.tres"),
 	"ashlands":preload("res://content/arenas/ashlands.tres"),
 	"ruins":preload("res://content/arenas/ruins.tres")}
 

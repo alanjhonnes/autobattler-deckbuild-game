@@ -54,6 +54,7 @@ func _ready() -> void:
 			if data.audio.has_all(feedback.DEFAULTS.keys()) and setup.restore(data):
 				volumes = data.audio
 				speed = int(data.speed)
+				_show_fps(data.get("show_fps",false) == true)
 				break
 		for suffix in ["",".bak"]:
 			var saved := Store.read(run_path + suffix)
@@ -81,6 +82,7 @@ func _save() -> void:
 		return
 	var data := setup.serialize()
 	data.speed = speed
+	data.show_fps = $Overlay/FPS.visible
 	data.audio = feedback.levels.duplicate()
 	save_error = not Store.write(save_path,data)
 
@@ -151,6 +153,8 @@ func show_menu(active_tool := "") -> void:
 				menu.expedition_finished = saved.phase in ["victory","defeat"]
 				break
 	menu.speed = speed
+	menu.show_fps = $Overlay/FPS.visible
+	menu.fps_changed.connect(_set_fps)
 	menu.save_error = save_error or knowledge.save_error
 	menu.unread = knowledge.unread.size()
 	menu.codex.connect(show_codex)
@@ -233,6 +237,26 @@ func _leave_expedition() -> void:
 		screen.process_mode = Node.PROCESS_MODE_DISABLED
 		screen = null
 	show_menu()
+
+
+func _refresh_fps() -> void:
+	$Overlay/FPS.text = "%d FPS" % Engine.get_frames_per_second()
+
+
+func _show_fps(enabled: bool) -> void:
+	$Overlay/FPS.visible = enabled
+	if enabled:
+		_refresh_fps()
+		$Overlay/Refresh.start()
+	else:
+		$Overlay/Refresh.stop()
+
+
+func _set_fps(enabled: bool) -> void:
+	_show_fps(enabled)
+	_save()
+	screen.save_error = save_error
+	screen.get_node("Art").queue_redraw()
 
 
 func _set_speed(value: int) -> void:

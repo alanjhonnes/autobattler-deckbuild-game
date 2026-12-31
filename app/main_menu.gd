@@ -16,10 +16,12 @@ signal configure
 signal play
 signal resume
 signal speed_changed(value: int)
+signal fps_changed(enabled: bool)
 
 var can_resume := false
 
 var speed := 1
+var show_fps := false
 var save_error := false
 var settings := false
 var active_tool := ""
@@ -83,6 +85,7 @@ func _buttons() -> void:
 		_tool_buttons()
 	elif settings:
 		_audio_controls()
+		button($Buttons,"FPS",_fps_text(),Rect2(545,445,585,54),_toggle_fps)
 		button($Buttons,"Speed","Starting speed     %d×" % speed,Rect2(92,340,400,54),_toggle_speed)
 		button($Buttons,"Back","Back to menu",Rect2(92,605,400,54),_toggle_settings,true)
 		$Buttons/Back.grab_focus()
@@ -203,6 +206,16 @@ func _toggle_settings() -> void:
 	_buttons()
 	enter($Buttons,"tab")
 	feedback.play("panel" if settings else "back")
+
+
+func _fps_text() -> String:
+	return "FPS meter     " + ("On" if show_fps else "Off")
+
+
+func _toggle_fps() -> void:
+	show_fps = not show_fps
+	$Buttons/FPS.text = _fps_text()
+	fps_changed.emit(show_fps)
 
 
 func _toggle_speed() -> void:

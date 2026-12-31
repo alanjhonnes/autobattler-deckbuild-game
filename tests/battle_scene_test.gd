@@ -331,6 +331,15 @@ func run() -> void:
 		await process_frame
 		check(view.cursor == scene.battle.events.size(), "events received")
 		var panel = view.get_node("Performance")
+		if tick == 60:
+			panel.unit_tab.pressed.emit()
+			check(panel.current_tab == panel.Tab.UNIT and panel.selected_card.unit == scene.orders.hero,"unit tab follows current hero")
+			scene.orders.select_hero(1)
+			await process_frame
+			check(panel.selected_card == view.cards[1],"unit tab follows selection changes")
+			if "--capture" in OS.get_cmdline_user_args():
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("res://.godot/unit_tab.png")
 		var damage: int = panel.metrics.team.damage
 		check(damage == 460 - view.state.units[3].health,"effective team damage")
 		var count: int = view.history.size()
@@ -351,8 +360,14 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://.godot/battle%d.png" % tick)
 		if tick == 475:
-			panel.toggle.pressed.emit()
+			check(not panel.showing_log,"Team DPS is the first tab")
+			panel.log_tab.pressed.emit()
+			panel.log_tab.pressed.emit()
 			check(panel.showing_log,"access battle log")
+			panel.dps_tab.pressed.emit()
+			check(not panel.showing_log,"return to Team DPS")
+			panel.switch_mode()
+			check(panel.showing_log,"shortcut switches to battle log")
 			if "--capture" in OS.get_cmdline_user_args():
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.godot/meter_log.png")

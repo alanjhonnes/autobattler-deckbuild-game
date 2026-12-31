@@ -40,6 +40,9 @@ func _run() -> void:
 	viewer._restart()
 	viewer._process(0.5)
 	check(viewer.view.walking and viewer.arena.distance != 0,"Walking preview")
+	var distance: float = viewer.arena.distance
+	viewer._process(3.0)
+	check(is_equal_approx(viewer.arena.distance,distance+viewer.arena.LEG),"Walk loops advance parallax")
 	viewer.mode.select(2)
 	viewer._restart()
 	viewer._process(0.25)

@@ -11,6 +11,7 @@ const Metrics = preload("res://party/skill_stats.gd")
 const Icon = preload("res://party/skill_icon.gd")
 var state: BattleState
 var hero: CombatantState
+var unit_details := false
 var _preview_revision := -1
 var aiming := -1
 var controls: Array[Button] = []
@@ -228,6 +229,12 @@ func _draw() -> void:
 	if message and state.tick < until:
 		hint = message + ("   ·   Retry or Esc to cancel" if aiming >= 0 else "")
 		tint = ROSE if failed else MINT
+	if unit_details:
+		if hint:
+			label(540,18,hint,14,tint,false,452)
+		else:
+			label(540,18,"SKILLS   /   COOLDOWNS",13,MUTED)
+		return
 	if hint:
 		label(182,17,hint,14,tint,false,720)
 		return

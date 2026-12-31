@@ -58,6 +58,14 @@ func run() -> void:
 	main.screen.get_node("Buttons/Tools").pressed.emit()
 	main.screen.get_node("Buttons/Back").pressed.emit()
 	main.screen.get_node("Buttons/Settings").pressed.emit()
+	var meter = main.get_node("Overlay/FPS")
+	var toggle = main.screen.get_node("Buttons/FPS")
+	check(not meter.visible,"FPS hidden by default")
+	toggle.pressed.emit()
+	check(meter.visible and meter.text.ends_with(" FPS"),"FPS shown immediately")
+	toggle.pressed.emit()
+	check(not meter.visible,"FPS hidden immediately")
+	toggle.pressed.emit()
 	main.screen.get_node("Buttons/Speed").pressed.emit()
 	var combat_slider = main.screen.find_child("Combat",true,false)
 	combat_slider.value = 42
@@ -190,6 +198,7 @@ func run() -> void:
 	var reload_scene = load("res://app/main.tscn").instantiate()
 	reload_scene.save_path = main.save_path
 	root.add_child(reload_scene)
+	check(reload_scene.get_node("Overlay/FPS").visible,"FPS preference restored")
 	check(reload_scene.setup.snapshot().party[0].secondary.title == "Paladin","secondary persisted")
 	check(reload_scene.setup.snapshot().party[0].priorities[0].manual_only, "reservation restored")
 	check(reload_scene.setup.serialize() == main.setup.serialize() and reload_scene.speed == 2, "fresh session restored")

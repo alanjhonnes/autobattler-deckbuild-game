@@ -192,6 +192,9 @@ func restore_ambience() -> void:
 	var arena := key
 	if key == "crimson":
 		key = "ashlands"
+	elif key == "moonveil_road":
+		key = "night"
+		arena = "forest"
 	feedback.ambience("night" if camp or key=="waystation" else key, camp == null, arena)
 
 func _load_stage() -> void:
@@ -209,7 +212,7 @@ func _load_stage() -> void:
 	if route:
 		encounter = session.current(stage)
 	var selection: int = orders.hero.id if stage > 0 and orders.hero else 0
-	var keep_log: bool = stage > 0 and $BattleView/Performance.showing_log
+	var performance_tab: int = $BattleView/Performance.current_tab
 	paused = false
 	$BattleView.charge_player.stream_paused = false
 	pause_button.text = "Pause"
@@ -231,8 +234,8 @@ func _load_stage() -> void:
 	if session.fallen:
 		$BattleView/Field.revive(session.fallen)
 	orders.select_hero(selection)
-	if keep_log:
-		$BattleView/Performance.switch_mode()
+	if stage > 0:
+		$BattleView/Performance.select_tab(performance_tab)
 	$BattleView.refresh(battle.events)
 
 

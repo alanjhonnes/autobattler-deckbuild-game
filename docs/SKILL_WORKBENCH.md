@@ -37,6 +37,47 @@ An insertion button belongs to a specific slot. Search by intent such as “heal
 
 **Bottom pane.** Keep a single-line tooltip visible. Expand into Description, Interactions, or Problems. On narrow screens collapse the library first and move Details below the outline. Keep navigation back to the originating row.
 
+## Type-guided creation and conversion
+
+Start **New** with the question “What kind of skill?” Show searchable type choices, an untyped option and a live outline. Allow multiple explicit flags. Render selected flags as removable chips and inherited flags as read-only chips with their source. For example, Flash Enchantment → Enchantment → Spell. Removing an explicit parent that is still inherited should explain why it remains active. Show gameplay tags derived from timing and effects separately.
+
+Use [SkillTypeRegistry](../combat/definitions/skill_type_registry.gd) for identity, inheritance and validation. The middle column below summarizes current constraints. The last column proposes editable starting points. A starter creates ordinary resources once. It never becomes a second definition of the skill.
+
+| Type | Required by current rules | Suggested first controls and outline |
+| --- | --- | --- |
+| Attack | No additional timing or hit requirement | Weapon speed, weapon damage %, hit group with empty target and caster branches |
+| Spell | Energy or energy formula, cast except for Flash | Cast time, energy, choose damage, healing or status |
+| Enchantment | Spell plus timed beneficial status | Choose status and recipient, expose duration and potency |
+| Flash Enchantment | Enchantment with instant self targeting | Self buff, duration, energy and cooldown |
+| Enhancement | Cast and timed beneficial status | Beneficiary, duration and modifiers |
+| Imbuement | Both Spell and Enhancement | Energy, cast and lasting weapon benefit |
+| Curse | Enemy and timed curse status | Enemy selector, curse, duration and reactions |
+| Stance | Timed stance status, instant self targeting | Stance, duration and replacement behavior |
+| Shout | Instant | Recipient pattern and immediate effects |
+| Signet | No energy or adrenaline costs or cost formulas | Timing, recharge and payload |
+| Sigil | Empowerment requiring a tag resolving to Spell | Eligible actions, empowerment and uses |
+| Seal | Spell | Cast, energy and payload |
+| Buff | Timed beneficial status, incompatible with Spell | Recipient, duration and benefit |
+
+**Changing type** opens a before/after review. Resolve all flags together. Show inherited requirements, conflicts, missing effects and fields that would become inactive. Reuse a qualifying status anywhere in the direct graph. Never count a reaction payload as satisfying a direct requirement. Offer fixes individually and apply the accepted changes as one undoable operation. Keep incomplete drafts editable. Disable validated save while errors remain.
+
+For example, convert Arcane Barrier to Flash Enchantment. Preview **Cast 1.2 s → Instant** and **All allies → Self**. Keep the linked beneficial status, reduction, duration, energy and cooldown. Preserve the dormant cast parameter and show it under Advanced. Adding Signet creates a conflict with Spell's energy requirement. Explain both sources and let the author remove a flag without changing costs. For Spell plus Shout, flag incompatible timing unless Flash applies. Recheck all constraints after each choice.
+
+To avoid duplicating validation logic, first use registry validation as the final check. When adding guided fixes, extract shared structured diagnostics from the registry with a stable code, contributing types and field or slot. Keep the existing string API as a projection. Test the editor against [skill type tests](../tests/skill_types_test.gd), including mixed masks, formula costs and inherited types. Adding a registry entry should make it selectable even before it has a starter.
+
+### Reading an interaction before playtesting
+
+Select a hit group and switch the preview to **Branches**. Highlight eligible steps in place. Label skipped steps with the first failed gate. For the Leeching Venom draft, assuming the caster stays alive and both effects accept their recipients, show the following examples.
+
+| Hypothetical hit | Poison on target | Heal caster |
+| --- | --- | --- |
+| Miss | Skipped, missed | Skipped, missed |
+| Landed, no HP lost, survived | Eligible | Skipped, no HP loss |
+| Lost 20 HP, survived | Eligible | Eligible, 5 before healing limits |
+| Lost 20 HP, defeated | Skipped, target dead | Eligible, 5 before healing limits |
+
+These examples explain [HitEffect](../combat/effects/hit_effect.gd) gates. They do not predict damage. A collapsed branch should still show its recipient and gate. Keep executed results reserved for a resolver trace. For a usability check, ask an author to convert Arcane Barrier, explain which fields changed, then undo and verify that the original parameter references survived.
+
 ## Editing numbers and text
 
 Build one parameter editor around [ScalableParameter](../combat/definitions/scalable_parameter.gd) and the owner's scalable_values() bindings. Use role, unit and owning property together. Distinct fields can share a parameter. Do not persist index-based paths.
@@ -54,7 +95,7 @@ Build one parameter editor around [ScalableParameter](../combat/definitions/scal
 ## Implementation boundaries
 
 1. Build an editor-only plugin under addons/skill_workbench using EditorPlugin, split containers, a Tree or custom Control rows, and reusable form scenes. Keep layout and selection outside .tres files. Avoid a second gameplay schema.
-2. First prove editor execution on one file. The existing gameplay scripts lack @tool. Test reading exports and round-tripping nested resources inside the editor. Do not assume runtime methods or default constructors run there. If necessary, use a separate headless project process on a temporary draft for validation, descriptions and previews. Pass back plain results keyed by draft revision, discard stale results and surface failures. Verify serialized types, defaults and references before enabling writes. Avoid converting the entire simulator to @tool.
+2. First prove editor execution on one file. SkillDefinition and SkillTypeRegistry use @tool, but nested scripts such as HitEffect and EffectFormula do not. Test reading exports and round-tripping nested resources inside the editor. Do not assume runtime methods or default constructors run there. If necessary, use a separate headless project process on a temporary draft for validation, descriptions and previews. Pass back plain results keyed by draft revision, discard stale results and surface failures. Verify serialized types, defaults and references before enabling writes. Avoid converting the entire simulator to @tool.
 3. Use a small registry of slot descriptors for compound effects. Each maps an exported property to cardinality, label, recipient, context and accepted child types. children() flattens away slot meanings. Use exported property metadata for generic leaf forms, with specialized controls where useful. Preserve unknown fields and show unsupported types read-only if safe editing cannot be guaranteed.
 4. Keep each draft isolated from cached resources. Clone owned subresources with a memo table to preserve aliases. Keep external dependencies linked and locked. Offer an explicit local copy for external effects. [SkillDefinition.private_copy()](../combat/definitions/skill_definition.gd) deep-copies external resources for simulation and is unsuitable as the default save graph. Use occurrence paths for selection, object identity for sharing and stable keys for scouting. Warn on key changes with encounter references.
 5. Record each structural operation as one undoable command, including selection and sharing. Track the saved revision, prompt on close, and detect external file changes before writing. Preserve existing IDs and UIDs on edits. New files get fresh identities. Validate the draft with SkillDefinition.validate() and check affected references in a staged ContentCatalog. Guard malformed graphs before generating text. Link errors to fields when known and keep unlocalized errors at document level.
