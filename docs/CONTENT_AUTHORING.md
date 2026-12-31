@@ -228,6 +228,22 @@ Use [CombatCondition](../combat/definitions/combat_condition.gd) to compare the 
 
 For Rupture, compare the target's Bleed count with 3 using AT_LEAST. Give DamageEffect a zero base and a STACKS term with coefficient 8. If four stacks fall to two during the wind-up, the skill resolves for 16 before mitigation. The original requirement only controls activation.
 
+#### Queries, consumption and secondary recipients
+
+Use [StatusQuery](../combat/definitions/status_query.gd) with `CombatValue.field = QUERY`. Combine a status, category, required carried types (all must match), source and inclusive remaining-time bounds. The source is relative to the acting unit. A specific source ID is a battle unit ID. Duration filters and duration measurements ignore untimed effects. Empty results give zero.
+
+Choose `COUNT` for matching instances, `DISTINCT_STATUSES` for unique definition IDs, `DISTINCT_TYPES` for the union of their carried types, `PRESENT` for 0 or 1, or `SHORTEST` and `LONGEST` for seconds. An Imbuement carrying Enhancement counts once as an instance and twice as distinct types.
+
+Use the same query in a formula, activation requirement, trigger condition or AI-only `CombatConditionAdapter`. To prefer a target, set `TargetRanking.kind` to `HIGHEST_QUERY` or `LOWEST_QUERY` and pick the query and measure. Later rankings break ties.
+
+[ConsumeStatusEffect](../combat/effects/consume_status_effect.gd) spends matches on the target or caster. Choose newest, oldest or shortest remaining first. Set `distinct` for one instance per definition, `count = 0` for all, or `minimum = 0` for an optional cost. A required top-level cost gates automatic and manual activation. It checks again at resolution. If the minimum is unavailable, nothing is removed and the result is zero. All selected instances leave before their end triggers run, with reason `CONSUMED`. Use `CombatValue.CONSUMED_COUNT` in subsequent effects in the same branch. A child inherits the count and keeps its own changes local.
+
+[TargetedEffect](../combat/effects/targeted_effect.gd) runs its children on the caster, original recipient, current enemy, all allies, all enemies, lowest-health ally by percentage, or first other eligible enemy. Current enemy uses a living enemy targeted by the caster's active action, then party focus for friendly actors, then roster order. Use `exclude_original` and a recipient condition to narrow candidates. Ties follow roster order. A required top-level branch needs an eligible recipient for automatic or manual activation. Set `optional` for a bonus. Recipients are selected again when the branch resolves. Nested branches can return to the original recipient.
+
+Use a single primary target for a party-wide follow-up. The branch runs once **per parent recipient**. A top-level branch targeting surviving allies can still resolve after its preceding hit kills the primary enemy.
+
+For example, to drain up to three distinct Curses, set the query category to Curse, enable distinct consumption and set the count to 3. Follow it with damage using the consumed count, then a caster branch with a heal using the same count. Give the AI a distinct-status threshold of 2 and rank by highest distinct count. Manual commands can still spend one. See [the combat tests](../tests/dynamic_skills_test.gd) for working examples.
+
 #### Same-tick strikes
 
 Give [MultiHitEffect](../combat/effects/multi_hit_effect.gd) a count from 1 through 64 and one DamageEffect or HitEffect. Each target receives the whole sequence before the next target. Each strike reads fresh values before damage and on-hit effects. The opening hit cannot satisfy its own prior-state condition by adding a stack. A later strike can use it. Resolve reactions immediately, including Guard granted between strikes. Roll accuracy and block separately. Stop against a dead target or when the attacker dies.

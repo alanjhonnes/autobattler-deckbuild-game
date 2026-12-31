@@ -48,7 +48,7 @@ const ENCOUNTERS := {
 	"wood":{
 		"main":{"name":"Find the scout"},
 		"ambush":{"name":"Briar ambush","arena":"moonveil_road","waves":[["burrower","burrower","guard"]],"level":3,"gold":32,"xp":65},
-		"ridge":{"name":"Fire on the ridge","waves":[["guard","escort"],["bombardier","guard"]],"level":3,"gold":30,"xp":58}
+		"ridge":{"name":"Fire on the ridge","arena":"frostveil_pass","waves":[["guard","escort"],["bombardier","guard"]],"level":3,"gold":30,"xp":58}
 	},
 	"mine":{
 		"main":{"name":"Rescue Garrick"},

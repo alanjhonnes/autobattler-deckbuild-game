@@ -31,5 +31,5 @@ func dependencies() -> Array[StatusDefinition]:
 	var result: Array[StatusDefinition] = []
 	if formula:
 		for term in formula.terms:
-			if term and term.value and term.value.status: result.append(term.value.status)
+			if term and term.value and term.value.referenced_status(): result.append(term.value.referenced_status())
 	return result

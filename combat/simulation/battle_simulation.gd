@@ -186,8 +186,9 @@ func _resolve(actor: CombatantState, action: ActiveAction) -> void:
 		action.result.recipient(id)
 		var context := EffectContext.new(state.tick, actor, target, action.skill, events,action)
 		for effect in action.skill.effects:
-			if actor.health <= 0 or target.health <= 0:
-				break
+			if actor.health <= 0: break
+			# A killing hit can still be followed by a branch for living recipients.
+			if target.health <= 0 and not effect is TargetedEffect: continue
 			if effect.can_target(target): effect.resolve(context)
 		if target.health <= 0 and target.id == state.focus_id:
 			state.focus_id = -1

@@ -9,6 +9,9 @@ const Side = TriggeredReaction.Side
 const Basic = preload("res://content/skills/basic_attack.tres")
 
 func run(t) -> bool:
+	_killing_branch(t)
+	_query_actions(t)
+	_targeted_branches(t)
 	_atomic_conversion(t)
 	_consumption_retaliation(t)
 	_missing_expiry_actor(t)
@@ -44,6 +47,129 @@ func _formula(value: CombatValue, multiplier: float) -> EffectFormula:
 	term.coefficient = multiplier
 	formula.terms = [term]
 	return formula
+
+func _killing_branch(t) -> void:
+	var damage := DamageEffect.new()
+	damage.amount = 500
+	var branch := TargetedEffect.new()
+	branch.selection = TargetedEffect.Selection.ALL_ALLIES
+	var heal := HealEffect.new()
+	heal.amount = 10
+	branch.effects = [heal]
+	var skill := F.skill("Victory",damage,SkillDefinition.Timing.INSTANT)
+	skill.targets_ally = false
+	skill.targeting.pattern = TargetSelector.Pattern.SINGLE
+	skill.effects.append(branch)
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	hero.health -= 20
+	var initial := hero.health
+	t.check(sim.start(hero,hero.loadout.slots[0],foe) and foe.health == 0 and hero.health == initial + 10,"a killing hit still allows party healing")
+	var current := TargetedEffect.new()
+	current.selection = TargetedEffect.Selection.CURRENT_ENEMY
+	current.effects = [damage]
+	t.check(current.recipients(hero,hero) == [sim.state.units[2]],"current enemy skips dead targets")
+
+func _query_actions(t) -> void:
+	var query := StatusQuery.new()
+	query.category = StatusDefinition.Category.AILMENT
+	query.source = StatusQuery.Source.CASTER
+	var spend := ConsumeStatusEffect.new()
+	spend.query = query
+	spend.count = 2
+	var reward := TargetedEffect.new()
+	var heal := HealEffect.new()
+	heal.amount = 0
+	heal.amount_formula = _formula(_value(Field.CONSUMED_COUNT),7)
+	reward.effects = [heal]
+	var skill := F.skill("Drain stacks",spend,SkillDefinition.Timing.INSTANT)
+	skill.targets_ally = false
+	skill.targeting.pattern = TargetSelector.Pattern.SINGLE
+	skill.effects.append(reward)
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var a := sim.state.units[1]
+	var b := sim.state.units[2]
+	var slot := hero.loadout.slots[0]
+	var ai := PriorityAI.new()
+	var rule := hero.definition.priorities[0]
+	var rank := TargetRanking.new()
+	rank.kind = TargetRanking.Kind.HIGHEST_QUERY
+	rank.query = query
+	rule.rankings = [rank]
+	a.apply_status(F.Bleed,1)
+	t.check(not ActionRules.allowed(hero,slot,a) and ai.choose(hero,sim.state).slot != slot,"foreign stacks cannot pay the cost")
+	a.apply_status(F.Bleed,0)
+	var first := b.apply_status(F.Bleed,0,0,4).instance
+	var second := b.apply_status(F.Bleed,0,0,2).instance
+	var third := b.apply_status(F.Bleed,0,0,3).instance
+	t.check(query.read(hero,b,StatusQuery.Measure.DISTINCT_STATUSES) == 1 and query.read(hero,b) == 3,"query counts distinct statuses separately")
+	t.check(query.read(hero,b,StatusQuery.Measure.SHORTEST) == 2 and query.read(hero,b,StatusQuery.Measure.LONGEST) == 4,"query durations in seconds")
+	query.maximum_seconds = 2
+	t.check(query.read(hero,b) == 1,"inclusive duration filter")
+	query.maximum_seconds = -1
+	var gate := CombatConditionAdapter.new()
+	gate.condition = CombatCondition.new()
+	gate.condition.value = _value(Field.QUERY)
+	gate.condition.value.query = query
+	gate.condition.threshold = 4
+	rule.conditions = [gate]
+	t.check(ai.choose(hero,sim.state).slot != slot and ActionRules.allowed(hero,slot,b),"AI-only query threshold leaves manual orders available")
+	gate.condition.threshold = 1
+	var choice := ai.choose(hero,sim.state)
+	t.check(rule.describe().contains("highest") and choice.slot == slot and choice.target == b and query.read(hero,b) == 3,"rank eligible targets without spending")
+	hero.health -= 30
+	var before := hero.health
+	t.check(sim.start(hero,slot,b),"commit targeted consumption")
+	t.check(hero.health == before + 14 and query.read(hero,b) == 1,"consumed count reaches caster reward")
+	t.check(first.end_reason == StatusInstance.EndReason.ACTIVE and second.end_notified and third.end_reason == StatusInstance.EndReason.CONSUMED,"newest first, consumed end events")
+	spend.distinct = true
+	spend.minimum = 2
+	b.apply_status(F.Bleed,0)
+	t.check(spend.rejection_for(hero,b) != "","distinct minimum blocks repeated status")
+	spend.resolve(EffectContext.new(0,hero,b,skill,sim.events))
+	t.check(query.read(hero,b) == 2,"failed minimum spends nothing")
+
+func _targeted_branches(t) -> void:
+	var branch := TargetedEffect.new()
+	branch.selection = TargetedEffect.Selection.OTHER_ENEMY
+	var cost := ConsumeStatusEffect.new()
+	cost.query = StatusQuery.new()
+	cost.query.status = F.Bleed
+	branch.effects = [cost]
+	var skill := F.skill("Secondary",branch)
+	var sim := Base.new()._fight(t,[skill],2)
+	var hero := sim.state.units[0]
+	var a := sim.state.units[1]
+	var b := sim.state.units[2]
+	var ai := PriorityAI.new()
+	var slot := hero.loadout.slots[0]
+	t.check(ai.choose(hero,sim.state).slot != slot,"AI skips unavailable secondary target")
+	b.apply_status(F.Bleed,0)
+	var choice := ai.choose(hero,sim.state)
+	t.check(choice.slot == slot and choice.target == a and not ActionRules.allowed(hero,slot,b),"secondary cost guides primary choice")
+	var ctx := EffectContext.new(0,hero,a,skill,sim.events)
+	branch.resolve(ctx)
+	t.check(not b.has_status(F.Bleed.id) and ctx.target() == a,"secondary resolution preserves primary")
+	branch.selection = TargetedEffect.Selection.ALL_ENEMIES
+	branch.effects = [DamageEffect.new()]
+	var hp := a.health
+	branch.resolve(ctx)
+	t.check(a.health < hp and a.health == b.health,"all living enemies receive one effect")
+	branch.selection = TargetedEffect.Selection.LOWEST_ALLY
+	branch.exclude_original = true
+	t.check(branch.recipients(hero,hero).is_empty(),"lowest ally excludes primary")
+	var status := preload("res://content/statuses/flurry.tres")
+	var types := SkillTypeRegistry.bit(&"stance") | SkillTypeRegistry.bit(&"buff")
+	var posture := hero.apply_status(status,0,0,5,false,null,ctx,types).instance
+	cost.query.status = status
+	cost.query.required_types = [&"stance"]
+	cost.caster = true
+	skill.effects = [cost]
+	t.check(skill.validate().is_empty() and cost.query.read(hero,hero,StatusQuery.Measure.DISTINCT_TYPES) == 2,"multiple carried types on one status")
+	cost.resolve(ctx)
+	t.check(ctx.consumed_count == 1 and posture.end_notified and not hero.has_status(status.id),"caster consumption ends one stance")
 
 func _requirements(t) -> void:
 	var gate := CombatCondition.new()

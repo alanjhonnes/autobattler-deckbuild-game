@@ -153,6 +153,28 @@ func _layouts() -> void:
 	scene._pause()
 	scene._process(.25)
 	check(arena.world.atmosphere[0].get_shader_parameter("clock") > mist_clock,"Mist resumes with combat")
+	scene.preview_arena = preload("res://content/arenas/frostveil_pass.tres")
+	scene.restart()
+	_check_parallax(arena)
+	check(arena.world.layers.size() == 5 and arena.world.layers.back().foreground,"Frostveil scenery and near snow")
+	var cliffs := arena.world.layers[2].get_child(0) as MeshInstance3D
+	check(cliffs.get_aabb().end.z < arena.level.ground_back_z,"Frostveil cliff stays behind the trail")
+	var drift := arena.world.bank.get_node("Roadside drift") as MeshInstance3D
+	check(drift.material_override.shader == arena.level.ground and drift.material_override.get_shader_parameter("roadside"),
+			"Frostveil drifts use the road snow and lighting")
+	check(drift.get_aabb().position.y < 0. and drift.get_aabb().end.y > 0.,
+			"Frostveil snowbanks taper into the road")
+	var fog_depth := INF
+	for title in ["Summit clouds","Ravine mist","Cliff wisps"]:
+		var fog := arena.world.get_node(title) as MeshInstance3D
+		var depth := -fog.position.z
+		check(depth < fog_depth and depth > -arena.level.ground_back_z,"Fog layers recede behind the road")
+		fog_depth = depth
+	arena.advance_to(2.5)
+	arena.present(3.,0)
+	for surface in arena.world.surfaces:
+		check(is_equal_approx(surface.get_shader_parameter("stage"),2.5),"Frostveil lighting follows travel")
+		check(is_equal_approx(surface.get_shader_parameter("clock"),3.),"Frostveil uses the combat clock")
 	scene.preview_arena = preload("res://content/arenas/crimson.tres")
 	scene.restart()
 	var lamp: OmniLight3D = arena.world.lamps[0]

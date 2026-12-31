@@ -166,8 +166,8 @@ func run() -> void:
 		for i in flow.game.Region.fight_count(key):
 			if key == "wood":
 				var arena = flow.page.get_node("BattleView/Arena")
-				var ambush: bool = flow.game.data.mission == "ambush"
-				_check(arena.level.id == (&"moonveil_road" if ambush else &"forest"),"Alderwood stage scenery")
+				var levels := {"main":&"forest","ambush":&"moonveil_road","ridge":&"frostveil_pass"}
+				_check(arena.level.id == levels[flow.game.data.mission],"Alderwood stage scenery")
 			if flow.game.fight_index() != i:
 				failed = true
 			if not win():

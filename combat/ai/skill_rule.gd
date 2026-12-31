@@ -23,6 +23,8 @@ func describe() -> String:
 	for condition in conditions:
 		parts.append(condition.describe())
 	for ranking in rankings:
+		if ranking.kind in [TargetRanking.Kind.HIGHEST_QUERY,TargetRanking.Kind.LOWEST_QUERY] and ranking.query:
+			parts.append("Prefer " + ranking.query_label())
 		if ranking.kind == TargetRanking.Kind.MISSING_STATUS and ranking.status:
 			parts.append("Prefer targets without " + ranking.status.title)
 	return " · ".join(parts)

@@ -134,6 +134,9 @@ func validate() -> PackedStringArray:
 						if status not in statuses: errors.append(rule.resource_path + ": AI status not registered")
 			for ranking in rule.rankings:
 				if not ranking: errors.append(rule.resource_path + ": null ranking")
+				elif ranking.kind in [TargetRanking.Kind.HIGHEST_QUERY,TargetRanking.Kind.LOWEST_QUERY]:
+					if not ranking.query or not ranking.query.valid() or ranking.measure not in StatusQuery.Measure.values() or (ranking.query.status and ranking.query.status not in statuses):
+						errors.append(rule.resource_path + ": invalid ranking query")
 				elif ranking.kind == TargetRanking.Kind.MISSING_STATUS and (not ranking.status or ranking.status not in statuses):
 					errors.append(rule.resource_path + ": missing or unregistered ranking status")
 

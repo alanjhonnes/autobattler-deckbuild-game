@@ -8,7 +8,7 @@ signal selection_changed
 
 const Inspect = preload("res://app/inspect.gd")
 const Metrics = preload("res://party/skill_stats.gd")
-const Icon = preload("res://party/skill_icon.gd")
+const Icon = preload("res://combat/view/cooldown_icon.gd")
 var state: BattleState
 var hero: CombatantState
 var unit_details := false
@@ -98,7 +98,7 @@ func select_hero(id: int) -> void:
 			continue
 		var rule := hero.definition.priorities[i]
 		var skill := rule.skill
-		item.get_child(0).visual = skill.visual
+		item.get_child(0).visual = SkillVisual.for_skill(skill,hero.definition)
 		item.get_child(0).queue_redraw()
 		item.get_child(1).text = skill.title
 		var type_icon := item.get_node("Type") as TextureRect
@@ -127,6 +127,7 @@ func refresh() -> void:
 	for i in hero.definition.priorities.size():
 		var item := controls[i]
 		var slot := hero.loadout.get_slot(i)
+		item.get_child(0).progress = slot.recharge_progress(hero)
 		var skill := slot.definition
 		var preview := ActionRules.command(hero,slot)
 		if _preview_revision != hero.stats.revision:
@@ -231,18 +232,16 @@ func _draw() -> void:
 		tint = ROSE if failed else MINT
 	if unit_details:
 		if hint:
-			label(540,18,hint,14,tint,false,452)
-		else:
-			label(540,18,"SKILLS   /   COOLDOWNS",13,MUTED)
+			label(410,20,hint,14,tint,false,521)
 		return
 	if hint:
-		label(182,17,hint,14,tint,false,720)
+		label(25,19,hint,14,tint,false,720)
 		return
 	var selected_name := hero.display_name
 	if state.party_size > 4:
 		selected_name = "%d  %s" % [hero.id+1,selected_name]
-	var energy_x := 192 + ThemeDB.fallback_font.get_string_size(selected_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-	label(182,17,selected_name,14,MUTED)
-	UnitStats.draw(self,"Energy",energy_x,1,20)
+	var energy_x := 35 + ThemeDB.fallback_font.get_string_size(selected_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	label(25,19,selected_name,14,MUTED)
+	UnitStats.draw(self,"Energy",energy_x,3,20)
 	hint = "%d/%d EN      Click a hero for skills   ·   %s select   ·   1–9 activate" % [floori(hero.energy),hero.max_energy,"F1" if state.party_size==1 else "F1–F%d" % mini(9,state.party_size)]
-	label(energy_x+22,17,hint,14,MUTED,false,880-energy_x)
+	label(energy_x+22,19,hint,14,MUTED,false,880-energy_x)

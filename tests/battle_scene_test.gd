@@ -73,6 +73,15 @@ func test_display_resize() -> void:
 		check(main.screen == scene and scene.paused and view.state.tick == tick,"resize preserves paused battle")
 		check(view.size == Vector2(dims) and arena.size == Vector2(field),"battle fills resized display")
 		check(arena.get_node("Stage").size == field and arena.foreground.size == field,"matching render layers")
+		var panel = view.get_node("Performance")
+		var left: Rect2 = panel.dps_tab.get_global_rect()
+		var middle: Rect2 = panel.log_tab.get_global_rect()
+		var right: Rect2 = panel.unit_tab.get_global_rect()
+		check(is_equal_approx(left.position.x+right.end.x,float(dims.x)),"tab row centered on resize")
+		check(left.end.x < middle.position.x and middle.end.x < right.position.x,"tabs ordered horizontally")
+		for tab in [left,middle,right]:
+			var overlap: float = (tab.end.y-panel.global_position.y)/panel.scale.y
+			check(overlap > 0 and overlap <= 8,"tabs slightly overlap the panel")
 		for card in view.cards:
 			var foot: Vector2 = card.actor.global_position
 			check(foot.distance_to(card.get_node("Overlay").global_position) < .01,"label follows resized actor")
@@ -337,9 +346,39 @@ func run() -> void:
 			scene.orders.select_hero(1)
 			await process_frame
 			check(panel.selected_card == view.cards[1],"unit tab follows selection changes")
+			var hero: CombatantState = scene.orders.hero
+			var slot := hero.loadout.slots[0]
+			var icon = panel.skills.get_child(0).get_child(0)
+			check(icon.visual == SkillVisual.for_skill(slot.definition,hero.definition),"skill panel shows selected hero's icon")
+			check(icon.progress > 0 and icon.progress < 1 and is_equal_approx(icon.progress,slot.recharge_progress(hero)),"live radial cooldown")
+			var timer := SkillSlotState.new(slot.definition)
+			timer.start_cooldown(2.)
+			check(timer.recharge_progress(hero) == 0.,"cooldown begins covered")
+			timer.advance_cooldown(BattleState.HZ)
+			check(timer.recharge_progress(hero) == 0.5,"halfway reveal uses actual duration")
+			timer.advance_cooldown(0.)
+			check(timer.recharge_progress(hero) == 0.5,"paused recharge holds the sweep")
+			timer.advance_cooldown(BattleState.HZ)
+			check(timer.recharge_progress(hero) == 1.,"ready skill fully revealed")
+			var poison := hero.apply_status(preload("res://content/statuses/poison.tres"),3,1,2.).instance
+			poison.remaining = BattleState.HZ
+			view.refresh(scene.battle.events)
+			var effect_cell = panel.effects.get_child(0)
+			var effect_icon = effect_cell.get_child(0)
+			check(effect_icon.progress == 0.5 and effect_cell.has_meta("inspect"),"status shows remaining duration and tooltip")
 			if "--capture" in OS.get_cmdline_user_args():
+				await process_frame
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.godot/unit_tab.png")
+			poison.remaining = BattleState.HZ/2
+			view.refresh(scene.battle.events)
+			check(effect_icon.progress == 0.25,"effect darkens as time runs out")
+			poison.reset_duration(0.)
+			view.refresh(scene.battle.events)
+			check(effect_icon.progress == 1.,"untimed effect remains fully visible")
+			hero.remove_instance(poison)
+			view.refresh(scene.battle.events)
+			check(not effect_cell.visible,"removed effect leaves the panel")
 		var damage: int = panel.metrics.team.damage
 		check(damage == 460 - view.state.units[3].health,"effective team damage")
 		var count: int = view.history.size()

@@ -102,6 +102,9 @@ func referenced_statuses() -> Array[StatusDefinition]:
 	return []
 
 
+func rejection_for(_actor: CombatantState, target: CombatantState) -> String:
+	return target_rejection(target)
+
 func target_rejection(target: CombatantState) -> String:
 	return "" if can_target(target) else "Invalid target"
 

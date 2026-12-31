@@ -28,8 +28,13 @@ static func retime(ctx: EffectContext, stack: StatusInstance, ticks: int) -> voi
 
 static func spend_stack(ctx: EffectContext, stack: StatusInstance) -> void:
 	if not ctx.target().remove_instance(stack,StatusInstance.EndReason.CONSUMED): return
+	status_spent(ctx,stack)
+
+static func status_spent(ctx: EffectContext, stack: StatusInstance) -> void:
 	_record_spent(ctx,stack)
 	status_ended(ctx,ctx.target(),stack)
+	if stack.definition.category == StatusDefinition.Category.STANCE:
+		ctx.target().notify(CombatReaction.Hook.STANCE_ENDED,ctx,stack)
 
 static func _record_spent(ctx: EffectContext, stack: StatusInstance) -> void:
 	var event := ctx.record(BattleEvent.STACKS_CONSUMED)

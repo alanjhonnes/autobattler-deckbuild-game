@@ -68,10 +68,10 @@ static func check(actor: CombatantState, slot: SkillSlotState, target: Combatant
 		q.recipients.append(target.id)
 	if q.recipients.is_empty(): return q.reject("No living recipients",ActionEligibility.Failure.TARGET)
 	for effect in skill.effects:
-		reason = effect.target_rejection(target)
+		reason = effect.rejection_for(actor,target)
 		if not reason: continue
 		for id in q.recipients:
-			if id != target.id and effect.target_rejection(actor.battle.unit(id)).is_empty():
+			if id != target.id and effect.rejection_for(actor,actor.battle.unit(id)).is_empty():
 				reason = ""
 				break
 		if reason: return q.reject(reason, ActionEligibility.Failure.REQUIREMENT)

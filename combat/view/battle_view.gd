@@ -289,6 +289,7 @@ func refresh(events: Array[BattleEvent], update_orders := true) -> void:
 		for id in cast.target_ids: cards[id].warn(progress)
 	for card in cards:
 		card.refresh(state)
+	$Performance.refresh_unit_icons()
 	$Field.refresh()
 	_sync_charge()
 	queue_redraw()
@@ -507,24 +508,24 @@ func _draw() -> void:
 		return
 	draw_set_transform($Performance.position,0,$Performance.scale)
 	if not state.outcome:
-		label(hud_width-326,17,"Scroll to review    ·    M for meter",14,MUTED,false,298,HORIZONTAL_ALIGNMENT_RIGHT)
+		label(hud_width-326,19,"Scroll to review    ·    M for meter",14,MUTED,false,298,HORIZONTAL_ALIGNMENT_RIGHT)
 	var last := history.size()-scroll
 	var first := maxi(0,last-_rows())
 	for i in range(first,last):
 		var e := history[i]
-		var y := (20 if state.outcome else 45) + (i-first)*22
+		var y := (22 if state.outcome else 45) + (i-first)*22
 		if i == last-1:
-			box(182,y-18,hud_width-209,23,Color("19253a"))
-		label(189,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
+			box(25,y-18,hud_width-50,23,Color("19253a"))
+		label(32,y,"%05.2f" % (e.tick/float(BattleState.HZ)),14,MUTED)
 		var tint: Color = tints[e.actor_id] if e.actor_id >= 0 else MUTED
 		var source: String = state.units[e.actor_id].display_name if e.actor_id >= 0 else "Prior fight"
-		diamond(260,y-5,4,tint)
-		label(276,y,source,15,tint,false,145)
+		diamond(107,y-5,4,tint)
+		label(123,y,source,15,tint,false,172)
 		match e.kind:
 			BattleEvent.HEAL:
-				UnitStats.draw(self,"Health",423,y-15,18)
+				UnitStats.draw(self,"Health",300,y-15,18)
 			BattleEvent.HIT:
-				UnitStats.draw(self,"Armor" if e.armor_prevented else "Attack damage",423,y-15,18)
+				UnitStats.draw(self,"Armor" if e.armor_prevented else "Attack damage",300,y-15,18)
 			BattleEvent.START when e.energy:
-				UnitStats.draw(self,"Energy",423,y-15,18)
-		label(445,y,_description(e),15,GOLD if e.bonus or e.kind == BattleEvent.END else IVORY)
+				UnitStats.draw(self,"Energy",300,y-15,18)
+		label(323,y,_description(e),15,GOLD if e.bonus or e.kind == BattleEvent.END else IVORY,false,hud_width-348)

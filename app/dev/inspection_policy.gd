@@ -83,6 +83,8 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 		for metric in rule.rankings:
 			if metric.kind == TargetRanking.Kind.LOWEST_HEALTH:
 				ranking.append("lowest HP %")
+			elif metric.kind in [TargetRanking.Kind.HIGHEST_QUERY,TargetRanking.Kind.LOWEST_QUERY]:
+				ranking.append(metric.query_label())
 			elif not actor.hostile and not skill.targets_ally:
 				ranking.append("party focus")
 		ranking.append("slot order")

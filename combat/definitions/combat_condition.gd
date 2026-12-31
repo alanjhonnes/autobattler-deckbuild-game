@@ -40,7 +40,7 @@ func _evaluate(actor: CombatantState, target: CombatantState, ctx: EffectContext
 		actor = roles.get(value.subject)
 		if not actor: return null
 		target = actor
-	if value.caster and not actor and value.field < CombatValue.Field.ENERGY_PAID: return null
+	if value.caster and not actor and (value.field < CombatValue.Field.ENERGY_PAID or value.field == CombatValue.Field.QUERY): return null
 	if value.field in [CombatValue.Field.ENERGY_PAID,CombatValue.Field.ADRENALINE_PAID] and (not ctx or not ctx.action):
 		return null
 	var amount := value.read(actor,target,ctx)
@@ -54,7 +54,7 @@ func _evaluate(actor: CombatantState, target: CombatantState, ctx: EffectContext
 func statuses(path: Array = []) -> Array[StatusDefinition]:
 	var result: Array[StatusDefinition] = []
 	if self in path: return result
-	if value and value.status: result.append(value.status)
+	if value and value.referenced_status(): result.append(value.referenced_status())
 	for child in children:
 		if child is CombatCondition: result.append_array(child.statuses(path + [self]))
 	return result

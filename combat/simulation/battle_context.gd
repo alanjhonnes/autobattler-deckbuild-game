@@ -32,6 +32,16 @@ func unit(id: int) -> CombatantState:
 func recipients(selector: TargetSelector, actor: CombatantState, anchor: CombatantState, allies: bool) -> Array[int]:
 	return selector.collect(_battle.get_ref(),actor,anchor,allies)
 
+func focused_enemy(actor: CombatantState) -> CombatantState:
+	var state: BattleState = _battle.get_ref()
+	if not state: return null
+	var preferred := unit(actor.action.target_id) if actor.action else null
+	if preferred and preferred.hostile != actor.hostile and preferred.health > 0: return preferred
+	if not actor.hostile:
+		preferred = unit(state.focus_id)
+		if preferred and preferred.hostile and preferred.health > 0: return preferred
+	return state.first_living(not actor.hostile)
+
 func living(hostile: bool, rear_only := false) -> Array[int]:
 	var ids: Array[int] = []
 	var state: BattleState = _battle.get_ref()

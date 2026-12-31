@@ -59,6 +59,7 @@ func carry_party_from(previous: BattleState) -> void:
 		member.restore_statuses(effects)
 		for index in member.loadout.slots.size():
 			member.loadout.slots[index].work_remaining = prior.loadout.slots[index].work_remaining
+			member.loadout.slots[index].cooldown_ticks = prior.loadout.slots[index].cooldown_ticks
 
 
 ## Party slots can change between fights. Persist hero identities, never enemy slots.

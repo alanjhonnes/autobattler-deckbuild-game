@@ -143,6 +143,7 @@ func validate() -> PackedStringArray:
 	if activation_requirement and not activation_requirement.valid(): errors.append("Invalid activation requirement")
 	errors.append_array(validate_graph(effects))
 	for effect in all_effects():
+		if not effect is ApplyStatusEffect: continue
 		for status in effect.referenced_statuses():
 			if status and status.category == StatusDefinition.Category.STANCE:
 				if timing != Timing.INSTANT or not targets_ally or not targeting or targeting.pattern != TargetSelector.Pattern.SELF:

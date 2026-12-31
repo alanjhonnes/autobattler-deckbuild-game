@@ -5,6 +5,8 @@ extends "res://combat/simulation/combat_event_context.gd"
 const StatusResolver = preload("res://combat/simulation/status_resolver.gd")
 const HealthResolver = preload("res://combat/simulation/health_resolver.gd")
 
+var original_target: CombatantState
+var consumed_count := 0
 var damage := 0
 var last_hit: HitResult
 var last_health_event: BattleEvent
@@ -33,6 +35,8 @@ func penetration() -> float:
 
 func linked(result: Variant, self_target := false) -> EffectContext:
 	var child := EffectContext.new(_tick,_actor,_actor if self_target else _target,_skill,_events,action,dispatcher)
+	child.original_target = original_target
+	child.consumed_count = consumed_count
 	child.trigger_result = result
 	child.event_amount = event_amount
 	child._direct = _direct
@@ -110,6 +114,9 @@ func consume_stacks(data: StatusDefinition, count: int) -> bool:
 
 func retime(stack: StatusInstance, ticks: int) -> void:
 	StatusResolver.retime(self,stack,ticks)
+
+func status_spent(stack: StatusInstance) -> void:
+	StatusResolver.status_spent(self,stack)
 
 func spend_stack(stack: StatusInstance) -> void:
 	StatusResolver.spend_stack(self,stack)

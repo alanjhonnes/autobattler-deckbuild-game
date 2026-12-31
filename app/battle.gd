@@ -195,6 +195,9 @@ func restore_ambience() -> void:
 	elif key == "moonveil_road":
 		key = "night"
 		arena = "forest"
+	elif key == "frostveil_pass":
+		key = "night"
+		arena = "emerald_steppe"
 	feedback.ambience("night" if camp or key=="waystation" else key, camp == null, arena)
 
 func _load_stage() -> void:

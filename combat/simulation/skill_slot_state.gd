@@ -3,11 +3,13 @@ extends RefCounted
 
 var definition: SkillDefinition
 var remaining := 0
+var cooldown_ticks := 0
 var _fraction := 0.0
 ## Saved cooldowns use ticks, including any partial tick earned by faster recharge.
 var work_remaining: float:
 	get: return remaining - _fraction
 	set(value):
+		cooldown_ticks = 0
 		remaining = ceili(value)
 		_fraction = remaining - value
 
@@ -48,6 +50,16 @@ static func valid_bindings(timers: Variant, unit: CombatantState) -> bool:
 func start_cooldown(seconds := definition.cooldown) -> void:
 	_fraction = 0.0
 	remaining = BattleState.ticks(seconds)
+	cooldown_ticks = remaining
+
+
+func recharge_progress(unit: CombatantState) -> float:
+	if not remaining:
+		return 1.0
+	# Older saves only carry remaining work. Estimate the original duration once.
+	if not cooldown_ticks:
+		cooldown_ticks = maxi(remaining,BattleState.ticks(definition.cooldown_parameter.for_caster(unit)))
+	return clampf(1.0-work_remaining/cooldown_ticks,0.0,1.0)
 
 
 func advance_cooldown(ticks: float) -> void:
