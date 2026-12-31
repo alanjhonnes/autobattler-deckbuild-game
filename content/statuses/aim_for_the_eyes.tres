@@ -3,14 +3,41 @@
 [ext_resource type="Resource" path="res://content/statuses/blind.tres" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r1"]
 
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="condition"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="scalable_parameter"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Marksmanship": 1.0}
+add_per_step = 1.5
+integer = false
+
+[sub_resource type="Resource" id="Scaled0"]
+script = ExtResource("scalable_parameter")
+base = 20
+scaling = SubResource("Rule0")
+
+[sub_resource type="Resource" id="BlindStacks"]
+script = ExtResource("value")
+field = 7
+status = ExtResource("r0")
+
+[sub_resource type="Resource" id="HasBlind"]
+script = ExtResource("condition")
+value = SubResource("BlindStacks")
+
 [resource]
 script = ExtResource("r1")
 id = &"aim_for_the_eyes"
 title = "Aim for the Eyes!"
 duration = 5
 prominent = true
-description = "Attack skills deal 20% more damage against Blind enemies."
+description_values = Array[ExtResource("scalable_parameter")]([SubResource("Scaled0")])
+description_template = "Attack skills deal {0}% more damage against Blind enemies."
 category = 1
 stacking = 1
-bonus_against = ExtResource("r0")
-attack_bonus = 0.2
+attack_condition = SubResource("HasBlind")
+attack_bonus_parameter = SubResource("Scaled0")

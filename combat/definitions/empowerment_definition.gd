@@ -18,6 +18,13 @@ func _init() -> void:
 func matches(tags: Array[StringName], basic: bool) -> bool:
 	return (scope == Scope.ANY or (scope == Scope.BASIC_ATTACKS) == basic) and GameplayTag.matches(tags, required_tags, excluded_tags,any_tags)
 
+func scalable_values() -> Array[Binding]:
+	var values := super.scalable_values()
+	for bonus in bonuses:
+		if bonus and bonus.percent_parameter:
+			values.append(Binding.new(bonus.percent_parameter,Binding.Unit.PERCENT,Binding.Role.SPELL_BONUS))
+	return values
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if empowered_visual: errors.append_array(empowered_visual.validate())

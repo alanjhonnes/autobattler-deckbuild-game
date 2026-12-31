@@ -121,7 +121,7 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 		var order := 0
 		var counts := {}
 		var has_stance := false
-		var weapon_slots := {}
+		var groups_seen := {}
 		var independent := 0
 		for effect in saved[hero]:
 			if not effect is Dictionary or not effect.get("id") is String or effect.id not in definitions:
@@ -136,10 +136,10 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				for id in ids:
 					if not id is String or StringName(id) not in SkillTypeRegistry.IDS: return false
 			var types: Array = effect.get("carried_types",[])
-			if "enhancement" in types or "imbuement" in types:
-				var slot := "imbuement" if "imbuement" in types else "enhancement"
-				if weapon_slots.has(slot): return false
-				weapon_slots[slot] = true
+			var slot := definition.group_for(types)
+			if slot:
+				if groups_seen.has(slot): return false
+				groups_seen[slot] = true
 			var ranks = effect.get("trigger_ranks",{})
 			if not ranks is Dictionary: return false
 			for key in ranks:
@@ -176,8 +176,6 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 					if typeof(bonus[2]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(bonus[2]): return false
 					if bonus[1] == EmpowermentModifier.Modifier.Operation.MULTIPLY and bonus[2] < 0: return false
 					if bonus[0] == EmpowermentModifier.Stat.ENERGY_REFUND and (bonus[2] <= 0 or bonus[2] > 1): return false
-			var remainder = effect.get("damage_remainder",0.0)
-			if typeof(remainder) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(remainder) or absf(remainder) > 0.5: return false
 			for key in ["potency","elapsed","remaining","duration","order"]:
 				var value = effect.get(key)
 				if not _whole(value):

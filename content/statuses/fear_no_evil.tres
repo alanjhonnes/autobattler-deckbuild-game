@@ -2,13 +2,33 @@
 
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r0"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="scalable_parameter"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="stat_modifier"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Inspiration": 1.0}
+add_per_step = 1.0
+
+[sub_resource type="Resource" id="Scaled0"]
+script = ExtResource("scalable_parameter")
+base = 10
+scaling = SubResource("Rule0")
+
+[sub_resource type="Resource" id="Armor"]
+script = ExtResource("stat_modifier")
+stat = 5
+value_parameter = SubResource("Scaled0")
+
 [resource]
 script = ExtResource("r0")
 id = &"fear_no_evil"
 title = "Fear No Evil!"
 duration = 5
 prominent = true
-description = "Gain 10 armor."
+description_values = Array[ExtResource("scalable_parameter")]([SubResource("Scaled0")])
+description_template = "Gain {0} armor."
 category = 1
 stacking = 1
-modifiers = {5: 10}
+stat_modifiers = Array[ExtResource("stat_modifier")]([SubResource("Armor")])

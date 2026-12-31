@@ -28,8 +28,8 @@ static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringNa
 	var result := HitResult.new()
 	result.prior_counts = ctx.target().status_index.counts()
 	if ctx.direct_action() and GameplayTag.ATTACK in ctx.tags() and GameplayTag.BASIC not in ctx.tags():
-		for stack in ctx.actor().statuses:
-			if stack.definition.bonus_against and ctx.has_status(stack.definition.bonus_against.id):
+		for stack in ctx.actor().status_index.attack_modifiers:
+			if stack.definition.attack_condition.matches(ctx.actor(),ctx.target(),ctx):
 				var factor: float = 1.0 + stack.definition.attack_bonus
 				base *= factor
 				bonus *= factor
@@ -52,7 +52,7 @@ static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringNa
 		return result
 	var event := ctx.record(BattleEvent.HIT)
 	# Snapshot damage before a consuming hit removes its own bonus.
-	result.amount = _incoming(ctx,result.amount)
+	result.amount = roundi(result.amount * ctx.target().stats.get_value(CombatStat.Type.HIT_DAMAGE_TAKEN))
 	if result.landed and not removed.is_empty():
 		ctx.consume_on_hit(removed)
 		event.detail = removed
@@ -72,16 +72,6 @@ static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringNa
 	_finish_loss(ctx,change)
 	return result
 
-static func _incoming(ctx: EffectContext, amount: int, stack: StatusInstance = null) -> int:
-	if amount <= 0: return 0
-	var scaled := amount * ctx.target().stats.get_value(CombatStat.Type.DAMAGE_TAKEN)
-	if not stack: return roundi(scaled)
-	# Carry fractional damage between ticks so small ticks benefit.
-	scaled += stack.damage_remainder
-	var rounded := roundi(scaled)
-	stack.damage_remainder = scaled - rounded
-	return rounded
-
 ## Damage without a hit roll, mitigation, on-hit effects or weapon adrenaline.
 static func indirect_damage(ctx: EffectContext, amount: int) -> int:
 	if not ctx.target_alive(): return 0
@@ -89,7 +79,7 @@ static func indirect_damage(ctx: EffectContext, amount: int) -> int:
 	if ctx.trigger_status:
 		event.status_icon = ctx.trigger_status.definition.icon
 		event.status_tint = ctx.trigger_status.definition.tint
-	var change := _commit_health(ctx,_incoming(ctx,amount),ctx.actor().id,event.kind)
+	var change := _commit_health(ctx,amount,ctx.actor().id,event.kind)
 	event.amount = change.amount
 	event.lethal = change.lethal()
 	_damage_events(ctx,change)
@@ -111,7 +101,7 @@ static func periodic_hit(ctx: EffectContext, status: StatusInstance, amount := -
 	event.binding_id = status.binding_id
 	event.status_id = status.definition.id
 	event.status_title = status.definition.title
-	var incoming := _incoming(ctx,status.potency if amount < 0 else amount,status)
+	var incoming := status.potency if amount < 0 else amount
 	var change := _commit_health(ctx,incoming,status.source_id,event.kind)
 	change.status = status
 	event.amount = change.amount

@@ -5,7 +5,9 @@ enum Stat { DAMAGE, HEALING, POTENCY, ENERGY, ADRENALINE, SPEED, OUTPUT, PENETRA
 const Modifier = preload("res://combat/definitions/stat_modifier.gd")
 @export var stat := Stat.DAMAGE
 @export var operation := Modifier.Operation.INCREASED
-@export var value := 0.0
+@export var percent_parameter: ScalableParameter
+@export var value := 0.0:
+	get: return percent_parameter.base / 100.0 if percent_parameter else value
 
 func valid() -> bool:
 	if stat == Stat.ENERGY_REFUND:

@@ -59,7 +59,11 @@ func validate() -> PackedStringArray:
 		for weapon in profession.weapons:
 			if weapon not in weapons: errors.append(profession.resource_path + ": weapon not registered")
 	for status in statuses:
-		if status: _validate_reactions(status.reactions,status.resource_path,errors)
+		if not status: continue
+		_validate_reactions(status.reactions,status.resource_path,errors)
+		if status.attack_condition:
+			for dependency in status.attack_condition.statuses():
+				if dependency not in statuses: errors.append(status.resource_path + ": unknown Attack condition status")
 	var attributes := {}
 	for profession in professions:
 		if profession:

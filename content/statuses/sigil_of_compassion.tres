@@ -3,11 +3,25 @@
 [ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="scalable_parameter"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Devotion": 1.0}
+add_per_step = 2.5
+integer = false
+
+[sub_resource type="Resource" id="Scaled0"]
+script = ExtResource("scalable_parameter")
+base = 50
+scaling = SubResource("Rule0")
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
 stat = 1
 operation = 1
-value = 0.5
+percent_parameter = SubResource("Scaled0")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r0")
@@ -21,6 +35,7 @@ id = &"sigil_of_compassion"
 title = "Sigil of Compassion"
 duration = 10
 prominent = true
-description = "Next healing Spell heals 50% more and costs 3 less energy."
+description_values = Array[ExtResource("scalable_parameter")]([SubResource("Scaled0")])
+description_template = "Next healing Spell heals {0}% more and costs 3 less energy."
 required_tags = Array[StringName]([&"spell", &"healing"])
 bonuses = Array[ExtResource("r0")]([SubResource("s0"), SubResource("s1")])

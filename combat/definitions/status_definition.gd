@@ -9,13 +9,26 @@ enum Category { TAG, BUFF, AILMENT, CURSE, STANCE, EMPOWERMENT }
 enum Stacking { UNIQUE, REFRESH, INDEPENDENT, REPLACE_WEAKER, EXTEND_DURATION, ADD_POTENCY }
 enum AtLimit { REJECT, REFRESH_OLDEST }
 const MAX_MERGED_VALUE := 2147483647
-@export var bonus_against: StatusDefinition
-@export var attack_bonus := 0.0
+## Optional mutually exclusive family. Weapon effects also infer one from carried types.
+@export var exclusive_group: StringName
+@export var attack_condition: CombatCondition
+@export var attack_bonus_parameter: ScalableParameter
+@export var attack_bonus := 0.0:
+	get: return attack_bonus_parameter.base / 100.0 if attack_bonus_parameter else attack_bonus
 @export var visual: SkillVisual
 @export var id: StringName
 @export var title: String
 ## Tooltip text may use {potency} and {duration} from the active effect.
-@export_multiline var description: String
+@export_multiline var description_template: String
+@export var description_values: Array[ScalableParameter] = []
+@export_multiline var description: String:
+	get:
+		if description_values.is_empty(): return description
+		var text := description_template
+		for i in description_values.size():
+			if not description_values[i]: continue
+			text = text.replace("{%d}" % i,String.num(description_values[i].base,2).trim_suffix(".0"))
+		return text
 @export var category := Category.TAG
 @export var stacking := Stacking.UNIQUE
 ## Optional gameplay limit per recipient for independently timed stacks.
@@ -97,6 +110,9 @@ func modifier_summary(stacks := 1) -> String:
 func multiplier_summary(stacks: int) -> String:
 	var parts := PackedStringArray()
 	for modifier in stat_modifiers:
+		if modifier.operation == Modifier.Operation.FLAT:
+			parts.append("%+d %s" % [modifier.value * stacks,String(CombatStat.Type.keys()[modifier.stat]).to_lower()])
+			continue
 		if modifier.operation == Modifier.Operation.INCREASED:
 			var name := String(CombatStat.Type.keys()[modifier.stat]).replace("_"," ").to_lower()
 			parts.append("%+d%% %s" % [roundi(modifier.value * stacks * 100),name])
@@ -115,8 +131,35 @@ static func flag(identity: StringName) -> StatusDefinition:
 	data.title = String(identity)
 	return data
 
+func group_for(types: Array) -> StringName:
+	if category == Category.STANCE: return &"stance"
+	if exclusive_group: return exclusive_group
+	if &"imbuement" in types: return &"imbuement"
+	if &"enhancement" in types: return &"enhancement"
+	return &""
+
+const Binding = preload("res://combat/definitions/scalable_value.gd")
+
+func scalable_values() -> Array[Binding]:
+	var values: Array[Binding] = []
+	if attack_bonus_parameter:
+		values.append(Binding.new(attack_bonus_parameter,Binding.Unit.PERCENT,Binding.Role.ATTACK_BONUS))
+	for entry in stat_modifiers:
+		if entry and entry.value_parameter:
+			var role := Binding.Role.ARMOR if entry.stat == CombatStat.Type.ARMOR else Binding.Role.POTENCY
+			values.append(Binding.new(entry.value_parameter,Binding.Unit.COUNT,role))
+	return values
+
 func validate() -> PackedStringArray:
 	var errors := Modifier.validate_all(stat_modifiers)
+	errors.append_array(Binding.errors(scalable_values()))
+	if description_values.has(null): errors.append("Missing description parameter")
+	for binding in scalable_values():
+		if binding.parameter.formula: errors.append("Status modifiers only support rank scaling")
+	if exclusive_group == &"stance" or (exclusive_group and stacking == Stacking.INDEPENDENT):
+		errors.append("Invalid exclusive status group")
+	if not is_finite(attack_bonus) or attack_bonus < -1 or (attack_condition and not attack_condition.valid()):
+		errors.append("Invalid conditional Attack bonus")
 	if visual: errors.append_array(visual.validate())
 	if application not in Application.values() or amount_mode not in Amount.values(): errors.append("Invalid status application")
 	if category == Category.EMPOWERMENT and not self is EmpowermentDefinition: errors.append("Expected empowerment definition")

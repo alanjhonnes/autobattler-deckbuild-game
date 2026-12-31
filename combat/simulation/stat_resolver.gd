@@ -33,7 +33,7 @@ func base_value(key: CombatStat.Type) -> float:
 		Stat.CAST_SPEED: return unit.cast_speed
 		Stat.ARMOR: return unit.armor
 		Stat.BLOCK_CHANCE, Stat.ATTACK_BLOCK_CHANCE: return 0.0
-		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE, Stat.DAMAGE_TAKEN: return 1.0
+		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE, Stat.HIT_DAMAGE_TAKEN: return 1.0
 		Stat.MAX_HEALTH: return unit.max_health
 		Stat.MAX_ENERGY: return unit.max_energy
 		Stat.MAX_ADRENALINE: return unit.max_adrenaline

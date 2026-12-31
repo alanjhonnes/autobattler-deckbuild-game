@@ -16,7 +16,7 @@ func resolve(context: EffectContext) -> void:
 func describe() -> String:
 	var text := "Interrupts a charged attack"
 	for payload in on_interrupt:
-		if payload and payload.describe(): text += ". " + payload.describe()
+		if payload and payload.describe(): text += ". On success: " + payload.describe()
 	return text
 
 

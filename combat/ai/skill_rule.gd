@@ -4,9 +4,9 @@ extends Resource
 @export var skill: SkillDefinition
 @export var conditions: Array[AICondition] = []
 @export var rankings: Array[TargetRanking] = [TargetRanking.new()]
-func matches(actor: CombatantState, target: CombatantState, state: BattleState) -> bool:
+func matches(actor: CombatantState, target: CombatantState, state: BattleState, slot: SkillSlotState = null) -> bool:
 	for condition in conditions:
-		if not condition.matches(actor, target, state):
+		if not condition.matches_slot(actor,target,state,slot):
 			return false
 	return true
 func prefers(actor: CombatantState, candidate: CombatantState, current: CombatantState, state: BattleState) -> bool:

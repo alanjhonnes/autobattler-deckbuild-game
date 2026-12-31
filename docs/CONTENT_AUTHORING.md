@@ -16,7 +16,15 @@ The game composes typed Godot Resources. Add content to [the catalog](../content
 | [Honed Edge](../app/dev/examples/honed_edge.tres) | Physical Enhancement with an AFTER_HIT reaction requiring `attack`. The extra damage is indirect to avoid another hit. Set `once_per_action` to limit the payout across hits and targets. |
 | [Last Light](../app/dev/examples/last_light.tres) | Flash Enchantment with a self-only end heal. Change the payload or duration. The heal also fires on dispel. |
 
-For a dispel, use CleanseEffect with category BUFF and `required_types` containing `enchantment`. For reactions, choose ACTION to inspect the current action, STATUS for the affected effect, or SOURCE_SKILL for the original skill. On expiry there may be no current action. The original types remain on each saved stack. Refresh replaces that stack’s source, extension preserves it, and older saves without types load with empty lists.
+For a dispel, use CleanseEffect with category BUFF and `required_types` containing `enchantment`. For reactions, choose ACTION to inspect the current action, STATUS for the affected effect, or SOURCE_SKILL for the original skill. On expiry there may be no current action. The original types remain on each saved stack. Refresh replaces that stack's source, extension preserves it, and older saves without types load with empty lists.
+
+### Reusable combat rules
+
+- Set `exclusive_group` to share one slot across statuses. A different member replaces the occupant. Refresh preserves the slot. Stances use the reserved group `stance`. Weapon effects infer groups from carried types unless explicitly configured.
+- Combine `attack_condition` with a fractional `attack_bonus` on a status. Aim for the Eyes! checks the target for Blind. The status index tracks conditional bonuses, exclusive groups and empowerments separately.
+- Use `healing` for direct healing and `delayed_healing` for HealEffect reactions. On flat heals, use `bonus_condition` and `bonus_multiplier` for conditional healing or `lowest_ally` for automatic redirection.
+- Party effects count living allies or enemies for damage or adrenaline. Choose a base, amount per unit and optional injured-only filter. Indirect damage with `life_steal` heals for HP actually removed. RestoreEnergyEffect can send energy to the caster.
+- EquippedSkillCondition with `require_usable` checks automatic follow-ups against current readiness, target conditions and the combined cost after discounts. CastingCondition uses the adjusted activation time. A tie is too late.
 
 ## Arenas
 
@@ -98,6 +106,12 @@ Each effect provides its own description, glossary, validation, scalable paramet
 Each scalable field holds a [ScalableParameter](../combat/definitions/scalable_parameter.gd). Edit its `base`, optional `scaling` and optional `formula` in the Inspector. The owner supplies the unit and decides when the value is read. For example, edit `amount_parameter` on DamageEffect or `stack_count_parameter` on DamageOverTimeEffect. Ailments scale their stack count. Set damage per second and duration on the status. Leave the skill duration at -1 to inherit it or supply a positive override.
 
 Weights use the stable attribute keys declared by professions. The default multiplier is 1 + 0.1 Ã— weighted rank, rounded to an integer. Timing resources explicitly configure the existing reduction curve and floor. Catalog validation rejects unknown attribute keys and nonfinite weights.
+
+For fixed gains, set `add_per_step` on the parameter's AttributeScaling. A nonzero value replaces the multiplier with `base + add_per_step * floor(weighted_rank / step_ranks)`, bounded by `minimum`. Keep `step_ranks` at 1 for a gain every rank. Signet of the Hunt uses 5 to award whole stacks. Turn off `integer` for seconds and percentage points.
+
+Use `value_parameter` on flat stat modifiers, `attack_bonus_parameter` on conditional Attack bonuses and `percent_parameter` on Sigil modifiers. Enter 50 for a 50% bonus. For ranked text, use `description_template` and point `description_values` at the same parameter resources in placeholder order. For example, `Gain {0} armor.` references the armor modifier's parameter. Nested reactions can share these references. The build preview links them to their scaling curves.
+
+Run `godot --headless --path . --script tests/run_tests.gd -- --suite=skill_scaling` to verify rank values, breakpoints, previews, saves and combat effects.
 
 There are no effect-index property paths. Reordering a skill's effects does not change their scaling targets. Tuning walks each distinct nested effect once, even when several groups reference it. A new effect declares its fields once in `scalable_values()`. The shared implementation tunes the private copy, lists its attribute rules, validates them and generates scaling text. Call `super.validate()` when adding effect-specific checks.
 
@@ -317,7 +331,7 @@ For `PRIOR_STACKS`, set `consume` to spend up to the threshold you set. Zero pre
 
 1. A hit snapshots status counts on the recipient. `HIT_ATTEMPT` and `HIT_RESOLVED` keep their existing order.
 2. A landed hit runs its own on-hit effects. Each successful stack application dispatches `STATUS_APPLIED`.
-3. `AFTER_HIT` runs after those effects if both units survive. Adder's Patience uses side `ACTOR`, recipient `TARGET`, tag `attack` (includes basics), `once_per_action = true` and `activation_limit = 2`. A sweep spends one use on the first eligible target.
+3. `AFTER_HIT` runs after a landed hit when the attacker survives. Healing the attacker works on a killing blow. Effects aimed at a defeated enemy are skipped. Adder's Patience uses side `ACTOR`, recipient `TARGET`, tag `attack` (includes basics), `once_per_action = true` and `activation_limit = 2`. A sweep spends one use on the first eligible target.
 
 For Salt the Wound, attach a `STATUS_APPLIED` rule to the curse with side `TARGET`, source `STATUS_SOURCE` and recipient `OWNER`. Choose `ailment_source` on the rule.
 

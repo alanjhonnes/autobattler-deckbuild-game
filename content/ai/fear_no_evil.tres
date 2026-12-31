@@ -4,7 +4,12 @@
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r2"]
 
+[ext_resource type="Script" path="res://combat/ai/party_need.gd" id="need"]
+
+[sub_resource type="Resource" id="Need"]
+script = ExtResource("need")
+
 [resource]
 script = ExtResource("r2")
 skill = ExtResource("r0")
-conditions = Array[ExtResource("r1")]([])
+conditions = Array[ExtResource("r1")]([SubResource("Need")])

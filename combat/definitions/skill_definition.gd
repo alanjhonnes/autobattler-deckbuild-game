@@ -103,7 +103,7 @@ func tune(ranks: Dictionary) -> void:
 	for value in scalable_values():
 		value.tune(ranks,seen)
 	for effect in all_effects(true):
-		if effect is ApplyStatusEffect and effect.status and effect.status.reactions:
+		if effect is ApplyStatusEffect and effect.status and (effect.status.reactions or effect.status.scalable_values()):
 			effect.status.trigger_ranks = ranks.duplicate()
 		effect.tune(ranks,seen)
 

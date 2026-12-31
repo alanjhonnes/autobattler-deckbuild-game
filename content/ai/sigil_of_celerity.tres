@@ -13,6 +13,7 @@ status = ExtResource("r0")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r2")
+require_usable = true
 required_tags = Array[StringName]([&"spell"])
 excluded_tags = Array[StringName]([&"instant"])
 

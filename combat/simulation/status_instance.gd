@@ -9,10 +9,8 @@ var binding_id: StringName
 var activation_id := 0
 var triggers: Array[ReactionState] = []
 
-func weapon_slot() -> StringName:
-	if &"imbuement" in carried_types: return &"imbuement"
-	if &"enhancement" in carried_types: return &"enhancement"
-	return &""
+func group() -> StringName:
+	return definition.group_for(carried_types)
 
 func reset_triggers(refresh := false) -> void:
 	var previous := {}
@@ -34,7 +32,6 @@ var carried_types: Array[StringName] = []
 var source_types: Array[StringName] = []
 var potency: int
 var elapsed := 0
-var damage_remainder := 0.0
 var remaining: int
 var duration_ticks: int
 var extension_ticks := 0
@@ -62,14 +59,16 @@ func snapshot(source: String) -> Dictionary:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
 	return {"source_types":Array(source_types,TYPE_STRING,"",null),"carried_types":Array(carried_types,TYPE_STRING,"",null),
 		"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
-		"damage_remainder":damage_remainder,"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
+		"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
 	var instance: StatusInstance
 	var ranks: Dictionary = data.get("trigger_ranks",{})
-	if not ranks.is_empty() and not status.reactions.is_empty() and status.trigger_ranks.is_empty():
+	if not ranks.is_empty() and status.trigger_ranks.is_empty():
 		status = status.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as StatusDefinition
 		status.trigger_ranks = ranks.duplicate()
+		var seen := {}
+		for binding in status.scalable_values(): binding.tune(ranks,seen)
 		SkillDefinition.tune_reactions(status.reactions,ranks)
 	if status is EmpowermentDefinition:
 		instance = EmpowermentState.new(status,source,data.potency,0,data.order)
@@ -85,7 +84,6 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 	instance.skill_id = StringName(data.skill)
 	instance.source_types.assign(data.get("source_types",[]))
 	instance.carried_types.assign(data.get("carried_types",[]))
-	instance.damage_remainder = data.get("damage_remainder",0.0)
 	instance.elapsed = int(data.elapsed)
 	instance.duration_ticks = int(data.duration)
 	instance.extension_ticks = int(data.get("extension",0))

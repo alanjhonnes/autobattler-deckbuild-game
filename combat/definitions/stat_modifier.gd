@@ -4,7 +4,9 @@ enum Operation { FLAT, INCREASED, MULTIPLY, OVERRIDE }
 
 @export var stat := CombatStat.Type.ATTACK
 @export var operation := Operation.FLAT
-@export var value := 0.0
+@export var value_parameter: ScalableParameter
+@export var value := 0.0:
+	get: return value_parameter.base if value_parameter else value
 ## Higher priority wins. Equal priorities use the last applied source.
 @export var priority := 0
 

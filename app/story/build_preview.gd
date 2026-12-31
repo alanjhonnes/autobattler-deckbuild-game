@@ -26,6 +26,7 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 	for effect in skill.effects:
 		if effect is HitEffect:
 			recovery.append_array(effect.on_damage_self)
+	var tuned := skill.bindings()
 	var index := skill.scalable_values().size()
 	for effect in skill.all_effects():
 		var bindings := effect.scalable_values()
@@ -37,6 +38,21 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 				line = tag(index,str(effect.damage_for(attack))) + " damage"
 				if effect.bonus_status:
 					line += " + " + tag(index+1,str(effect.bonus_for(attack))) + " vs " + effect.bonus_status.title
+			elif effect is ApplyStatusEffect and effect.status and effect.status.description_values:
+				# Link the actual parameters, including nested reactions with equal values.
+				var status: StatusDefinition = effect.status
+				var detail := status.description_template
+				for i in status.description_values.size():
+					var parameter := status.description_values[i]
+					var value_index := tuned.find_custom(func(v): return v.parameter == parameter)
+					var text := number(parameter.base)
+					if value_index >= 0: text = tag(value_index,text)
+					detail = detail.replace("{%d}" % i,text)
+				line = line.replace(status.description,detail)
+				for i in bindings.size():
+					if bindings[i].role == Value.Role.DURATION and bindings[i].rule:
+						var time := number(bindings[i].base) + "s"
+						line = line.replace(time,tag(index+i,time))
 			else:
 				for i in bindings.size():
 					var binding: Value = bindings[i]

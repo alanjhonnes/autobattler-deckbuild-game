@@ -46,9 +46,11 @@ func potency_binding() -> Value:
 	return Value.new(potency_parameter, Value.Unit.COUNT, Value.Role.POTENCY)
 
 func scalable_values() -> Array[Value]:
-	return [potency_binding(),
+	var values: Array[Value] = [potency_binding(),
 		Value.new(duration_parameter, Value.Unit.SECONDS, Value.Role.DURATION, status.duration if status else 0.0),
 		Value.new(stack_count_parameter, Value.Unit.COUNT, Value.Role.STACKS)]
+	if status: values.append_array(status.scalable_values())
+	return values
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()
@@ -67,9 +69,10 @@ func gameplay_tags() -> Array[StringName]:
 	if status:
 		for behavior in status.behaviors:
 			tags.append_array(behavior.gameplay_tags())
+		# Delayed healing runs in a separate context without action modifiers.
 		for rule in status.reactions:
 			for payload in rule.effects:
-				if payload is HealEffect: tags.append(GameplayTag.HEALING)
+				if payload is HealEffect: tags.append(&"delayed_healing")
 	return tags
 
 

@@ -34,7 +34,7 @@ func _select(actor: CombatantState, state: BattleState, slot: SkillSlotState, ru
 	for candidate in state.units:
 		if candidate.health <= 0 or slot.definition.targeting.rejection(actor,candidate,slot.definition.targets_ally):
 			continue
-		if not preferences.matches(actor,candidate,state) or not ActionRules.allowed(actor,slot,candidate):
+		if not preferences.matches(actor,candidate,state,slot) or not ActionRules.allowed(actor,slot,candidate):
 			continue
 		if preferences.prefers(actor, candidate, best, state):
 			best = candidate

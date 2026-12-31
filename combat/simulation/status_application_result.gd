@@ -6,4 +6,5 @@ var outcome := Outcome.REJECTED
 var applied := false
 var refreshed := false
 var instance: StatusInstance
+var displaced: StatusInstance
 var replaced_stance: StatusInstance

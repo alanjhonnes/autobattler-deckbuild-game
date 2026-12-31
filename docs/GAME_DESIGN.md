@@ -210,7 +210,7 @@ Each side's combatants stay anchored to their starting formation slots for the f
 
 The prototype party formation has one exposed front slot and two rear slots. Standard single-target enemy attacks favor the occupied front slot, then the first living rear slot in a fixed order. Specific skills can target the back line or everyone. The formation preview shows those exceptions next to the relevant enemy action.
 
-Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** is a cleansable ailment. Each independent stack increases direct damage after mitigation, periodic damage and indirect damage by 10% additively. Execute benefits from all stacks before consuming them. Keen Strike preserves them. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
+Skills specify their effects, legal targets, activation timing, cooldown, and any resource costs or other requirements. Start with three reusable effects. **Mark** is a cleansable ailment. Each stack adds 10% to hit damage taken after mitigation. Periodic and indirect damage are unaffected. Execute benefits from all stacks before consuming them. Keen Strike preserves them. **Guard** reduces the next damaging hit and then expires. **Interrupt** cancels an active charge. Execute deals bonus damage to a marked target and base damage otherwise.
 
 ### Skill synergies
 
@@ -313,7 +313,7 @@ A skill may have zero or more types. Each interaction checks a skill once, inclu
 
 Lasting effects inherit Stance, Sigil, Enhancement, Imbuement, Curse, Enchantment, Flash Enchantment and Buff when present. Each application can override that choice. The original skill retains its full identity. An end effect fires once on expiry, consumption, depletion, cleansing or replacement. Refreshing, partial use, death, cleanup and checkpoint restoration do not cause an end effect.
 
-Blinding Shot is an Attack with a fixed wind-up. Arcane Renewal is a Flash Enchantment. Nightfall is a Seal. Apply Bandage, Brace, Lion’s Fortitude and Mark remain untyped. A basic attack counts for Attack interactions unless a rule specifically requires an equipped skill.
+Blinding Shot is an Attack with a fixed wind-up. Arcane Renewal is a Flash Enchantment. Nightfall is a Seal. Apply Bandage, Brace, Lion's Fortitude and Mark remain untyped. A basic attack counts for Attack interactions unless a rule specifically requires an equipped skill.
 
 ### Weapon effects and Sigils
 
@@ -321,9 +321,13 @@ Each recipient can have one physical Enhancement and one Imbuement at the same t
 
 Different Sigils can affect the same Spell. Each matching Sigil spends one charge at activation. Unmatched Sigils keep their charges. Reapplying the same Sigil refreshes its duration and charges. For example, Withering Hex can benefit from Amplification, Celerity and Torment together.
 
+Radiant Weapon and Consecrated Weapon heal on landed hits, including killing blows. Delayed weapon healing leaves Sigil of Compassion available for a direct healing Spell.
+
+The AI uses Aim for the Eyes! when a living enemy is Blind. It reserves Fear No Evil! for a cursed ally or at least two living party members at or below 60% HP. It prepares Sigils when an eligible automatic Spell is ready, has a valid target and is affordable after paying for the Sigil. It attempts interrupts only when they can resolve before the target action. Manual activation remains available.
+
 #### New skills and prototype tuning
 
-Costs are energy unless specified. Times are seconds at rank zero. Each rank in the listed attribute reduces the base cooldown by 1%. A zero activation time means instant. A zero duration means there is no separate timed benefit. Weapon bonuses use landed Attack hits, including basic attacks. Aim for the Eyes! only boosts equipped Attack skills.
+Costs are energy unless specified. Times are seconds at rank zero. Only Signet of Disruption scales its cooldown. The table below lists rank-zero effects. A zero activation time means instant. A zero duration means there is no separate timed benefit. Weapon bonuses use landed Attack hits, including basic attacks. Aim for the Eyes! only boosts equipped Attack skills.
 
 | Profession | Skill | Type | Attribute | Target | Cost | Cast | Cooldown | Duration | Effect |
 |---|---|---|---|---|---|---|---|---|---|
@@ -345,6 +349,31 @@ Costs are energy unless specified. Times are seconds at rank zero. Each rank in 
 | Warlock | Signet of Disruption | Signet | Disruption | enemy | 0 | 0.25 | 22 | 0 | Interrupt an activation and regain 5 energy on success. |
 | Warlock | Sigil of Torment | Sigil | Hexes | self | 4 | 0 | 12 | 10 | Next Curse Spell applies Curses for 75% longer. |
 | Warlock | Vampiric Weapon | Imbuement | Hexes | ally | 8 | 1.5 | 20 | 15 | Steal up to 5 HP per weapon hit. |
+
+#### Attribute gains for the 18 skills
+
+Use the attribute in the preceding table. Add the listed gain per rank and round count values once to the nearest integer, with halves rounding up. Keep fractional seconds and percentages. Percentage gains are percentage points. Unlisted values stay fixed.
+
+| Skill | Gain | Rank 20 |
+|---|---|---|
+| Hold the Line! | +2 armor | 60 armor |
+| Signet of Vigor | +2 healing | 75 HP |
+| Sharpen Blade | +0.5 damage | 15 per hit |
+| Apply Poison | +0.2 s Poison | 8 s per stack |
+| Aim for the Eyes! | +1.5 points | +50% damage |
+| Signet of the Hunt | +1 Mark at ranks 5, 10, 15 and 20 | 7 stacks |
+| Signet of Mercy | +2 healing before doubling | 70 HP, 140 below 35% |
+| Sigil of Compassion | +2.5 points | +100% healing |
+| Radiant Weapon | +0.3 healing | 10 HP per hit |
+| Fear No Evil! | +1 armor and +0.15 s | 30 armor for 8 s |
+| Signet of Retribution | +1.5 base and +0.5 per injured ally | 55 + 20 per injured ally |
+| Consecrated Weapon | +0.4 damage and +0.15 healing | 14 damage and 5 HP |
+| Sigil of Amplification | +2.5 points | +100% damage |
+| Sigil of Celerity | +2.5 points | +100% cast speed |
+| Flame Weapon | +0.2 Burn damage/s and +0.05 s | 8/s for 4 s |
+| Signet of Disruption | -0.4 s cooldown and +0.25 energy restored | 14 s and 10 energy |
+| Sigil of Torment | +3.75 points | +150% Curse duration |
+| Vampiric Weapon | +0.25 life stolen | 10 HP per hit |
 
 ## Skill activation and resources
 

@@ -102,7 +102,7 @@ func can_add_stack(data: StatusDefinition, replacing: StatusInstance = null) -> 
 const Stacking = StatusDefinition.Stacking
 const Outcome = StatusApplicationResult.Outcome
 
-func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0, require_slot := false, replacing: StatusInstance = null) -> StatusApplicationResult:
+func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := -1.0, require_slot := false, replacing: StatusInstance = null, origin: EffectContext = null, overrides := -1) -> StatusApplicationResult:
 	var result := StatusApplicationResult.new()
 	if not data or not data.validate().is_empty() or potency < 0 or not is_finite(seconds) or (seconds < 0 and seconds != -1): return result
 	var duration := data.duration if seconds < 0 else seconds
@@ -127,12 +127,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 		if not rotate: current = null
 	if data.category == StatusDefinition.Category.STANCE:
 		if source != id or duration <= 0: return result
-		for stance in in_category(StatusDefinition.Category.STANCE):
-			if stance.definition.id != data.id:
-				remove_instance(stance,StatusInstance.EndReason.REPLACED)
-				result.replaced_stance = stance
-			else:
-				stance.elapsed = 0
+		if current: current.elapsed = 0
 	if current:
 		result.instance = current
 		if data.stacking == Stacking.UNIQUE: return result
@@ -145,7 +140,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 			current.reset_triggers(true)
 			result.outcome = Outcome.MERGED
 		else:
-			_refresh(current,data,source,potency,duration,rotate)
+			_refresh(current,data,source,potency,duration,rotate,result,origin,overrides)
 			result.outcome = Outcome.ROTATED if rotate else Outcome.REFRESHED
 		_generation += 1
 		current.version = _generation
@@ -159,6 +154,7 @@ func apply_status(data: StatusDefinition, source: int, potency := 0, seconds := 
 		result.instance.replenish()
 	else:
 		result.instance = StatusInstance.new(data,source,potency,duration,status_sequence)
+	_claim_group(result,origin,overrides)
 	_join_periodic_timer(result.instance)
 	result.instance.version = _generation
 	statuses.append(result.instance)
@@ -184,7 +180,20 @@ func _merge(stack: StatusInstance, potency: int, ticks: int) -> void:
 			stack.extension_ticks = 0
 	_stats_changed(data)
 
-func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potency: int, seconds: float, rotate: bool) -> void:
+func _claim_group(result: StatusApplicationResult, origin: EffectContext, overrides: int) -> void:
+	var stack := result.instance
+	if origin: origin.stamp_status(stack,overrides)
+	var key := stack.group()
+	if not key: return
+	var previous := status_index.exclusive(key)
+	if previous and previous != stack:
+		_detach(previous,StatusInstance.EndReason.REPLACED)
+		stats.status_changed(previous.definition)
+		if stack.definition.category == StatusDefinition.Category.STANCE: result.replaced_stance = previous
+		else: result.displaced = previous
+
+func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potency: int, seconds: float, rotate: bool, result: StatusApplicationResult, origin: EffectContext, overrides: int) -> void:
+	if not rotate: status_index.unbind(stack)
 	var previous := stack.definition
 	if rotate:
 		status_index.update(stack,false)
@@ -208,8 +217,10 @@ func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potenc
 	stack.potency = potency
 	stack.reset_duration(seconds)
 	stack.reset_triggers(true)
+	_claim_group(result,origin,overrides)
 	if rotate: status_index.update(stack,true)
 	elif previous != data: _rebuild_index()
+	else: status_index.bind_group(stack)
 	_stats_changed(data,previous)
 
 func _join_periodic_timer(stack: StatusInstance) -> void:

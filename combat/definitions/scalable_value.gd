@@ -2,8 +2,8 @@ extends RefCounted
 
 ## Owner-supplied metadata for preparation, validation and build previews.
 enum Unit { COUNT, WEAPON_PERCENT, SECONDS, PERCENT }
-enum Role { DAMAGE, BONUS, HEALING, REDUCTION, STACKS, RATE, DURATION, POTENCY, ACTIVATION, COOLDOWN, ENERGY, ADRENALINE, HITS }
-const LABELS := ["base damage","conditional bonus","healing","reduction","stacks","damage/sec","duration","potency","activation time","cooldown","energy","adrenaline","hits"]
+enum Role { DAMAGE, BONUS, HEALING, REDUCTION, STACKS, RATE, DURATION, POTENCY, ACTIVATION, COOLDOWN, ENERGY, ADRENALINE, HITS, ARMOR, ATTACK_BONUS, SPELL_BONUS, PER_UNIT, REFUND }
+const LABELS := ["base damage","conditional bonus","healing","reduction","stacks","damage/sec","duration","potency","activation time","cooldown","energy","adrenaline","hits","armor","attack bonus","spell bonus","per unit","energy restored"]
 var role: Role
 
 var base: float
@@ -21,7 +21,7 @@ func _init(source: ScalableParameter, kind := Unit.COUNT, parameter_role := Role
 func at_ranks(ranks: Dictionary) -> float:
 	if not rule: return base
 	# Weapon coefficients retain full precision even for integer attribute rules.
-	return base * rule.multiplier(ranks) if unit == Unit.WEAPON_PERCENT or parameter.formula else rule.apply(base, ranks)
+	return rule.apply(base,ranks,unit == Unit.WEAPON_PERCENT or parameter.formula != null)
 
 func tune(ranks: Dictionary, seen: Dictionary) -> void:
 	if seen.has(parameter): return

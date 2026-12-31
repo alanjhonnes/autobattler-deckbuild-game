@@ -1,28 +1,46 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r0"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="r0"]
 [ext_resource type="Resource" path="res://content/professions/cleric.tres" id="r2"]
 [ext_resource type="Resource" path="res://content/visuals/heal.tres" id="r3"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r4"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r5"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r6"]
 
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="hp"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Devotion": 1.0}
+add_per_step = 2
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("r4")
+base = 30
+scaling = SubResource("Rule0")
+
+[sub_resource type="Resource" id="Ratio"]
+script = ExtResource("hp")
+field = 3
+
+[sub_resource type="Resource" id="Below"]
+script = ExtResource("check")
+test = 3
+value = SubResource("Ratio")
+threshold = 0.35
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
-mode = 1
-
-[sub_resource type="Resource" id="s1"]
-script = ExtResource("r1")
-weights = {&"Devotion": 1.0}
-gain = -0.01
-integer = false
-minimum = 0.5
+bonus_condition = SubResource("Below")
+bonus_multiplier = 2.0
+amount_parameter = SubResource("Magnitude")
 
 [sub_resource type="Resource" id="s2"]
 script = ExtResource("r4")
 base = 25
-scaling = SubResource("s1")
 
 [sub_resource type="Resource" id="s3"]
 script = ExtResource("r4")

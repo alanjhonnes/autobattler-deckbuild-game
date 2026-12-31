@@ -1,13 +1,28 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r2"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r3"]
 
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="magnitude"]
+
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Hexes": 1.0}
+add_per_step = 0.25
+
+[sub_resource type="Resource" id="Magnitude"]
+script = ExtResource("magnitude")
+base = 5
+scaling = SubResource("Rule0")
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
-mode = 4
+life_steal = true
+amount_parameter = SubResource("Magnitude")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r2")
@@ -23,7 +38,8 @@ id = &"vampiric_weapon"
 title = "Vampiric Weapon"
 duration = 15
 prominent = true
-description = "Steal up to 5 HP per weapon hit."
+description_values = Array[ExtResource("magnitude")]([SubResource("Magnitude")])
+description_template = "Steal up to {0} HP per weapon hit."
 category = 1
 stacking = 1
 reactions = Array[ExtResource("r2")]([SubResource("s1")])

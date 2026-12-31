@@ -8,13 +8,15 @@ var amount_formula: EffectFormula:
 func formula() -> EffectFormula:
 	return amount_formula
 
+@export var life_steal := false
 @export var amount_parameter := ScalableParameter.new(1)
 var amount: int:
 	get: return roundi(amount_parameter.base)
 	set(value): amount_parameter.base = value
 
 func resolve(context: EffectContext) -> void:
-	context.indirect_damage(amount_parameter.evaluate_int(context))
+	var dealt := context.indirect_damage(amount_parameter.evaluate_int(context))
+	if life_steal and dealt > 0: context.heal_actor(dealt)
 
 func gameplay_tags() -> Array[StringName]:
 	return [GameplayTag.DAMAGE]
@@ -26,6 +28,7 @@ func scale_enemy(multiplier: float) -> void:
 	amount = roundi(amount * multiplier)
 
 func describe() -> String:
+	if life_steal: return "Steal up to %d HP" % amount
 	return "%d damage ignoring armor and Guard" % amount + formula_text()
 
 func scalable_values() -> Array[Value]:

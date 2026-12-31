@@ -3,11 +3,25 @@
 [ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="scalable_parameter"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Channeling": 1.0}
+add_per_step = 2.5
+integer = false
+
+[sub_resource type="Resource" id="Scaled0"]
+script = ExtResource("scalable_parameter")
+base = 50
+scaling = SubResource("Rule0")
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
 stat = 5
 operation = 1
-value = 0.5
+percent_parameter = SubResource("Scaled0")
 
 [resource]
 script = ExtResource("r1")
@@ -15,7 +29,8 @@ id = &"sigil_of_celerity"
 title = "Sigil of Celerity"
 duration = 15
 prominent = true
-description = "Next two non-instant Spells activate 50% faster."
+description_values = Array[ExtResource("scalable_parameter")]([SubResource("Scaled0")])
+description_template = "Next two non-instant Spells activate {0}% faster."
 required_tags = Array[StringName]([&"spell"])
 bonuses = Array[ExtResource("r0")]([SubResource("s0")])
 uses = 2

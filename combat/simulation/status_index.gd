@@ -7,6 +7,9 @@ const MITIGATION = preload("res://combat/effects/mitigation_behavior.gd")
 const REGEN = preload("res://combat/effects/regeneration_behavior.gd")
 
 var _by_id := {}
+var _groups := {}
+var attack_modifiers: Array[StatusInstance] = []
+
 var _by_category := {}
 var _live := {}
 var _counts: Dictionary[StringName,int] = {}
@@ -22,6 +25,22 @@ var ailments := 0
 func _init() -> void:
 	_empty.make_read_only()
 
+func exclusive(key: StringName) -> StatusInstance:
+	return _groups.get(key)
+
+func unbind(stack: StatusInstance) -> void:
+	var key := stack.group()
+	if key and exclusive(key) == stack: _groups.erase(key)
+
+func bind_group(stack: StatusInstance) -> void:
+	var key := stack.group()
+	if key: _groups[key] = stack
+
+## Borrow for read-only previews. Use category() when effects may remove grants.
+func empowerments() -> Array[StatusInstance]:
+	return _by_category.get(StatusDefinition.Category.EMPOWERMENT,_empty)
+
+
 func contains(stack: StatusInstance) -> bool:
 	return _live.has(stack)
 
@@ -36,6 +55,9 @@ func first(id: StringName) -> StatusInstance:
 
 func matching(id: StringName) -> Array[StatusInstance]:
 	return _by_id[id].duplicate() if _by_id.has(id) else _empty.duplicate()
+
+func has_category(key: StatusDefinition.Category) -> bool:
+	return _by_category.has(key)
 
 func category(key: StatusDefinition.Category) -> Array[StatusInstance]:
 	return _by_category[key].duplicate() if _by_category.has(key) else _empty.duplicate()
@@ -79,8 +101,14 @@ func _subscribe(stack: StatusInstance, add: bool) -> void:
 func update(stack: StatusInstance, add: bool) -> void:
 	var data := stack.definition
 	var delta := 1 if add else -1
-	if add: _live[stack] = true
-	else: _live.erase(stack)
+	if add:
+		_live[stack] = true
+		bind_group(stack)
+		if data.attack_condition: attack_modifiers.append(stack)
+	else:
+		_live.erase(stack)
+		unbind(stack)
+		if data.attack_condition: attack_modifiers.erase(stack)
 	_bucket(_by_id,data.id,stack,add)
 	_bucket(_by_category,data.category,stack,add)
 	var next := count(data.id) + delta

@@ -2,13 +2,14 @@ class_name ActionRules
 extends RefCounted
 
 ## Preview returns the same snapshot used for commitment. No RNG, payment or consumption.
-static func preview(actor: CombatantState, slot: SkillSlotState) -> ActionEligibility:
+static func preview(actor: CombatantState, slot: SkillSlotState, proposed: EmpowermentDefinition = null) -> ActionEligibility:
 	var q := ActionEligibility.new()
 	if not actor or not slot or not slot.definition: return q.reject("Skill unavailable")
 	var skill := slot.definition
 	var basic := slot.binding_id == &"basic"
 	q.tags = slot.tags()
 	q.modifiers = EmpowermentRuntime.preview(actor, q.tags, basic)
+	if proposed: q.modifiers.include_bonuses(proposed.bonuses)
 	var energy := skill.energy_cost_parameter
 	var adrenaline := skill.adrenaline_cost_parameter
 	q.energy = energy.integer(q.modifiers.apply(EmpowermentModifier.Stat.ENERGY, energy.for_caster(actor)))
@@ -48,8 +49,8 @@ static func command(actor: CombatantState, slot: SkillSlotState) -> ActionEligib
 	if not q.allowed(): return q
 	return q.reject("No living recipients",ActionEligibility.Failure.TARGET)
 
-static func check(actor: CombatantState, slot: SkillSlotState, target: CombatantState, queuing := false) -> ActionEligibility:
-	var q := preview(actor,slot)
+static func check(actor: CombatantState, slot: SkillSlotState, target: CombatantState, queuing := false, proposed: EmpowermentDefinition = null) -> ActionEligibility:
+	var q := preview(actor,slot,proposed)
 	if not q.allowed(): return q
 	var skill := slot.definition
 	if not queuing and skill.timing != SkillDefinition.Timing.INSTANT:

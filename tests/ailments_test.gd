@@ -82,19 +82,19 @@ func _test_mark(t) -> void:
 	var target := sim.state.units[1]
 	var ctx := EffectContext.new(0,sim.state.units[0],target,skill,sim.events)
 	skill.effects[0].resolve(ctx)
-	t.check(target.status_index.count(MARK.id) == 3 and MARK.modifier_summary(3) == "+30% damage taken","Marksmanship adds independent Marks")
+	t.check(target.status_index.count(MARK.id) == 3 and MARK.modifier_summary(3) == "+30% hit damage taken","Marksmanship adds independent Marks")
 	t.check(ctx.hit(20,0,&"").amount == 26,"additive Mark damage")
 	ctx.cleanse(1)
 	var before := target.health
 	ctx.indirect_damage(20)
-	t.check(before - target.health == 24,"cleansing one Mark reduces indirect damage")
+	t.check(before - target.health == 20,"Mark leaves indirect damage unchanged")
 	ctx.cleanse(1)
 	ctx.heal(10)
-	t.check(target.health == before - 14,"Mark leaves healing unchanged")
+	t.check(target.health == before - 10,"Mark leaves healing unchanged")
 	before = target.health
 	ctx.poison(2,5)
 	sim.advance(5)
-	t.check(before - target.health == 11,"small Poison ticks accumulate fractional Mark damage")
+	t.check(before - target.health == 10,"Mark leaves Poison unchanged")
 	t.check(ctx.hit(20,0,&"").amount == 20,"Mark expires after five seconds")
 
 
@@ -154,10 +154,10 @@ func _test_combined_ticks(t) -> void:
 	target.apply_status(BLEED,0,6,2)
 	sim.advance(0.5)
 	var ticks := sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE)
-	t.check(ticks.size() == 2 and ticks[0].status_id == BLEED.id and ticks[0].amount == 13 and ticks[1].status_id == BURN.id and ticks[1].amount == 15,"one rounded hit per ailment, including staggered stacks")
+	t.check(ticks.size() == 2 and ticks[0].status_id == BLEED.id and ticks[0].amount == 12 and ticks[1].status_id == BURN.id and ticks[1].amount == 14,"Mark leaves combined Bleed and Burn ticks unchanged")
 	sim.advance(1.5)
 	ticks = sim.events.filter(func(e): return e.kind == BattleEvent.PERIODIC_DAMAGE)
-	t.check(ticks.size() == 3 and ticks[2].amount == 13 and not target.has_status(BLEED.id),"no extra tick on staggered expiry")
+	t.check(ticks.size() == 3 and ticks[2].amount == 12 and not target.has_status(BLEED.id),"no extra tick on staggered expiry")
 
 	sim = BattleSimulation.new(t.ENCOUNTER,t.Passive.new())
 	target = sim.state.units[3]

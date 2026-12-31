@@ -16,7 +16,10 @@ class Parts:
 
 func include(grant: EmpowermentState) -> void:
 	matches[grant.definition.id] = grant.version
-	for bonus in grant.bonuses:
+	include_bonuses(grant.bonuses)
+
+func include_bonuses(bonuses: Array[EmpowermentModifier]) -> void:
+	for bonus in bonuses:
 		if not _values.has(bonus.stat): _values[bonus.stat] = Parts.new()
 		var parts := _values[bonus.stat]
 		match bonus.operation:

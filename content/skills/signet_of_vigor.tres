@@ -3,16 +3,23 @@
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r2"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r3"]
 [ext_resource type="Resource" path="res://content/professions/warrior.tres" id="r4"]
 [ext_resource type="Resource" path="res://content/visuals/lions_fortitude.tres" id="r5"]
 [ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="r6"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r7"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r8"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Strength": 1.0}
+add_per_step = 2
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
 base = 35
+scaling = SubResource("Rule0")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r1")
@@ -20,19 +27,12 @@ amount_parameter = SubResource("s0")
 
 [sub_resource type="Resource" id="s2"]
 script = ExtResource("r2")
-mode = 0
-
-[sub_resource type="Resource" id="s3"]
-script = ExtResource("r3")
-weights = {&"Strength": 1.0}
-gain = -0.01
-integer = false
-minimum = 0.5
+output = 1
+enemies = true
 
 [sub_resource type="Resource" id="s4"]
 script = ExtResource("r0")
 base = 25
-scaling = SubResource("s3")
 
 [sub_resource type="Resource" id="s5"]
 script = ExtResource("r0")

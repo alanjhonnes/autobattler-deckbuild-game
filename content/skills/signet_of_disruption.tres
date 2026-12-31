@@ -1,33 +1,44 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/restore_energy_effect.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="r2"]
-[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r3"]
 [ext_resource type="Resource" path="res://content/professions/warlock.tres" id="r4"]
 [ext_resource type="Resource" path="res://content/visuals/silence.tres" id="r5"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r6"]
 [ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r7"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Disruption": 1.0}
+add_per_step = 0.25
+
+[sub_resource type="Resource" id="Scaled0"]
+script = ExtResource("r6")
+base = 5
+scaling = SubResource("Rule0")
+
+[sub_resource type="Resource" id="Rule1"]
+script = ExtResource("attribute_scaling")
+weights = {&"Disruption": 1.0}
+add_per_step = -0.4
+integer = false
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
-mode = 5
+to_caster = true
+flat_parameter = SubResource("Scaled0")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r2")
 on_interrupt = Array[ExtResource("r1")]([SubResource("s0")])
 
-[sub_resource type="Resource" id="s2"]
-script = ExtResource("r3")
-weights = {&"Disruption": 1.0}
-gain = -0.01
-integer = false
-minimum = 0.5
-
 [sub_resource type="Resource" id="s3"]
 script = ExtResource("r6")
 base = 22
-scaling = SubResource("s2")
+scaling = SubResource("Rule1")
 
 [sub_resource type="Resource" id="s4"]
 script = ExtResource("r6")

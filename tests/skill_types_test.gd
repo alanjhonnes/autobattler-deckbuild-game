@@ -70,6 +70,7 @@ func run(t) -> bool:
 	Base.new()._use(blocked,0)
 	blocked.advance(0.6)
 	t.check(blocked.state.units[1].health == 150 and blocked.state.units[0].adrenaline == 0,"fixed-time Attack can be blocked")
+	_regressions(t)
 	_weapon_and_sigil_tests(t)
 	return true
 
@@ -156,3 +157,81 @@ func _weapon_and_sigil_tests(t) -> void:
 				t.check(hero.health == 102 and foe.health == 134,"Consecrated Weapon deals damage and heals")
 			&"vampiric_weapon":
 				t.check(hero.health == 105 and foe.health == 135,"Vampiric Weapon steals HP")
+
+func _regressions(t) -> void:
+	var rules := {}
+	for rule in preload("res://content/catalog.tres").collectibles:
+		rules[rule.skill.id] = rule
+	for key in [&"radiant_weapon",&"consecrated_weapon"]:
+		var weapon: SkillDefinition = rules[key].skill
+		var battle := Base.new()._fight(t,[rules.sigil_of_compassion.skill,weapon,Shot],2)
+		var unit := battle.state.units[0]
+		var victim := battle.state.units[1]
+		unit.health = 80
+		victim.health = 10
+		battle.start(unit,unit.loadout.slots[0],unit)
+		var preview := ActionRules.preview(unit,unit.loadout.slots[1])
+		t.check(preview.energy == weapon.energy_cost and preview.modifiers.matches.is_empty(),"delayed healing cannot consume Compassion")
+		battle.start(unit,unit.loadout.slots[1],unit)
+		battle.advance(1.6)
+		battle.start(unit,unit.loadout.slots[2],victim)
+		battle.advance(0.6)
+		t.check(victim.health == 0 and unit.health == (84 if key == &"radiant_weapon" else 82),"killing hit heals via " + String(key))
+		t.check(unit.has_status(&"sigil_of_compassion"),"unused Compassion remains")
+	var sim := Base.new()._fight(t,[rules.signet_of_disruption.skill,rules.aim_for_the_eyes.skill,rules.fear_no_evil.skill])
+	var hero := sim.state.units[0]
+	var foe := sim.state.units[1]
+	var slots := hero.loadout.slots
+	var interrupt: SkillRule = rules.signet_of_disruption
+	foe.action = ActiveAction.new(SkillSlotState.new(rules.fireball.skill),0,0,0.25)
+	for due in [10,15,16]:
+		foe.action.due = due
+		t.check(interrupt.matches(hero,foe,sim.state,slots[0]) == (due > 15),"interrupt deadline " + str(due))
+	var haste := StatusDefinition.flag(&"haste")
+	haste.modifiers[CombatStat.Type.CAST_SPEED] = 0.5
+	var fast := hero.apply_status(haste,0).instance
+	foe.action.due = 14
+	t.check(interrupt.matches(hero,foe,sim.state,slots[0]),"cast haste enables a close interrupt")
+	hero.remove_instance(fast)
+	foe.action.due = 16
+	hero.apply_status(preload("res://content/statuses/freeze.tres"),1)
+	t.check(not interrupt.matches(hero,foe,sim.state,slots[0]),"Freeze delays the interrupt")
+	t.check(not rules.aim_for_the_eyes.matches(hero,hero,sim.state),"no Blind, save shout")
+	foe.apply_status(preload("res://content/statuses/blind.tres"),0)
+	t.check(rules.aim_for_the_eyes.matches(hero,hero,sim.state),"Blind enables shout")
+	t.check(not rules.fear_no_evil.matches(hero,hero,sim.state),"save cleanse")
+	hero.health = 80
+	foe.hostile = hero.hostile
+	foe.health = 80
+	t.check(rules.fear_no_evil.matches(hero,hero,sim.state),"two injured allies enable defensive shout")
+	foe.hostile = not hero.hostile
+	hero.apply_status(preload("res://content/statuses/withering_hex.tres"),1)
+	t.check(rules.fear_no_evil.matches(hero,hero,sim.state),"Curse enables shout")
+	sim = Base.new()._fight(t,[rules.sigil_of_compassion.skill,rules.heal.skill])
+	hero = sim.state.units[0]
+	hero.definition.priorities[0] = rules.sigil_of_compassion
+	hero.definition.priorities[1] = rules.heal.duplicate()
+	var ai := PriorityAI.new()
+	var setup := hero.loadout.slots[0]
+	var heal := hero.loadout.slots[1]
+	t.check(ai.choose(hero,sim.state).slot != setup,"no injured target")
+	hero.health = 50
+	hero.energy = 9
+	t.check(ai.choose(hero,sim.state).slot == setup,"enough for discount plus Sigil")
+	hero.energy = 8
+	t.check(ai.choose(hero,sim.state).slot != setup,"reserve cost of both skills")
+	hero.energy = 50
+	heal.remaining = 800
+	t.check(ai.choose(hero,sim.state).slot != setup,"no eligible spell ready")
+	heal.remaining = 0
+	hero.definition.priorities[1].manual_only = true
+	t.check(ai.choose(hero,sim.state).slot != setup,"ignore reserved spells")
+	var first := StatusDefinition.flag(&"one")
+	first.exclusive_group = &"test"
+	var second := StatusDefinition.flag(&"two")
+	second.exclusive_group = first.exclusive_group
+	var old := hero.apply_status(first,0).instance
+	var active := hero.apply_status(second,0).instance
+	t.check(old.end_reason == StatusInstance.EndReason.REPLACED and hero.status_index.exclusive(&"test") == active,"custom group replacement")
+	hero.remove_instance(active)
+	t.check(not hero.status_index.exclusive(&"test"),"group released on removal")

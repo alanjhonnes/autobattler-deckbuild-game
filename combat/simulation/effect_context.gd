@@ -178,7 +178,7 @@ func attack_value() -> float:
 	return _actor.stats.attack_value()
 
 func after_hit(result: HitResult) -> void:
-	if result.landed and _actor.health > 0 and target_alive():
+	if result.landed and _actor.health > 0:
 		dispatcher.dispatch(CombatReaction.Hook.AFTER_HIT,self,result,_actor,_target)
 
 func interrupt() -> bool:

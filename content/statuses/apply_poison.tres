@@ -7,6 +7,14 @@
 [ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r4"]
 [ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r5"]
 
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="attribute_scaling"]
+
+[sub_resource type="Resource" id="Rule0"]
+script = ExtResource("attribute_scaling")
+weights = {&"Wilderness Survival": 1.0}
+add_per_step = 0.2
+integer = false
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r1")
 base = 3
@@ -14,6 +22,7 @@ base = 3
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r1")
 base = 4
+scaling = SubResource("Rule0")
 
 [sub_resource type="Resource" id="s2"]
 script = ExtResource("r2")
@@ -36,7 +45,8 @@ id = &"apply_poison"
 title = "Apply Poison"
 duration = 15
 prominent = true
-description = "Weapon hits apply Poison for 3 damage per second for 4s."
+description_values = Array[ExtResource("r1")]([SubResource("s1")])
+description_template = "Weapon hits apply Poison for 3 damage per second for {0}s."
 category = 1
 stacking = 1
 reactions = Array[ExtResource("r4")]([SubResource("s3")])

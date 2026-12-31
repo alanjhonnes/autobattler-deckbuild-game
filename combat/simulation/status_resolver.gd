@@ -49,7 +49,7 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 	if status.category == StatusDefinition.Category.CURSE and ctx.direct_action():
 		if seconds < 0: seconds = status.duration
 		seconds = ctx.action.modifiers.apply(EmpowermentModifier.Stat.CURSE_DURATION,seconds)
-	var result := ctx.target().apply_status(status, ctx.actor().id, int(amount), seconds,copy != null,replacing)
+	var result := ctx.target().apply_status(status, ctx.actor().id, int(amount), seconds,copy != null,replacing,ctx,overrides)
 	if replacing:
 		if not result.applied: return result
 		_record_spent(ctx,replacing)
@@ -60,8 +60,6 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 			result.instance.extension_ticks = copy.extension_ticks
 			result.instance.remaining = copy.remaining
 			result.instance.elapsed = copy.elapsed
-		if result.outcome != StatusApplicationResult.Outcome.MERGED:
-			ctx.stamp_status(result.instance,overrides)
 		if result.instance is EmpowermentState:
 			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
 	var event := ctx.record(kind)
@@ -78,20 +76,13 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 		StatusDefinition.Amount.STACK_COUNT:
 			event.amount = ctx.target().status_index.count(status.id)
 	if not result.applied: return result
-	# Commit the new effect before notifying listeners of the displaced one.
-	var slot := result.instance.weapon_slot()
-	if slot:
-		for old in ctx.target().statuses.duplicate():
-			if old != result.instance and old.weapon_slot() == slot:
-				ctx.target().remove_instance(old,StatusInstance.EndReason.REPLACED)
-				status_ended(ctx,ctx.target(),old)
-				if not _current_application(ctx,result.instance,event.application_version): return result
+	if result.displaced: status_ended(ctx,ctx.target(),result.displaced)
 	if replacing: status_ended(ctx,ctx.target(),replacing)
 	if result.replaced_stance:
 		status_ended(ctx,ctx.target(),result.replaced_stance)
 		ctx.target().notify(CombatReaction.Hook.STANCE_ENDED,ctx,result.replaced_stance)
 	# Synchronous reactions can remove or refresh the incoming instance.
-	if (replacing or result.replaced_stance) and not _current_application(ctx,result.instance,event.application_version): return result
+	if (replacing or result.replaced_stance or result.displaced) and not _current_application(ctx,result.instance,event.application_version): return result
 	if status.stuns:
 		ctx.interrupt()
 		if not _current_application(ctx,result.instance,event.application_version): return result
