@@ -1,33 +1,43 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://app/main_menu.gd" id="1"]
-[ext_resource type="Script" path="res://combat/view/crossing.gd" id="2"]
+[ext_resource type="Texture2D" path="res://app/crossing.png" id="2"]
+[ext_resource type="Shader" path="res://app/crossing.gdshader" id="5"]
 [ext_resource type="Script" path="res://combat/view/pixel_actor.gd" id="3"]
 [ext_resource type="Script" path="res://combat/view/ink.gd" id="4"]
+
+[sub_resource type="ShaderMaterial" id="Landscape"]
+shader = ExtResource("5")
 
 [node name="MainMenu" type="Control"]
 offset_right = 1280.0
 offset_bottom = 800.0
 script = ExtResource("1")
 
-[node name="Landscape" type="Node2D" parent="."]
-position = Vector2(-490, -163)
-scale = Vector2(2.1, 2.1)
-script = ExtResource("2")
+[node name="Landscape" type="Sprite2D" parent="."]
+scale = Vector2(0.807, 0.80645)
+material = SubResource("Landscape")
+texture = ExtResource("2")
+centered = false
+texture_repeat = 1
 
-[node name="Cleric" type="Node2D" parent="."]
-position = Vector2(595, 705)
-scale = Vector2(1.5, 1.5)
+[node name="Atmosphere" type="Node2D" parent="."]
+
+[node name="Party" type="Node2D" parent="."]
+
+[node name="Left" type="Node2D" parent="Party"]
+position = Vector2(598, 664)
+scale = Vector2(1.22, 1.22)
 script = ExtResource("3")
 
-[node name="Ranger" type="Node2D" parent="."]
-position = Vector2(790, 670)
-scale = Vector2(1.65, 1.65)
+[node name="Middle" type="Node2D" parent="Party"]
+position = Vector2(830, 641)
+scale = Vector2(1.34, 1.34)
 script = ExtResource("3")
 
-[node name="Warrior" type="Node2D" parent="."]
-position = Vector2(1020, 721)
-scale = Vector2(2, 2)
+[node name="Right" type="Node2D" parent="Party"]
+position = Vector2(1076, 665)
+scale = Vector2(1.45, 1.45)
 script = ExtResource("3")
 
 [node name="Art" type="Control" parent="."]

@@ -37,9 +37,13 @@ const TOOLS := {
 
 
 func _ready() -> void:
-	$Cleric.profile = preload("res://content/actors/cleric.tres")
-	$Ranger.profile = preload("res://content/actors/ranger.tres")
-	$Warrior.profile = preload("res://content/actors/warrior.tres")
+	var heroes := preload("res://content/catalog.tres").playable().values()
+	heroes.shuffle()
+	for actor in $Party.get_children():
+		var hero: CombatantDefinition = heroes.pop_back()
+		actor.profile = hero.appearance
+		actor.weapon = hero.equipment
+	$Atmosphere.draw.connect(_draw_atmosphere)
 	$Art.draw.connect(_paint)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -51,12 +55,24 @@ func _layout() -> void:
 	var extra := size.x-1280
 	$Art.position = Vector2(extra*.12,(size.y-800)*.5)
 	$Buttons.position = $Art.position
-	$Landscape.scale = Vector2.ONE*2.1*maxf(size.y/800.,size.x/2100.)
-	$Landscape.position = Vector2(-490,-163)*($Landscape.scale.x/2.1)
-	$Cleric.position = Vector2(595+extra*.41,size.y*.88)
-	$Ranger.position = Vector2(790+extra*.61,size.y*.835)
-	$Warrior.position = Vector2(1020+extra*.84,size.y*.90)
+	# Anchor the lantern to the right and keep the boots on the bridge deck.
+	var zoom := minf(size.x/1280.,1.12)
+	var scene_size := Vector2(1280*zoom,minf(size.y,960)*zoom)
+	var origin := Vector2(size.x-scene_size.x,(size.y-scene_size.y)*(.3 if zoom>1. else .5))
+	$Landscape.position = origin
+	$Landscape.scale = scene_size / $Landscape.texture.get_size()
+	$Landscape.set_instance_shader_parameter("extra_height",scene_size.y/(800*zoom)-1.)
+	$Party.position = origin
+	$Party.scale = Vector2.ONE*zoom
+	$Party.position.y += scene_size.y-800*zoom
+	$Atmosphere.position = origin
+	$Atmosphere.scale = Vector2.ONE*zoom
+	queue_redraw()
 	$Art.queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size),Color("060e24"))
 
 
 func _buttons() -> void:
@@ -205,20 +221,53 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
-	for actor in [$Warrior,$Ranger,$Cleric]:
+	for actor in $Party.get_children():
 		actor.clock = time * 0.65
 		actor.queue_redraw()
-	$Art.queue_redraw()
+	$Atmosphere.queue_redraw()
+
+
+func _draw_atmosphere() -> void:
+	# Keep the flight path relative to the sky and the fireflies near the deck.
+	var flight := fmod(time+18.,26.)
+	if flight >= 0. and flight < 6.:
+		_draw_bats(flight)
+	var deck_offset: Vector2 = ($Party.position-$Atmosphere.position)/$Atmosphere.scale
+	for i in 24:
+		var phase := time*(.6+.09*(i%6))+i*5.3
+		var p := Vector2(537+fmod(i*227.7,720.)+sin(phase)*14,306+fmod(i*97.3,298.)+cos(phase*.7)*19)
+		var glow := smoothstep(-.55,1.,sin(phase*1.4))
+		$Atmosphere.draw_circle(deck_offset+p,5,Color(1,.53,.12,.12*glow))
+		$Atmosphere.draw_rect(Rect2((deck_offset+p).round(),Vector2(3,3)),Color(1,.81,.39,glow))
+
+
+func _draw_bats(flight: float) -> void:
+	for i in 5:
+		var t := flight-i*.21
+		if t < 0. or t > 5.:
+			continue
+		var alpha := smoothstep(0.,.9,t)*(1.-smoothstep(4.,5.,t))
+		var ink := Color(.035,.07,.14,alpha)
+		var p := Vector2(1090.-103.*t,153.-14.*t+sin(i*2.4)*19.+sin(t*3.+i)*5.).round()
+		var flap := sin(t*(15.+i*.4)+i*4.3)
+		var pixel := 1. if i%3 == 1 else 2.
+		$Atmosphere.draw_rect(Rect2(p-Vector2.ONE*pixel,Vector2.ONE*pixel*2.),ink)
+		for side in [-1,1]:
+			for j in 4:
+				var y := roundf(flap*(j+1)*.7)-1.
+				if j == 3:
+					y += 1.
+				var x := (j+1 if side>0 else -j-2)
+				$Atmosphere.draw_rect(Rect2(p+Vector2(x,y)*pixel,Vector2(1,2 if j<3 else 1)*pixel),ink)
 
 
 func _paint() -> void:
 	var art = $Art
-	for x in range(-ceili(art.position.x),900,4):
-		var alpha := 0.96 * (1.0 - smoothstep(185.0,865.0,x))
+	for x in range(-ceili(art.position.x),560,4):
+		var alpha := 0.84 * (1.0 - smoothstep(435.0,550.0,x))
 		art.box(x,-art.position.y,4,size.y,Color(0.032,0.054,0.11,alpha))
-	for i in 40:
-		var p := Vector2(545 + fmod(i*143.7,size.x-545-art.position.x)+sin(time+i)*11,780-fmod(i*32.7+time*13,490.0))
-		art.draw_circle(p,1.8,Color(1,0.81,0.46,0.5+0.42*sin(time*2+i)))
+		if x >= 430:
+			art.box(x,690,4,24,Color(.032,.054,.11,.68*(1.-smoothstep(515.,550.,x))))
 	art.diamond(105,116,14,GOLD)
 	art.diamond(105,116,9,DEEP)
 	art.diamond(105,116,4,GOLD)
