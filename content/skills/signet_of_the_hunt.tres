@@ -1,0 +1,52 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r3"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="r4"]
+[ext_resource type="Resource" path="res://content/visuals/mark.tres" id="r5"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r6"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r7"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r1")
+base = 3
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+base = 6
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r2")
+status = ExtResource("r0")
+stack_count_parameter = SubResource("s0")
+duration_parameter = SubResource("s1")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r3")
+weights = {&"Marksmanship": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r1")
+base = 20
+scaling = SubResource("s3")
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("r1")
+base = 1
+
+[resource]
+script = ExtResource("r7")
+id = &"signet_of_the_hunt"
+title = "Signet of the Hunt"
+profession = ExtResource("r4")
+visual = ExtResource("r5")
+type_flags = 16
+timing = 1
+cooldown_parameter = SubResource("s4")
+cast_time_parameter = SubResource("s5")
+effects = Array[ExtResource("r6")]([SubResource("s2")])

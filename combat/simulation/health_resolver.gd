@@ -27,6 +27,12 @@ static func heal(ctx: EffectContext, amount: float, status: StatusInstance = nul
 static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringName, dynamic := false) -> HitResult:
 	var result := HitResult.new()
 	result.prior_counts = ctx.target().status_index.counts()
+	if ctx.direct_action() and GameplayTag.ATTACK in ctx.tags() and GameplayTag.BASIC not in ctx.tags():
+		for stack in ctx.actor().statuses:
+			if stack.definition.bonus_against and ctx.has_status(stack.definition.bonus_against.id):
+				var factor: float = 1.0 + stack.definition.attack_bonus
+				base *= factor
+				bonus *= factor
 	result.base = ctx.modifier(EmpowermentModifier.Stat.DAMAGE,base,dynamic)
 	result.bonus = ctx.modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus,dynamic) - result.base if bonus else 0
 	ctx.last_hit = result
@@ -77,8 +83,8 @@ static func _incoming(ctx: EffectContext, amount: int, stack: StatusInstance = n
 	return rounded
 
 ## Damage without a hit roll, mitigation, on-hit effects or weapon adrenaline.
-static func indirect_damage(ctx: EffectContext, amount: int) -> void:
-	if not ctx.target_alive(): return
+static func indirect_damage(ctx: EffectContext, amount: int) -> int:
+	if not ctx.target_alive(): return 0
 	var event := ctx.record(BattleEvent.INDIRECT_DAMAGE)
 	if ctx.trigger_status:
 		event.status_icon = ctx.trigger_status.definition.icon
@@ -88,6 +94,7 @@ static func indirect_damage(ctx: EffectContext, amount: int) -> void:
 	event.lethal = change.lethal()
 	_damage_events(ctx,change)
 	_finish_loss(ctx,change)
+	return change.amount
 
 static func periodic_hit(ctx: EffectContext, status: StatusInstance, amount := -1, weights: Dictionary[int, int] = {}) -> void:
 	var event := ctx.record_periodic(status,BattleEvent.PERIODIC_DAMAGE)

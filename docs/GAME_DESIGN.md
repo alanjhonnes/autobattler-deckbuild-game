@@ -315,6 +315,37 @@ Lasting effects inherit Stance, Sigil, Enhancement, Imbuement, Curse, Enchantmen
 
 Blinding Shot is an Attack with a fixed wind-up. Arcane Renewal is a Flash Enchantment. Nightfall is a Seal. Apply Bandage, Brace, Lion’s Fortitude and Mark remain untyped. A basic attack counts for Attack interactions unless a rule specifically requires an equipped skill.
 
+### Weapon effects and Sigils
+
+Each recipient can have one physical Enhancement and one Imbuement at the same time. Imbuement takes the magical slot even though it also counts as Enhancement. Reapplying the same skill refreshes it. Applying another skill in the same slot replaces the previous effect. The AI favors empty slots. Manual commands can replace an effect.
+
+Different Sigils can affect the same Spell. Each matching Sigil spends one charge at activation. Unmatched Sigils keep their charges. Reapplying the same Sigil refreshes its duration and charges. For example, Withering Hex can benefit from Amplification, Celerity and Torment together.
+
+#### New skills and prototype tuning
+
+Costs are energy unless specified. Times are seconds at rank zero. Each rank in the listed attribute reduces the base cooldown by 1%. A zero activation time means instant. A zero duration means there is no separate timed benefit. Weapon bonuses use landed Attack hits, including basic attacks. Aim for the Eyes! only boosts equipped Attack skills.
+
+| Profession | Skill | Type | Attribute | Target | Cost | Cast | Cooldown | Duration | Effect |
+|---|---|---|---|---|---|---|---|---|---|
+| Warrior | Hold the Line! | Shout | Tactics | all | 2 adrenaline | 0 | 10 | 5 | Gain 20 armor. |
+| Warrior | Signet of Vigor | Signet | Strength | self | 0 | 1.5 | 25 | 0 | Heal 35 HP and gain 1 adrenaline per living enemy. |
+| Warrior | Sharpen Blade | Enhancement | Strength | self | 5 | 1 | 20 | 18 | Weapon hits deal 5 additional damage. |
+| Ranger | Apply Poison | Enhancement | Wilderness Survival | self | 8 | 1.5 | 22 | 15 | Weapon hits apply Poison for 3 damage per second for 4s. |
+| Ranger | Aim for the Eyes! | Shout | Marksmanship | all | 4 | 0 | 12 | 5 | Attack skills deal 20% more damage against Blind enemies. |
+| Ranger | Signet of the Hunt | Signet | Marksmanship | enemy | 0 | 1 | 20 | 0 | Apply three Mark stacks for 6s. |
+| Cleric | Signet of Mercy | Signet | Devotion | ally | 0 | 1 | 25 | 0 | Heal 30 HP or 60 below 35% health. |
+| Cleric | Sigil of Compassion | Sigil | Devotion | self | 3 | 0 | 12 | 10 | Next healing Spell heals 50% more and costs 3 less energy. |
+| Cleric | Radiant Weapon | Imbuement | Protection | ally | 8 | 1 | 20 | 15 | Restore 4 HP per weapon hit. |
+| Paladin | Fear No Evil! | Shout | Inspiration | all | 6 | 0 | 18 | 5 | Remove one Curse per ally. Gain 10 armor. |
+| Paladin | Signet of Retribution | Signet | Valor | enemy | 0 | 1.5 | 20 | 0 | Deal 25 damage plus 10 per injured living party member. |
+| Paladin | Consecrated Weapon | Imbuement | Valor | self | 8 | 1.5 | 20 | 15 | Weapon hits deal 6 extra damage and heal the most injured ally for 2 HP. |
+| Sorcerer | Sigil of Amplification | Sigil | Channeling | self | 4 | 0 | 10 | 10 | Next damaging Spell deals 50% more damage. |
+| Sorcerer | Sigil of Celerity | Sigil | Channeling | self | 5 | 0 | 15 | 15 | Next two non-instant Spells activate 50% faster. |
+| Sorcerer | Flame Weapon | Imbuement | Fire Mastery | ally | 10 | 1.5 | 22 | 15 | Weapon hits apply Burn for 4 damage per second for 3s. |
+| Warlock | Signet of Disruption | Signet | Disruption | enemy | 0 | 0.25 | 22 | 0 | Interrupt an activation and regain 5 energy on success. |
+| Warlock | Sigil of Torment | Sigil | Hexes | self | 4 | 0 | 12 | 10 | Next Curse Spell applies Curses for 75% longer. |
+| Warlock | Vampiric Weapon | Imbuement | Hexes | ally | 8 | 1.5 | 20 | 15 | Steal up to 5 HP per weapon hit. |
+
 ## Skill activation and resources
 
 Use the real-time action lifecycle and skill resource model from `skill-node-roguelike-rpg`. [Reference combat design](../../skill-node-roguelike-rpg/docs/GAME_DESIGN.md)

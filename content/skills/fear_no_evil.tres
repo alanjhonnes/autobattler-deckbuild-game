@@ -1,0 +1,60 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/cleanse_effect.gd" id="r1"]
+[ext_resource type="Resource" path="res://content/statuses/fear_no_evil.tres" id="r2"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r3"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r4"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="r5"]
+[ext_resource type="Resource" path="res://content/visuals/sacred_ward.tres" id="r6"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="r7"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r8"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r9"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+base = 1
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+optional = true
+category = 3
+stacks_parameter = SubResource("s0")
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r3")
+status = ExtResource("r2")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r4")
+weights = {&"Inspiration": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r0")
+base = 18
+scaling = SubResource("s3")
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("r0")
+base = 6
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("r7")
+pattern = 2
+
+[resource]
+script = ExtResource("r9")
+id = &"fear_no_evil"
+title = "Fear No Evil!"
+profession = ExtResource("r5")
+visual = ExtResource("r6")
+type_flags = 8
+timing = 2
+cooldown_parameter = SubResource("s4")
+energy_cost_parameter = SubResource("s5")
+targets_ally = true
+targeting = SubResource("s6")
+effects = Array[ExtResource("r8")]([SubResource("s1"), SubResource("s2")])

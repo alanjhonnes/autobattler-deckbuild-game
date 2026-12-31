@@ -1,0 +1,49 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/statuses/aim_for_the_eyes.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r2"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="r3"]
+[ext_resource type="Resource" path="res://content/visuals/blinding_shot.tres" id="r4"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r5"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="r6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r7"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r8"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r1")
+status = ExtResource("r0")
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r2")
+weights = {&"Marksmanship": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r5")
+base = 12
+scaling = SubResource("s1")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r5")
+base = 4
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r6")
+pattern = 2
+
+[resource]
+script = ExtResource("r8")
+id = &"aim_for_the_eyes"
+title = "Aim for the Eyes!"
+profession = ExtResource("r3")
+visual = ExtResource("r4")
+type_flags = 8
+timing = 2
+cooldown_parameter = SubResource("s2")
+energy_cost_parameter = SubResource("s3")
+targets_ally = true
+targeting = SubResource("s4")
+effects = Array[ExtResource("r7")]([SubResource("s0")])

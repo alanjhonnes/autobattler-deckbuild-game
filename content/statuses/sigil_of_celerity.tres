@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+stat = 5
+operation = 1
+value = 0.5
+
+[resource]
+script = ExtResource("r1")
+id = &"sigil_of_celerity"
+title = "Sigil of Celerity"
+duration = 15
+prominent = true
+description = "Next two non-instant Spells activate 50% faster."
+required_tags = Array[StringName]([&"spell"])
+bonuses = Array[ExtResource("r0")]([SubResource("s0")])
+uses = 2
+excluded_tags = Array[StringName]([&"instant"])

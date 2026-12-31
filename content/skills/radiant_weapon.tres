@@ -1,0 +1,48 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/statuses/radiant_weapon.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r2"]
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="r3"]
+[ext_resource type="Resource" path="res://content/visuals/aegis.tres" id="r4"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r5"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r6"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r7"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r1")
+status = ExtResource("r0")
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r2")
+weights = {&"Protection": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r5")
+base = 20
+scaling = SubResource("s1")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r5")
+base = 1
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r5")
+base = 8
+
+[resource]
+script = ExtResource("r7")
+id = &"radiant_weapon"
+title = "Radiant Weapon"
+profession = ExtResource("r3")
+visual = ExtResource("r4")
+type_flags = 128
+timing = 1
+cooldown_parameter = SubResource("s2")
+cast_time_parameter = SubResource("s3")
+energy_cost_parameter = SubResource("s4")
+targets_ally = true
+effects = Array[ExtResource("r6")]([SubResource("s0")])

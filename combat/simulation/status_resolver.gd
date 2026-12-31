@@ -44,6 +44,11 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 	if not status or not is_finite(amount) or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
 	if amount > 0 and not copy:
 		amount = ctx.modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
+		if ctx.modifies_damage() and status.behaviors.any(func(b): return b is PeriodicDamageBehavior):
+			amount = roundi(ctx.action.modifiers.apply(EmpowermentModifier.Stat.DAMAGE,amount))
+	if status.category == StatusDefinition.Category.CURSE and ctx.direct_action():
+		if seconds < 0: seconds = status.duration
+		seconds = ctx.action.modifiers.apply(EmpowermentModifier.Stat.CURSE_DURATION,seconds)
 	var result := ctx.target().apply_status(status, ctx.actor().id, int(amount), seconds,copy != null,replacing)
 	if replacing:
 		if not result.applied: return result
@@ -73,6 +78,14 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 		StatusDefinition.Amount.STACK_COUNT:
 			event.amount = ctx.target().status_index.count(status.id)
 	if not result.applied: return result
+	# Commit the new effect before notifying listeners of the displaced one.
+	var slot := result.instance.weapon_slot()
+	if slot:
+		for old in ctx.target().statuses.duplicate():
+			if old != result.instance and old.weapon_slot() == slot:
+				ctx.target().remove_instance(old,StatusInstance.EndReason.REPLACED)
+				status_ended(ctx,ctx.target(),old)
+				if not _current_application(ctx,result.instance,event.application_version): return result
 	if replacing: status_ended(ctx,ctx.target(),replacing)
 	if result.replaced_stance:
 		status_ended(ctx,ctx.target(),result.replaced_stance)

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+stat = 1
+operation = 1
+value = 0.5
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r0")
+stat = 3
+operation = 0
+value = -3
+
+[resource]
+script = ExtResource("r1")
+id = &"sigil_of_compassion"
+title = "Sigil of Compassion"
+duration = 10
+prominent = true
+description = "Next healing Spell heals 50% more and costs 3 less energy."
+required_tags = Array[StringName]([&"spell", &"healing"])
+bonuses = Array[ExtResource("r0")]([SubResource("s0"), SubResource("s1")])

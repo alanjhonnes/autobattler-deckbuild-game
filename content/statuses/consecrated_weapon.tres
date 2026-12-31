@@ -1,0 +1,47 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r3"]
+[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r4"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r5"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+base = 6
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+amount_parameter = SubResource("s0")
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r3")
+key = &"hit_2"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("r2")]([SubResource("s1")])
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r4")
+mode = 3
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r3")
+key = &"hit_0"
+trigger = 11
+recipient = 0
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("r2")]([SubResource("s3")])
+
+[resource]
+script = ExtResource("r5")
+id = &"consecrated_weapon"
+title = "Consecrated Weapon"
+duration = 15
+prominent = true
+description = "Weapon hits deal 6 extra damage and heal the most injured ally for 2 HP."
+category = 1
+stacking = 1
+reactions = Array[ExtResource("r3")]([SubResource("s2"), SubResource("s4")])

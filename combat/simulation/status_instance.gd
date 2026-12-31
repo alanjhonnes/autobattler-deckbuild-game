@@ -9,6 +9,11 @@ var binding_id: StringName
 var activation_id := 0
 var triggers: Array[ReactionState] = []
 
+func weapon_slot() -> StringName:
+	if &"imbuement" in carried_types: return &"imbuement"
+	if &"enhancement" in carried_types: return &"enhancement"
+	return &""
+
 func reset_triggers(refresh := false) -> void:
 	var previous := {}
 	if refresh:

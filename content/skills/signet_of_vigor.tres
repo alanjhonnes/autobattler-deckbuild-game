@@ -1,0 +1,57 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r3"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="r4"]
+[ext_resource type="Resource" path="res://content/visuals/lions_fortitude.tres" id="r5"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="r6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r7"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r8"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+base = 35
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+amount_parameter = SubResource("s0")
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r2")
+mode = 0
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r3")
+weights = {&"Strength": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r0")
+base = 25
+scaling = SubResource("s3")
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("r0")
+base = 1.5
+
+[sub_resource type="Resource" id="s6"]
+script = ExtResource("r6")
+pattern = 3
+
+[resource]
+script = ExtResource("r8")
+id = &"signet_of_vigor"
+title = "Signet of Vigor"
+profession = ExtResource("r4")
+visual = ExtResource("r5")
+type_flags = 16
+timing = 1
+cooldown_parameter = SubResource("s4")
+cast_time_parameter = SubResource("s5")
+targets_ally = true
+targeting = SubResource("s6")
+effects = Array[ExtResource("r7")]([SubResource("s1"), SubResource("s2")])

@@ -1,6 +1,7 @@
 class_name CleanseEffect
 extends SkillEffect
 
+@export var optional := false
 @export var required_types: Array[StringName] = []
 @export var category := StatusDefinition.Category.AILMENT
 @export var stacks_parameter := ScalableParameter.new(2)
@@ -44,7 +45,7 @@ func parameters() -> Dictionary:
 
 
 func target_rejection(target: CombatantState) -> String:
-	return "" if can_target(target) else "No %ss to cleanse" % category_name(category)
+	return "" if optional or can_target(target) else "No %ss to cleanse" % category_name(category)
 
 static func category_name(type: StatusDefinition.Category) -> String:
 	return String(StatusDefinition.Category.keys()[type]).to_lower()

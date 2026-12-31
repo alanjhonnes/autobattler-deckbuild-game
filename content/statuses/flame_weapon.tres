@@ -1,0 +1,42 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/statuses/burn.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r3"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r4"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r5"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r1")
+base = 4
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+base = 3
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r2")
+override_types = true
+status = ExtResource("r0")
+potency_parameter = SubResource("s0")
+duration_parameter = SubResource("s1")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r4")
+key = &"hit_2"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("r3")]([SubResource("s2")])
+
+[resource]
+script = ExtResource("r5")
+id = &"flame_weapon"
+title = "Flame Weapon"
+duration = 15
+prominent = true
+description = "Weapon hits apply Burn for 4 damage per second for 3s."
+category = 1
+stacking = 1
+reactions = Array[ExtResource("r4")]([SubResource("s3")])

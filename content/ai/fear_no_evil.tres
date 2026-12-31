@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/skills/fear_no_evil.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r2"]
+
+[resource]
+script = ExtResource("r2")
+skill = ExtResource("r0")
+conditions = Array[ExtResource("r1")]([])

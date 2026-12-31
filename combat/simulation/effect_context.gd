@@ -162,8 +162,8 @@ func heal(amount: float, status: StatusInstance = null, dynamic := false) -> voi
 func hit(base: float, bonus: float, removed: StringName, dynamic := false) -> HitResult:
 	return HealthResolver.hit(self,base,bonus,removed,dynamic)
 
-func indirect_damage(amount: int) -> void:
-	HealthResolver.indirect_damage(self,amount)
+func indirect_damage(amount: int) -> int:
+	return HealthResolver.indirect_damage(self,amount)
 
 func periodic_hit(status: StatusInstance, amount := -1, weights: Dictionary[int, int] = {}) -> void:
 	HealthResolver.periodic_hit(self,status,amount,weights)

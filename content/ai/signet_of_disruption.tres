@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/casting_condition.gd" id="r0"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_disruption.tres" id="r1"]
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r3"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+
+
+[resource]
+script = ExtResource("r3")
+skill = ExtResource("r1")
+conditions = Array[ExtResource("r2")]([SubResource("s0")])

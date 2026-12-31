@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+stat = 0
+operation = 1
+value = 0.5
+
+[resource]
+script = ExtResource("r1")
+id = &"sigil_of_amplification"
+title = "Sigil of Amplification"
+duration = 10
+prominent = true
+description = "Next damaging Spell deals 50% more damage."
+required_tags = Array[StringName]([&"spell", &"damage"])
+bonuses = Array[ExtResource("r0")]([SubResource("s0")])

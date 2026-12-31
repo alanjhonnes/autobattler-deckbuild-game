@@ -1,0 +1,54 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Resource" path="res://content/statuses/consecrated_weapon.tres" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="r2"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="r3"]
+[ext_resource type="Resource" path="res://content/visuals/sacred_ward.tres" id="r4"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r5"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="r6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r7"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="r8"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r1")
+status = ExtResource("r0")
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r2")
+weights = {&"Valor": 1.0}
+gain = -0.01
+integer = false
+minimum = 0.5
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r5")
+base = 20
+scaling = SubResource("s1")
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("r5")
+base = 1.5
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("r5")
+base = 8
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("r6")
+pattern = 3
+
+[resource]
+script = ExtResource("r8")
+id = &"consecrated_weapon"
+title = "Consecrated Weapon"
+profession = ExtResource("r3")
+visual = ExtResource("r4")
+type_flags = 128
+timing = 1
+cooldown_parameter = SubResource("s2")
+cast_time_parameter = SubResource("s3")
+energy_cost_parameter = SubResource("s4")
+targets_ally = true
+targeting = SubResource("s5")
+effects = Array[ExtResource("r7")]([SubResource("s0")])

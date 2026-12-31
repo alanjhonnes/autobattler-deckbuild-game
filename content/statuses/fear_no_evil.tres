@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r0"]
+
+[resource]
+script = ExtResource("r0")
+id = &"fear_no_evil"
+title = "Fear No Evil!"
+duration = 5
+prominent = true
+description = "Gain 10 armor."
+category = 1
+stacking = 1
+modifiers = {5: 10}

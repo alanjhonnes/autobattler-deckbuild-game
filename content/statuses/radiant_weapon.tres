@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r3"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r4"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+base = 4
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r1")
+amount_parameter = SubResource("s0")
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("r3")
+key = &"hit_0"
+trigger = 11
+recipient = 0
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("r2")]([SubResource("s1")])
+
+[resource]
+script = ExtResource("r4")
+id = &"radiant_weapon"
+title = "Radiant Weapon"
+duration = 15
+prominent = true
+description = "Restore 4 HP per weapon hit."
+category = 1
+stacking = 1
+reactions = Array[ExtResource("r3")]([SubResource("s2")])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r0"]
+
+[resource]
+script = ExtResource("r0")
+id = &"hold_the_line"
+title = "Hold the Line!"
+duration = 5
+prominent = true
+description = "Gain 20 armor."
+category = 1
+stacking = 1
+modifiers = {5: 20}

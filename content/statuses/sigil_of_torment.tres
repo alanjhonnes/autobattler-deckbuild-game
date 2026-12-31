@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/empowerment_modifier.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/empowerment_definition.gd" id="r1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+stat = 9
+operation = 1
+value = 0.75
+
+[resource]
+script = ExtResource("r1")
+id = &"sigil_of_torment"
+title = "Sigil of Torment"
+duration = 10
+prominent = true
+description = "Next Curse Spell applies Curses for 75% longer."
+required_tags = Array[StringName]([&"spell", &"curse"])
+bonuses = Array[ExtResource("r0")]([SubResource("s0")])

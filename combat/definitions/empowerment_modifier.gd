@@ -1,7 +1,7 @@
 class_name EmpowermentModifier
 extends Resource
 
-enum Stat { DAMAGE, HEALING, POTENCY, ENERGY, ADRENALINE, SPEED, OUTPUT, PENETRATION, ENERGY_REFUND }
+enum Stat { DAMAGE, HEALING, POTENCY, ENERGY, ADRENALINE, SPEED, OUTPUT, PENETRATION, ENERGY_REFUND, CURSE_DURATION }
 const Modifier = preload("res://combat/definitions/stat_modifier.gd")
 @export var stat := Stat.DAMAGE
 @export var operation := Modifier.Operation.INCREASED

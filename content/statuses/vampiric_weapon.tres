@@ -1,0 +1,29 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/party_effect.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="r2"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="r3"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("r0")
+mode = 4
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("r2")
+key = &"hit_2"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("r1")]([SubResource("s0")])
+
+[resource]
+script = ExtResource("r3")
+id = &"vampiric_weapon"
+title = "Vampiric Weapon"
+duration = 15
+prominent = true
+description = "Steal up to 5 HP per weapon hit."
+category = 1
+stacking = 1
+reactions = Array[ExtResource("r2")]([SubResource("s1")])

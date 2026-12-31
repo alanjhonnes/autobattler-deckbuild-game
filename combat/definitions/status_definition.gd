@@ -9,6 +9,8 @@ enum Category { TAG, BUFF, AILMENT, CURSE, STANCE, EMPOWERMENT }
 enum Stacking { UNIQUE, REFRESH, INDEPENDENT, REPLACE_WEAKER, EXTEND_DURATION, ADD_POTENCY }
 enum AtLimit { REJECT, REFRESH_OLDEST }
 const MAX_MERGED_VALUE := 2147483647
+@export var bonus_against: StatusDefinition
+@export var attack_bonus := 0.0
 @export var visual: SkillVisual
 @export var id: StringName
 @export var title: String
