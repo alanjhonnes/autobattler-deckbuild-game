@@ -52,6 +52,7 @@ scaling = SubResource("Scale_cast_time")
 
 [resource]
 script = ExtResource("1")
+type_flags = 2
 cooldown_parameter = SubResource("Parameter_2")
 energy_cost_parameter = SubResource("Parameter_3")
 cast_time_parameter = SubResource("Parameter_4")

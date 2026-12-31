@@ -66,7 +66,7 @@ TargetSelector owns anchor legality, default/manual anchor selection, recipient 
 
 Starting rechecks roster and equipped-slot ownership, pays once, and captures activation time from current derived stats. Weapon duration uses the equipped weapon and attack speed; cast duration uses cast speed. Positive durations round up to whole ticks. Instant actions resolve immediately. Effects run in order while each recipient lives.
 
-A completed damaging weapon action earns one adrenaline for the entire action. Successful completion starts its slot cooldown and user aftercast. Timed actions wait for all aftercast delays; eligible instant skills can overlap them. An interruption retains costs, starts cooldown, and skips effects, adrenaline, completion reactions and aftercast. If every locked recipient has died, the action cancels.
+A completed damaging Attack or basic attack earns one adrenaline per action regardless of timing. Successful completion starts its slot cooldown and user aftercast. Timed actions wait for all aftercast delays; eligible instant skills can overlap them. An interruption retains costs, starts cooldown, and skips effects, adrenaline, completion reactions and aftercast. If every locked recipient has died, the action cancels.
 
 ### One activation, many outcomes
 

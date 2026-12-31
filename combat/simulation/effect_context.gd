@@ -115,14 +115,14 @@ func retime(stack: StatusInstance, ticks: int) -> void:
 func spend_stack(stack: StatusInstance) -> void:
 	StatusResolver.spend_stack(self,stack)
 
-func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, replacing: StatusInstance = null) -> StatusApplicationResult:
-	return StatusResolver.apply_status(self,status,amount,seconds,copy,dynamic,replacing)
+func apply_status(status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, replacing: StatusInstance = null, overrides := -1) -> StatusApplicationResult:
+	return StatusResolver.apply_status(self,status,amount,seconds,copy,dynamic,replacing,overrides)
 
 func status_ended(holder: CombatantState, status: StatusInstance) -> void:
 	StatusResolver.status_ended(self,holder,status)
 
-func cleanse(count: int, category := StatusDefinition.Category.AILMENT) -> StatusRemovalResult:
-	return StatusResolver.cleanse(self,count,category)
+func cleanse(count: int, category := StatusDefinition.Category.AILMENT, required_types: Array[StringName] = []) -> StatusRemovalResult:
+	return StatusResolver.cleanse(self,count,category,required_types)
 
 # Mitigation and Mark consumption must update stats before the hit commits.
 # Their reactions may start another hit, so detach the queue before notifying.

@@ -365,6 +365,8 @@ func _details() -> void:
   var effects := PackedStringArray()
   for effect in skill.effects:
     effects.append(effect.describe())
+  var types := SkillTypeRegistry.labels(skill.type_flags)
+  if types: effects.insert(0,"Types: " + types)
   _section(ACTIVATION[skill.timing].to_upper()+"   /   "+target.to_upper()," · ".join(effects))
   _section("AUTOMATIC USE",rule.describe() if rule.describe() else "When ready and a valid target is available.")
   _section("ATTRIBUTES   /   RANK 0",_scaling(skill))

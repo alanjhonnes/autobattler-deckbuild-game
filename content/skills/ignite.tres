@@ -58,6 +58,7 @@ base = 6
 
 [resource]
 script = ExtResource("1")
+type_flags = 2
 cast_time_parameter = SubResource("Parameter_4")
 cooldown_parameter = SubResource("Parameter_5")
 energy_cost_parameter = SubResource("Parameter_6")

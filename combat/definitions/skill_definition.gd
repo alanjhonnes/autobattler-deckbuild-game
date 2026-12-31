@@ -1,3 +1,4 @@
+@tool
 class_name SkillDefinition
 extends Resource
 
@@ -33,6 +34,15 @@ var adrenaline_cost: int:
 	set(value): adrenaline_cost_parameter.base = value
 @export var visual: SkillVisual = SkillVisual.new()
 @export var follows_weapon := false
+@export_flags("Attack", "Spell", "Stance", "Shout", "Signet", "Sigil", "Enhancement", "Imbuement", "Curse", "Enchantment", "Flash Enchantment", "Seal", "Buff") var type_flags := 0:
+	set(value):
+		type_flags = value
+		if Engine.is_editor_hint(): notify_property_list_changed()
+
+@export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY)
+var inherited_types: String:
+	get: return SkillTypeRegistry.labels(type_flags,true)
+
 @export var tags: Array[StringName] = []
 @export var effects: Array[SkillEffect] = []
 
@@ -40,12 +50,11 @@ var adrenaline_cost: int:
 func gameplay_tags(basic := false) -> Array[StringName]:
 	var result := tags.duplicate()
 	if basic: result.append(GameplayTag.BASIC)
-	match timing:
-		Timing.WEAPON:
-			result.append(GameplayTag.ATTACK)
-			if not basic: result.append(GameplayTag.WEAPON)
-		Timing.CAST: result.append(GameplayTag.SPELL)
-		Timing.INSTANT: result.append(GameplayTag.INSTANT)
+	for kind in SkillTypeRegistry.resolve(type_flags):
+		if kind not in result: result.append(kind)
+	if basic and GameplayTag.ATTACK not in result: result.append(GameplayTag.ATTACK)
+	if timing == Timing.WEAPON and not basic: result.append(GameplayTag.WEAPON)
+	if timing == Timing.INSTANT: result.append(GameplayTag.INSTANT)
 	for effect in all_effects():
 		for tag in effect.gameplay_tags():
 			if tag not in result: result.append(tag)
@@ -112,7 +121,7 @@ func scaling_description() -> String:
 
 
 func validate() -> PackedStringArray:
-	var errors := PackedStringArray()
+	var errors := SkillTypeRegistry.validate(self)
 	if energy_cost_parameter.base < 0 or adrenaline_cost_parameter.base < 0:
 		errors.append("costs must be nonnegative")
 	for value in [cooldown, aftercast, cast_time, weapon_speed]:

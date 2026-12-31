@@ -10,7 +10,8 @@ enum Condition { LANDED, DAMAGED, SURVIVED, INTERRUPTED, PRESENT, ABSENT, APPLIE
 const End = StatusInstance.EndReason
 const END_REASONS := [End.EXPIRED,End.CONSUMED,End.DEPLETED,End.CLEANSED,End.REPLACED]
 const AMOUNT_HOOKS := [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOCK,CombatReaction.Hook.KILL,CombatReaction.Hook.AILMENT_TICK,CombatReaction.Hook.HEALTH_CROSSING,CombatReaction.Hook.HIT_RESOLVED,CombatReaction.Hook.AFTER_HIT]
-@export var end_reasons: Array[StatusInstance.EndReason] = []
+enum TagSubject { ACTION, STATUS, SOURCE_SKILL }
+@export var tag_subject := TagSubject.ACTION
 @export var self_end_only := false
 @export var condition: CombatCondition
 @export var key: StringName
@@ -20,6 +21,7 @@ const AMOUNT_HOOKS := [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOC
 @export var recipient := Role.OWNER
 @export var conditions: Array[Condition] = []
 @export var status: StatusDefinition
+@export var any_tags: Array[StringName] = []
 @export var required_tags: Array[StringName] = []
 @export var excluded_tags: Array[StringName] = []
 @export var effects: Array[SkillEffect] = []
@@ -35,7 +37,6 @@ const AMOUNT_HOOKS := [CombatReaction.Hook.DAMAGE_TAKEN,CombatReaction.Hook.BLOC
 func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, result: Variant) -> bool:
 	if trigger == CombatReaction.Hook.STATUS_ENDED:
 		if not result is StatusInstance or (self_end_only and stack != result): return false
-		if end_reasons and result.end_reason not in end_reasons: return false
 		if status and result.definition.id != status.id: return false
 	if trigger == CombatReaction.Hook.HEALTH_CROSSING:
 		var boundary: float = health_threshold * result.maximum
@@ -53,8 +54,16 @@ func accepts(ctx: EffectContext, owner: CombatantState, stack: StatusInstance, r
 			var caster := stack.source_id if stack else owner.id
 			if caster < 0 or caster != ctx.actor_id(): return false
 		elif not ctx.opposed(): return false
-	if not required_tags.is_empty() or not excluded_tags.is_empty():
-		if not GameplayTag.matches(ctx.tags(),required_tags,excluded_tags): return false
+	if tag_subject != TagSubject.ACTION or required_tags or excluded_tags or any_tags:
+		var tags := ctx.tags()
+		if tag_subject != TagSubject.ACTION:
+			var affected: StatusInstance
+			if result is StatusInstance: affected = result
+			elif result is StatusApplicationResult: affected = result.instance
+			elif result is CombatEventContext.HealthChange: affected = result.status
+			if not affected: return false
+			tags = affected.carried_types if tag_subject == TagSubject.STATUS else affected.source_types
+		if not GameplayTag.matches(tags,required_tags,excluded_tags,any_tags): return false
 	for filter in conditions:
 		match filter:
 			Condition.LANDED:
@@ -102,17 +111,18 @@ func validate() -> PackedStringArray:
 	if key.is_empty() or trigger == CombatReaction.Hook.UNSET or trigger not in CombatReaction.Hook.values() or side not in Side.values() or recipient not in Role.values() or source not in Role.values():
 		errors.append("Invalid trigger key, hook or roles")
 	if cooldown < 0 or not is_finite(cooldown) or activation_limit < 0: errors.append("Invalid trigger limits")
-	if not GameplayTag.valid(required_tags,excluded_tags): errors.append("Conflicting trigger tags")
+	if not GameplayTag.valid(required_tags,excluded_tags,any_tags): errors.append("Conflicting trigger tags")
 	if ailment_source not in AilmentSource.values() or (ailment_source != AilmentSource.UNFILTERED and trigger != CombatReaction.Hook.STATUS_APPLIED):
 		errors.append("Ailment source requires a status application")
 	if (Condition.PRESENT in conditions or Condition.ABSENT in conditions) and not status:
 		errors.append("Missing trigger status")
 	if Condition.WEAKER in conditions and (effects.is_empty() or not effects[0] is ApplyStatusEffect or not effects[0].status):
 		errors.append("Strength comparison requires a status payload")
-	if (end_reasons or self_end_only) and trigger != CombatReaction.Hook.STATUS_ENDED:
+	if trigger == CombatReaction.Hook.STATUS_ENDED:
+		if Condition.EXPIRED in conditions or Condition.REPLACED in conditions or once_per_action:
+			errors.append("Status end triggers run for every departure")
+	if self_end_only and trigger != CombatReaction.Hook.STATUS_ENDED:
 		errors.append("End filters require STATUS_ENDED")
-	for reason in end_reasons:
-		if reason not in END_REASONS: errors.append("Invalid status end reason")
 	if condition and not condition.valid(true,trigger in AMOUNT_HOOKS,[],true):
 		errors.append("Invalid trigger condition")
 	for filter in conditions:

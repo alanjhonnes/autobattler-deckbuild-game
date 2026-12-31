@@ -1,6 +1,10 @@
 class_name ApplyStatusEffect
 extends SkillEffect
 
+## Leave override off to inherit lasting types from the source.
+@export var override_types := false
+@export_flags("Attack", "Spell", "Stance", "Shout", "Signet", "Sigil", "Enhancement", "Imbuement", "Curse", "Enchantment", "Flash Enchantment", "Seal", "Buff") var status_types := 0
+
 var amount_formula: EffectFormula:
 	get: return potency_parameter.formula
 	set(value): potency_parameter.formula = value
@@ -61,7 +65,6 @@ func validate() -> PackedStringArray:
 func gameplay_tags() -> Array[StringName]:
 	var tags: Array[StringName] = []
 	if status:
-		if status.category == StatusDefinition.Category.STANCE: tags.append(GameplayTag.STANCE)
 		for behavior in status.behaviors:
 			tags.append_array(behavior.gameplay_tags())
 		for rule in status.reactions:
@@ -93,7 +96,7 @@ func apply_stacks(context: EffectContext, replacing: StatusInstance = null) -> v
 	var amount := application_amount(context)
 	for i in stacks:
 		if not context.participants_alive(): break
-		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,replacing)
+		var result := context.apply_status(status,amount,seconds,null,amount_formula != null,replacing,status_types if override_types else -1)
 		if not result.applied: break
 
 

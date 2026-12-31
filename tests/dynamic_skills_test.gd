@@ -168,6 +168,7 @@ func _repeat_limits(t) -> void:
 	var repeat := MultiHitEffect.new()
 	repeat.strike = DamageEffect.new()
 	var cast := F.skill("Double blast",repeat,SkillDefinition.Timing.CAST)
+	cast.type_flags = SkillTypeRegistry.bit(&"spell")
 	cast.energy_cost = 12
 	cast.targeting.pattern = TargetSelector.Pattern.ALL
 	var sim := Base.new()._fight(t,[F.bank(),cast],2)
@@ -544,7 +545,6 @@ func _end_events(t) -> void:
 	rule.trigger = Hook.STATUS_ENDED
 	rule.side = Side.TARGET
 	rule.self_end_only = true
-	rule.end_reasons = [End.DEPLETED]
 	rule.recipient = Role.ACTOR
 	rule.effects = [IndirectDamageEffect.new()]
 	guard.reactions = [rule]
@@ -552,7 +552,6 @@ func _end_events(t) -> void:
 	var heal := HealEffect.new()
 	heal.amount = 1
 	var passive := _listen(foe,Hook.STATUS_ENDED,Side.TARGET,heal)
-	passive.rule.end_reasons = [End.DEPLETED]
 	hero.health = 1
 	var strikes := MultiHitEffect.new()
 	strikes.strike = DamageEffect.new()
@@ -565,7 +564,6 @@ func _end_events(t) -> void:
 	foe = sim.state.units[1]
 	ctx = EffectContext.new(0,hero,foe,null,sim.events)
 	passive = _listen(foe,Hook.STATUS_ENDED,Side.EITHER,heal)
-	passive.rule.end_reasons = [End.CLEANSED]
 	foe.apply_status(F.Bleed,0)
 	foe.apply_status(F.Bleed,0)
 	ctx.cleanse(2)
@@ -573,11 +571,10 @@ func _end_events(t) -> void:
 	var mark := StatusDefinition.flag(&"marked")
 	foe.apply_status(mark,0)
 	ctx.hit(3,1,mark.id)
-	t.check(passive.activations == 2,"consumption excluded by cleanse filter")
-	passive.rule.end_reasons = [End.CONSUMED]
+	t.check(passive.activations == 3,"consumption also triggers the listener")
 	foe.apply_status(mark,0)
 	ctx.hit(3,1,mark.id)
-	t.check(passive.activations == 3,"mark consumption notifies the holder")
+	t.check(passive.activations == 4,"mark consumption notifies the holder")
 	var grant := F.grant(&"boost",F.Stat.DAMAGE,1)
 	grant.uses = 2
 	hero.apply_status(grant,0)

@@ -2,6 +2,22 @@
 
 The game composes typed Godot Resources. Add content to [the catalog](../content/catalog.tres), then run validation and the relevant tests. Existing visual phases, effects, AI conditions, and status behaviors can be reused without adding skill/enemy ID cases.
 
+## Authoring skill types
+
+1. Duplicate an example from [app/dev/examples](../app/dev/examples) and give the skill and its embedded status unique IDs. The templates stay outside the playable catalog.
+2. In the SkillDefinition Inspector, select **Type Flags**. **Inherited Types** shows additional matches. An empty selection is valid. Set timing, targets, energy and effects separately. A cast time alone never makes a skill a Spell.
+3. Set the reaction, empowerment or equipped-skill condition. Use lowercase IDs such as `flash_enchantment`. Every `required_tags` entry must match. At least one `any_tags` entry must match if present. Any `excluded_tags` match vetoes the rule. A hybrid triggers one rule once. Add `basic` to exclusions for equipped attacks only.
+4. For each ApplyStatusEffect, leave **Override Types** off for the defaults in [Active skill types](GAME_DESIGN.md#active-skill-types). Turn it on to choose the exact status types, including none. The status category still controls stacking and ordinary cleansing.
+5. Run `godot --headless --path . --script tests/run_tests.gd -- --suite=skill_types` to check the catalog and examples. The validator checks authored values before discounts. A Spell needs energy even if a Sigil later makes it free.
+
+| Starting resource | What to change |
+|---|---|
+| [Focused Casting](../app/dev/examples/focused_casting.tres) | A Sigil for the next damaging Spell. Change the grant's required tags and modifiers. Exclude `instant` when improving cast speed. |
+| [Honed Edge](../app/dev/examples/honed_edge.tres) | Physical Enhancement with an AFTER_HIT reaction requiring `attack`. The extra damage is indirect to avoid another hit. Set `once_per_action` to limit the payout across hits and targets. |
+| [Last Light](../app/dev/examples/last_light.tres) | Flash Enchantment with a self-only end heal. Change the payload or duration. The heal also fires on dispel. |
+
+For a dispel, use CleanseEffect with category BUFF and `required_types` containing `enchantment`. For reactions, choose ACTION to inspect the current action, STATUS for the affected effect, or SOURCE_SKILL for the original skill. On expiry there may be no current action. The original types remain on each saved stack. Refresh replaces that stack�s source, extension preserves it, and older saves without types load with empty lists.
+
 ## Arenas
 
 The default 1920 × 1080 window gives the battlefield 1920 × 840 pixels. Author formations and effects in the central 1280 × 560 logical field, starting at Y = 76 on the sprite canvas. The camera shows extra scenery on both sides on ultrawide displays. Check that props, light pools and particles repeat across both edges during travel.
@@ -254,7 +270,7 @@ DAMAGE_TAKEN and BLOCK cannot use once_per_action. Use a cooldown or activation 
 
 #### When a status ends
 
-Use `STATUS_ENDED` with `side = TARGET` for reactions on the holder. Set `self_end_only` on a status to react only to its own departure. Leave it off to observe other statuses on the holder too. Select a status to filter by ID. An empty `end_reasons` list accepts all five reasons.
+Use `STATUS_ENDED` with `side = TARGET` for reactions on the holder. Set `self_end_only` on a status to react only to its own departure. Leave it off to observe other statuses on the holder too. Select a status to filter by ID. All five end reasons fire the trigger. Use the reason for diagnostics only.
 
 | Reason | Example |
 | --- | --- |
@@ -339,7 +355,7 @@ The same rules work in StatusDefinition.reactions. Zero cooldown means no delay.
 
 ### Next-action empowerments
 
-1. Create an EmpowermentDefinition with a unique status ID, title, description, optional duration, positive uses and an action scope. Choose required and excluded tags from GameplayTag or supply explicit skill classifications. Skills derive attack, spell, damage, healing and stance tags from timing and effect capabilities.
+1. Create an EmpowermentDefinition with a unique status ID, title, description, optional duration, positive uses and an action scope. Choose required and excluded tags from GameplayTag or supply explicit skill classifications. Select skill types explicitly. Damage and healing tags follow effects. Weapon timing and instant timing remain separate tags.
 2. Add EmpowermentModifier Resources. A 20% increase uses INCREASED with 0.2. A two-energy discount uses ENERGY with FLAT and −2. Penetration uses a fraction of armor ignored. See [Focused Casting](../app/dev/examples/focused_casting.tres) and [Prepared Strikes](../app/dev/examples/prepared_strikes.tres).
 3. Assign the definition to GrantEmpowermentEffect.status. Place that effect in a skill or reaction. Register the definition with the active catalog for checkpoint restoration. Development examples use only the Sandbox registry.
 4. Set an EMPOWERMENT_CONSUMED reaction to listen for successful consumption. Its CONSUMED condition can restrict the rule to a referenced grant. The context retains the accepted action and the grant's source.

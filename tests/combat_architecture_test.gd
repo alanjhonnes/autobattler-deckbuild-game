@@ -209,6 +209,7 @@ func _multi_hit_grants(t) -> void:
 	var skill := SkillDefinition.new()
 	var strike := DamageEffect.new()
 	strike.weapon_percent = 130
+	skill.type_flags = SkillTypeRegistry.bit(&"attack")
 	skill.effects = [strike,strike]
 	var sim: BattleSimulation = t.duel(skill)
 	var actor := sim.state.units[0]

@@ -17,7 +17,7 @@ static func matches(skill: SkillDefinition, summary: String, query: String, inte
 		return true
 	var profession := skill.profession.title if skill.profession else "Shared"
 	var weapon := skill.weapon.title if skill.weapon else ""
-	return " ".join([skill.title,profession,weapon,summary,skill.scaling_description()]).containsn(term)
+	return " ".join([skill.title,SkillTypeRegistry.labels(skill.type_flags),profession,weapon,summary,skill.scaling_description()]).containsn(term)
 
 
 static func related(a: SkillDefinition, b: SkillDefinition) -> bool:

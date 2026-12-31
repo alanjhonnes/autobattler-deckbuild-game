@@ -48,6 +48,7 @@ base = 15.0
 
 [resource]
 script = ExtResource("skill")
+type_flags = 32
 cooldown_parameter = SubResource("Parameter_1")
 id = &"sandbox_focused_casting"
 title = "Focused Casting"

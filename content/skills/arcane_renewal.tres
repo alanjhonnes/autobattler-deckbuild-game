@@ -42,6 +42,7 @@ base = 5
 
 [resource]
 script = ExtResource("script")
+type_flags = 1024
 cooldown_parameter = SubResource("Parameter_2")
 energy_cost_parameter = SubResource("Parameter_3")
 id = &"arcane_renewal"

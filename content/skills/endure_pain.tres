@@ -27,6 +27,7 @@ base = 4
 
 [resource]
 script = ExtResource("script")
+type_flags = 4096
 cooldown_parameter = SubResource("Parameter_2")
 adrenaline_cost_parameter = SubResource("Parameter_3")
 id = &"endure_pain"

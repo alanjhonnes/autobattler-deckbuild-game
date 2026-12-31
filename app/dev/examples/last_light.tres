@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="status"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="apply"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[sub_resource type="Resource" id="Amount"]
+script = ExtResource("value")
+base = 8
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount_parameter = SubResource("Amount")
+
+[sub_resource type="Resource" id="Reaction"]
+script = ExtResource("rule")
+key = &"last_light"
+trigger = 9
+side = 1
+self_end_only = true
+effects = Array[ExtResource("base")]([SubResource("Payload")])
+
+[sub_resource type="Resource" id="Status"]
+script = ExtResource("status")
+id = &"example_last_light"
+title = "Last Light"
+description = "Heal for 8 when this effect ends."
+category = 1
+stacking = 1
+duration = 5.0
+reactions = Array[ExtResource("rule")]([SubResource("Reaction")])
+
+[sub_resource type="Resource" id="Apply"]
+script = ExtResource("apply")
+status = SubResource("Status")
+
+[sub_resource type="Resource" id="Cost"]
+script = ExtResource("value")
+base = 4
+
+[resource]
+script = ExtResource("skill")
+type_flags = 1024
+id = &"example_last_light"
+title = "Last Light"
+timing = 2
+targets_ally = true
+targeting = SubResource("Self")
+energy_cost_parameter = SubResource("Cost")
+effects = Array[ExtResource("base")]([SubResource("Apply")])

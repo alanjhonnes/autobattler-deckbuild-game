@@ -40,7 +40,7 @@ static func _record_spent(ctx: EffectContext, stack: StatusInstance) -> void:
 static func _current_application(ctx: EffectContext, stack: StatusInstance, version: int) -> bool:
 	return stack.version == version and ctx.target().status_index.contains(stack)
 
-static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, replacing: StatusInstance = null) -> StatusApplicationResult:
+static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: float = 0, seconds := -1.0, copy: StatusInstance = null, dynamic := false, replacing: StatusInstance = null, overrides := -1) -> StatusApplicationResult:
 	if not status or not is_finite(amount) or (copy and copy.timed and copy.remaining <= 0): return StatusApplicationResult.new()
 	if amount > 0 and not copy:
 		amount = ctx.modifier(EmpowermentModifier.Stat.POTENCY,amount,dynamic)
@@ -56,7 +56,7 @@ static func apply_status(ctx: EffectContext, status: StatusDefinition, amount: f
 			result.instance.remaining = copy.remaining
 			result.instance.elapsed = copy.elapsed
 		if result.outcome != StatusApplicationResult.Outcome.MERGED:
-			ctx.stamp_status(result.instance)
+			ctx.stamp_status(result.instance,overrides)
 		if result.instance is EmpowermentState:
 			kind = BattleEvent.REFRESH if result.refreshed else BattleEvent.GRANT
 	var event := ctx.record(kind)
@@ -96,13 +96,14 @@ static func status_ended(ctx: EffectContext, holder: CombatantState, status: Sta
 	status.end_notified = true
 	holder.notify(CombatReaction.Hook.STATUS_ENDED,ctx,status)
 
-static func cleanse(ctx: EffectContext, count: int, category := StatusDefinition.Category.AILMENT) -> StatusRemovalResult:
+static func cleanse(ctx: EffectContext, count: int, category := StatusDefinition.Category.AILMENT, required_types: Array[StringName] = []) -> StatusRemovalResult:
 	var result := StatusRemovalResult.new()
 	result.category = category
 	var candidates := ctx.target().in_category(category)
 	candidates.reverse()
 	for status in candidates:
 		if result.removed.size() == count: break
+		if not GameplayTag.matches(status.carried_types,required_types,[]): continue
 		if not ctx.target().status_index.contains(status): continue
 		ctx.target().remove_instance(status,StatusInstance.EndReason.CLEANSED)
 		result.removed.append(status)

@@ -1,6 +1,7 @@
 class_name CleanseEffect
 extends SkillEffect
 
+@export var required_types: Array[StringName] = []
 @export var category := StatusDefinition.Category.AILMENT
 @export var stacks_parameter := ScalableParameter.new(2)
 var stacks: int:
@@ -9,11 +10,13 @@ var stacks: int:
 
 
 func can_target(target: CombatantState) -> bool:
-	return not target.in_category(category).is_empty()
+	for stack in target.in_category(category):
+		if GameplayTag.matches(stack.carried_types,required_types,[]): return true
+	return false
 
 
 func resolve(context: EffectContext) -> void:
-	context.cleanse(stacks, category)
+	context.cleanse(stacks, category, required_types)
 
 
 func scalable_values() -> Array[Value]:
@@ -27,7 +30,9 @@ func validate() -> PackedStringArray:
 
 
 func describe() -> String:
-	return "Remove up to %d newest %s stacks" % [stacks,category_name(category)]
+	var label := category_name(category)
+	if required_types: label += " (" + ", ".join(required_types) + ")"
+	return "Remove up to %d newest %s stacks" % [stacks,label]
 
 
 func glossary() -> String:

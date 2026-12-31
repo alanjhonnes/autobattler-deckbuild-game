@@ -19,6 +19,7 @@ func run(t) -> bool:
 	t.check(auto.state.units[0].adrenaline > 0, "automatic Expedition attacks build adrenaline")
 	var skill := SkillDefinition.new()
 	skill.timing = SkillDefinition.Timing.CAST
+	skill.type_flags = SkillTypeRegistry.bit(&"spell")
 	skill.energy_cost = 8
 	skill.adrenaline_cost = 1
 	skill.cooldown = 2
@@ -53,6 +54,7 @@ func run(t) -> bool:
 	var target := battle.state.units[1]
 	actor.delays.append(AftercastState.new(30))
 	var timed := SkillDefinition.new()
+	timed.type_flags = SkillTypeRegistry.bit(&"attack")
 	timed.adrenaline_cost = 1
 	timed.effects = [DamageEffect.new(), DamageEffect.new()]
 	var weapon := SkillSlotState.new(timed)
@@ -71,6 +73,7 @@ func run(t) -> bool:
 		var sim: BattleSimulation = t.duel(skill)
 		var shooter := sim.state.units[0]
 		var caster := sim.state.units[1]
+		caster.loadout.get_slot(0).binding_id = &"spell_slot"
 		caster.adrenaline = 1
 		var disrupt := SkillDefinition.new()
 		disrupt.timing = SkillDefinition.Timing.CAST

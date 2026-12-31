@@ -39,6 +39,7 @@ base = 8
 
 [resource]
 script = ExtResource("1")
+type_flags = 1
 id = &"venom_strike"
 cooldown_parameter = SubResource("Cooldown")
 title = "Venom Strike"

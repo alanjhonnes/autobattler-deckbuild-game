@@ -49,6 +49,7 @@ base = 5
 
 [resource]
 script = ExtResource("script")
+type_flags = 1
 cooldown_parameter = SubResource("Parameter_3")
 energy_cost_parameter = SubResource("Parameter_4")
 id = &"replenishing_strike"

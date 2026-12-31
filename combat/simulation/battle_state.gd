@@ -129,6 +129,11 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 				return false
 			if not effect.get("binding","") is String or not effect.get("triggers",{}) is Dictionary: return false
 			var definition: StatusDefinition = definitions[effect.id]
+			for key in ["source_types","carried_types"]:
+				var ids = effect.get(key,[])
+				if not ids is Array: return false
+				for id in ids:
+					if not id is String or StringName(id) not in SkillTypeRegistry.IDS: return false
 			var ranks = effect.get("trigger_ranks",{})
 			if not ranks is Dictionary: return false
 			for key in ranks:

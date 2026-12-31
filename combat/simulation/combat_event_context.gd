@@ -131,9 +131,18 @@ func condition_roles(owner: CombatantState, stack: StatusInstance, result: Varia
 		roles[role] = _role(role,owner,origin,result)
 	return roles
 
-func stamp_status(stack: StatusInstance) -> void:
+func stamp_status(stack: StatusInstance, overrides := -1) -> void:
 	stack.skill_id = _skill.id if _skill else (_passive.id if _passive else &"")
-	if trigger_status: stack.skill_id = trigger_status.skill_id
+	if trigger_status:
+		stack.skill_id = trigger_status.skill_id
+		stack.source_types = trigger_status.source_types.duplicate()
+	elif _skill and not _passive:
+		stack.source_types = SkillTypeRegistry.resolve(_skill.type_flags)
+	if overrides >= 0:
+		stack.carried_types = SkillTypeRegistry.selected(overrides)
+	else:
+		for kind in stack.source_types:
+			if kind in SkillTypeRegistry.LASTING: stack.carried_types.append(kind)
 	if action:
 		stack.activation_id = action.activation_id
 		if _direct: stack.binding_id = action.binding_id

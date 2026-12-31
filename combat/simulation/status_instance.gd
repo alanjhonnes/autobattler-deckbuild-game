@@ -25,6 +25,8 @@ var definition: StatusDefinition
 var source_id: int
 var source_hero := ""
 var skill_id: StringName
+var carried_types: Array[StringName] = []
+var source_types: Array[StringName] = []
 var potency: int
 var elapsed := 0
 var damage_remainder := 0.0
@@ -53,7 +55,8 @@ func snapshot(source: String) -> Dictionary:
 	var counters := {}
 	for trigger in triggers:
 		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
-	return {"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
+	return {"source_types":Array(source_types,TYPE_STRING,"",null),"carried_types":Array(carried_types,TYPE_STRING,"",null),
+		"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
 		"damage_remainder":damage_remainder,"potency":potency,"elapsed":elapsed,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
 
 static func from_snapshot(data: Dictionary, status: StatusDefinition, source: int) -> StatusInstance:
@@ -75,6 +78,8 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 		trigger.remaining = int(values[1])
 	instance.source_hero = data.source
 	instance.skill_id = StringName(data.skill)
+	instance.source_types.assign(data.get("source_types",[]))
+	instance.carried_types.assign(data.get("carried_types",[]))
 	instance.damage_remainder = data.get("damage_remainder",0.0)
 	instance.elapsed = int(data.elapsed)
 	instance.duration_ticks = int(data.duration)

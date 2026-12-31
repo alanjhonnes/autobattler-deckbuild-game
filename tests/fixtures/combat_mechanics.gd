@@ -33,6 +33,7 @@ static func skill(title: String, effect: SkillEffect, timing := SkillDefinition.
 	data.id = StringName(title.to_snake_case())
 	data.title = title
 	data.timing = timing
+	if timing == SkillDefinition.Timing.WEAPON: data.type_flags = SkillTypeRegistry.bit(&"attack")
 	data.effects = [effect]
 	if timing == SkillDefinition.Timing.INSTANT:
 		data.targets_ally = true
@@ -55,6 +56,8 @@ static func spell(title: String, amount: int, riders: Array[SkillEffect]) -> Ski
 	hit.on_hit = riders
 	var data := skill(title,hit,SkillDefinition.Timing.CAST)
 	data.cast_time = 0.5
+	data.type_flags = SkillTypeRegistry.bit(&"spell")
+	data.energy_cost = 1
 	return data
 
 static func forked_cut() -> SkillDefinition:

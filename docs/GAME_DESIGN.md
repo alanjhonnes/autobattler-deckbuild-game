@@ -291,13 +291,37 @@ Warrior, Cleric, and Ranger face the same first tutorial boss. Each starting pro
 
 **Trainer discounts.** A previously unlocked skill can qualify for a discounted purchase when offered by a skill trainer in a later run. Which prior unlocks qualify and how much they reduce the price are open.
 
+## Active skill types
+
+A skill may have zero or more types. Each interaction checks a skill once, including when several of its types match. Only defining traits are mandatory. Costs, durations and cooldowns remain design choices within those rules.
+
+| Type | Meaning |
+|---|---|
+| Attack | Uses a weapon. May use a fixed wind-up, weapon speed or instant timing. |
+| Spell | Magic with a cast time and energy cost. Flash Enchantment overrides the cast time. |
+| Stance | Powerful combat posture. One active at a time, typically short with a longer cooldown. |
+| Shout | Instant, usually a minor party benefit or enemy penalty. |
+| Signet | Costs no resources and typically has a long cooldown. |
+| Sigil | Empowers Spells. |
+| Enhancement | Takes time to prepare and adds lasting effects to weapon hits or skills. |
+| Imbuement | Magical weapon effect. Counts as both Spell and Enhancement. |
+| Curse | Applies lasting harmful effects to enemies. Can also be a Spell. |
+| Enchantment | Spell granting a timed benefit. |
+| Flash Enchantment | Instant, self-only Enchantment. Costs low to medium energy and usually grants a minor effect with an end trigger. |
+| Seal | Powerful Spell with a high energy cost and long cooldown. |
+| Buff | Timed nonmagical benefit. May be instant or free. |
+
+Lasting effects inherit Stance, Sigil, Enhancement, Imbuement, Curse, Enchantment, Flash Enchantment and Buff when present. Each application can override that choice. The original skill retains its full identity. An end effect fires once on expiry, consumption, depletion, cleansing or replacement. Refreshing, partial use, death, cleanup and checkpoint restoration do not cause an end effect.
+
+Blinding Shot is an Attack with a fixed wind-up. Arcane Renewal is a Flash Enchantment. Nightfall is a Seal. Apply Bandage, Brace, Lion’s Fortitude and Mark remain untyped. A basic attack counts for Attack interactions unless a rule specifically requires an equipped skill.
+
 ## Skill activation and resources
 
 Use the real-time action lifecycle and skill resource model from `skill-node-roguelike-rpg`. [Reference combat design](../../skill-node-roguelike-rpg/docs/GAME_DESIGN.md)
 
 - **Activation.** Cast skills use an authored wind-up affected by cast speed. Weapon skills use the weapon's attack time, adjusted by the skill and attack speed. Each combatant can have one timed action in progress. Manual and automatic instant skills resolve immediately during a cast or weapon attack without changing its target or completion time.
 - **Aftercast and cooldown.** When a skill resolves, apply its effects and start its own cooldown. A skill can also impose an aftercast delay on its user. Timed actions wait for aftercast to finish, while eligible instant skills can execute during aftercast. Interrupts apply to an active wind-up.
-- **Energy and adrenaline.** Each member has a capped energy pool that regenerates over time and a capped adrenaline pool that builds by one per completed damaging weapon action. Skills can cost energy, adrenaline, both, or neither. Check affordability and pay all costs when activation begins. Queuing or rejecting a command spends nothing. An interrupted skill keeps its committed costs and starts its cooldown.
+- **Energy and adrenaline.** Each member has a capped energy pool that regenerates over time and a capped adrenaline pool that builds by one per completed damaging Attack or basic attack. Skills can cost energy, adrenaline, both, or neither. Check affordability and pay all costs when activation begins. Queuing or rejecting a command spends nothing. An interrupted skill keeps its committed costs and starts its cooldown.
 - **Route resources.** Starting or restarting a route gives each hero full health and energy, zero adrenaline and ready skills. After an ordinary victory, carry the remaining health, energy, adrenaline and skill cooldowns into the next fight. Apply level gains before the next fight. Defeated heroes stay down until camp. Regeneration and cooldowns advance only during combat.
 
 ### Action timing and payment
@@ -305,7 +329,7 @@ Use the real-time action lifecycle and skill resource model from `skill-node-rog
 Use the RPGâ€™s [activation rules](../../skill-node-roguelike-rpg/scripts/systems/action/action_runtime.gd), [resource pools](../../skill-node-roguelike-rpg/scripts/systems/units/unit_state.gd), [interrupt effect](../../skill-node-roguelike-rpg/scripts/systems/skill/effects/interrupt_activation_effect.gd) and [aftercast state](../../skill-node-roguelike-rpg/scripts/systems/action/action_aftercast_state.gd) as the basis for these rules.
 
 1. Check the user, target, timing, cooldown and both pools. If either cost is unaffordable, spend neither. Pay once at the start of an accepted action. An instant skill pays its own costs and starts its own cooldown and any aftercast. Its aftercast delays the next timed action without pausing the current one.
-2. A successful cast resolves its effects once. Its slot begins cooldown and its user begins any aftercast. A completed weapon action that deals damage grants one adrenaline even if it hits several times. A spell that deals damage grants none.
+2. A successful cast resolves its effects once. Its slot begins cooldown and its user begins any aftercast. A completed damaging Attack or basic attack grants one adrenaline regardless of timing, hit count or target count. A Spell earns adrenaline only if it also counts as an Attack.
 3. An interrupt must resolve strictly before the target finishes its wind-up. A tie is too late. An interrupted cast keeps its spent resources and begins cooldown. Its effects, adrenaline gain and aftercast never occur.
 4. Aftercast belongs to the user and continues if the target dies. It cannot be interrupted. An eligible instant skill can resolve during it. If that skill has its own aftercast, both delays run independently and timed actions wait for both to finish.
 

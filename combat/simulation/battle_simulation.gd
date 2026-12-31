@@ -198,7 +198,7 @@ func _resolve(actor: CombatantState, action: ActiveAction) -> void:
 		cancelled.activation_id = action.activation_id
 		cancelled.binding_id = action.binding_id
 		events.append(cancelled)
-	if resolved and action.result.damage > 0 and action.skill.timing == SkillDefinition.Timing.WEAPON:
+	if resolved and action.result.damage > 0 and GameplayTag.ATTACK in action.tags:
 		actor.adrenaline = mini(actor.adrenaline + 1, actor.max_adrenaline)
 	if resolved and actor.health > 0:
 		var resolved_context := EffectContext.new(state.tick, actor, state.units[action.target_id], action.skill, events,action)

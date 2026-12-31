@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="skill"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="selector"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="status"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="base"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="apply"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="payload"]
+
+[sub_resource type="Resource" id="Self"]
+script = ExtResource("selector")
+pattern = 3
+
+[sub_resource type="Resource" id="Amount"]
+script = ExtResource("value")
+base = 8
+
+[sub_resource type="Resource" id="Payload"]
+script = ExtResource("payload")
+amount_parameter = SubResource("Amount")
+
+[sub_resource type="Resource" id="Reaction"]
+script = ExtResource("rule")
+key = &"honed_edge"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("base")]([SubResource("Payload")])
+
+[sub_resource type="Resource" id="Status"]
+script = ExtResource("status")
+id = &"example_honed_edge"
+title = "Honed Edge"
+description = "Deal 8 extra damage on each landed attack hit."
+category = 1
+stacking = 1
+duration = 20.0
+reactions = Array[ExtResource("rule")]([SubResource("Reaction")])
+
+[sub_resource type="Resource" id="Apply"]
+script = ExtResource("apply")
+status = SubResource("Status")
+
+[sub_resource type="Resource" id="Cost"]
+script = ExtResource("value")
+base = 4
+
+[resource]
+script = ExtResource("skill")
+type_flags = 64
+id = &"example_honed_edge"
+title = "Honed Edge"
+timing = 1
+targets_ally = true
+targeting = SubResource("Self")
+energy_cost_parameter = SubResource("Cost")
+effects = Array[ExtResource("base")]([SubResource("Apply")])

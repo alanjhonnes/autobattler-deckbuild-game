@@ -41,6 +41,7 @@ base = 5
 
 [resource]
 script = ExtResource("script")
+type_flags = 4096
 cooldown_parameter = SubResource("Parameter_2")
 energy_cost_parameter = SubResource("Parameter_3")
 id = &"life_flask"

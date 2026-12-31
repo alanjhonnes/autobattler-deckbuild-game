@@ -17,6 +17,7 @@ amount_parameter = SubResource("Parameter_1")
 
 [resource]
 script = ExtResource("1")
+type_flags = 1
 id = &"basic_attack"
 title = "Attack"
 visual = ExtResource("visual")

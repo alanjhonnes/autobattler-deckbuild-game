@@ -198,6 +198,8 @@ func _refresh(stack: StatusInstance, data: StatusDefinition, source: int, potenc
 	stack.source_id = source
 	stack.source_hero = ""
 	stack.skill_id = &""
+	stack.source_types = []
+	stack.carried_types = []
 	stack.binding_id = &""
 	stack.activation_id = 0
 	if stack is EmpowermentState:
