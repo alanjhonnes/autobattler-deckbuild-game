@@ -156,7 +156,9 @@ func validate() -> PackedStringArray:
 	if bindings: errors.append_array(Binding.errors(bindings))
 	if description_values.has(null): errors.append("Missing description parameter")
 	for binding in bindings:
-		if binding.parameter.formula: errors.append("Status modifiers only support rank scaling")
+		if not binding.parameter.formula: continue
+		if binding.parameter != attack_bonus_parameter or not attack_condition or not binding.parameter.formula.valid(false):
+			errors.append("Only conditional Attack bonuses support hit formulas")
 	if exclusive_group == &"stance" or (exclusive_group and stacking == Stacking.INDEPENDENT):
 		errors.append("Invalid exclusive status group")
 	if not is_finite(attack_bonus) or attack_bonus < -1 or (attack_condition and not attack_condition.valid()):

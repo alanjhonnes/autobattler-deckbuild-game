@@ -55,7 +55,7 @@ func carry_party_from(previous: BattleState) -> void:
 		var effects: Array[StatusInstance] = []
 		for status in prior.statuses:
 			var source := status.source_id if status.source_id < party_size else -1
-			effects.append(StatusInstance.from_snapshot(status.snapshot(status.source_hero),status.definition,source))
+			effects.append(StatusInstance.from_snapshot(status.snapshot(status.source_hero,true),status.definition,source))
 		member.restore_statuses(effects)
 		for index in member.loadout.slots.size():
 			member.loadout.slots[index].work_remaining = prior.loadout.slots[index].work_remaining
@@ -71,7 +71,7 @@ func save_statuses(saved: Dictionary) -> void:
 			var source := status.source_hero
 			if status.source_id >= 0:
 				source = String(units[status.source_id].definition.instance_id) if status.source_id < party_size else ""
-			effects.append(status.snapshot(source))
+			effects.append(status.snapshot(source,true))
 		if effects.is_empty():
 			saved.erase(hero)
 		else:
@@ -162,12 +162,8 @@ static func valid_statuses(saved: Variant, catalog: ContentCatalog, heroes: Arra
 			if effect.triggers.size() != rules.size(): return false
 			for key in effect.triggers:
 				var counters = effect.triggers[key]
-				if not rules.has(key) or not counters is Array or counters.size() != 2: return false
-				for value in counters:
-					if not _whole(value): return false
-				var rule: TriggeredReaction = rules[key]
-				if counters[0] == 0 and counters[1] > 0: return false
-				if counters[1] > BattleState.ticks(rule.cooldown) or (rule.activation_limit and counters[0] > rule.activation_limit): return false
+				if not rules.has(key) or not counters is Array: return false
+				if not ReactionState.valid_snapshot(counters,rules[key]): return false
 			if definition is EmpowermentDefinition:
 				if not _whole(effect.get("uses")) or effect.uses < 1 or effect.uses > definition.uses: return false
 				if not effect.get("bonuses") is Array or effect.bonuses.size() != definition.bonuses.size(): return false

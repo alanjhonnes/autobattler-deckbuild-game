@@ -33,7 +33,8 @@ func base_value(key: CombatStat.Type) -> float:
 		Stat.CAST_SPEED: return unit.cast_speed
 		Stat.ARMOR: return unit.armor
 		Stat.BLOCK_CHANCE, Stat.ATTACK_BLOCK_CHANCE: return 0.0
-		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE, Stat.HIT_DAMAGE_TAKEN: return 1.0
+		Stat.RECHARGE_RATE, Stat.WEAPON_DAMAGE, Stat.HIT_CHANCE, Stat.HIT_DAMAGE_TAKEN, \
+		Stat.HEALING_RECEIVED, Stat.HEALING_DEALT, Stat.DIRECT_DAMAGE_DEALT, Stat.PERIODIC_DAMAGE_DEALT: return 1.0
 		Stat.MAX_HEALTH: return unit.max_health
 		Stat.MAX_ENERGY: return unit.max_energy
 		Stat.MAX_ADRENALINE: return unit.max_adrenaline
@@ -136,15 +137,32 @@ func activation_time(skill: SkillDefinition, seconds := skill.cast_time) -> floa
 		return seconds / cast_speed if cast_speed > 0 else INF
 	return weapon_time(skill.weapon_speed)
 
+func _next_expiry(elapsed: int) -> int:
+	var expiry := -1
+	for status in _statuses:
+		if status.timed and status.remaining > elapsed and (expiry < 0 or status.remaining < expiry):
+			expiry = status.remaining
+	return expiry
+
+func _rate_at(elapsed: int) -> float:
+	return get_value(Stat.RECHARGE_RATE) if elapsed == 0 else _resolve(Stat.RECHARGE_RATE,1.0,elapsed)
+
+func cooldown_work(ticks: int) -> float:
+	var work := 0.0
+	var elapsed := 0
+	while elapsed < ticks:
+		var expiry := _next_expiry(elapsed)
+		var end := ticks if expiry < 0 else mini(ticks,expiry)
+		work += (end - elapsed) * _rate_at(elapsed)
+		elapsed = end
+	return work
+
 ## Project each interval of constant recharge, assuming no new effects.
 func cooldown_seconds(work: float) -> float:
 	var elapsed := 0
 	while work > 0:
-		var expiry := -1
-		for status in _statuses:
-			if status.timed and status.remaining > elapsed and (expiry < 0 or status.remaining < expiry):
-				expiry = status.remaining
-		var rate := get_value(Stat.RECHARGE_RATE) if elapsed == 0 else _resolve(Stat.RECHARGE_RATE, 1.0, elapsed)
+		var expiry := _next_expiry(elapsed)
+		var rate := _rate_at(elapsed)
 		if rate > 0 and (expiry < 0 or work <= (expiry - elapsed) * rate):
 			return (elapsed + ceilf(work / rate)) / BattleState.HZ
 		if expiry < 0: return INF

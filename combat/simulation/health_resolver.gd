@@ -6,6 +6,9 @@ const HitResolver = preload("res://combat/simulation/hit_resolver.gd")
 
 static func heal(ctx: EffectContext, amount: float, status: StatusInstance = null, dynamic := false) -> void:
 	if not ctx.target_alive(): return
+	amount *= ctx.target().stats.get_value(CombatStat.Type.HEALING_RECEIVED)
+	if not status or status.source_id >= 0:
+		amount *= ctx.actor().stats.get_value(CombatStat.Type.HEALING_DEALT)
 	var change := _commit_health(ctx,ctx.modifier(EmpowermentModifier.Stat.HEALING,amount,dynamic),ctx.actor().id,BattleEvent.HEAL)
 	var restored := change.amount
 	var action := ctx.direct_action()
@@ -34,8 +37,13 @@ static func hit(ctx: EffectContext, base: float, bonus: float, removed: StringNa
 			if stack.definition.attack_condition.matches(ctx.actor(),ctx.target(),ctx):
 				modifier_id = stack.definition.id
 				var factor: float = 1.0 + stack.definition.attack_bonus
+				var param := stack.definition.attack_bonus_parameter
+				if param and param.formula: factor = 1.0 + param.evaluate(ctx) / 100.0
 				base *= factor
 				bonus *= factor
+	var outgoing := ctx.actor().stats.get_value(CombatStat.Type.DIRECT_DAMAGE_DEALT)
+	base *= outgoing
+	bonus *= outgoing
 	result.base = ctx.modifier(EmpowermentModifier.Stat.DAMAGE,base,dynamic)
 	result.bonus = ctx.modifier(EmpowermentModifier.Stat.DAMAGE,base + bonus,dynamic) - result.base if bonus else 0
 	ctx.last_hit = result

@@ -11,8 +11,8 @@ func replenish() -> void:
 	for modifier in grant.bonuses:
 		bonuses.append(modifier.duplicate() as EmpowermentModifier)
 
-func snapshot(source: String) -> Dictionary:
-	var data := super.snapshot(source)
+func snapshot(source: String, between_fights := false) -> Dictionary:
+	var data := super.snapshot(source,between_fights)
 	data.uses = uses
 	data.bonuses = []
 	for bonus in bonuses:

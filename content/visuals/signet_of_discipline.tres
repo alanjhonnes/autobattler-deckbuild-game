@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/signet_of_vigor.tres" id="1_mns3k"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_u2mm8"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="3_2osbi"]
+
+[resource]
+script = ExtResource("3_2osbi")
+motif = &"signet_of_discipline"
+tint = Color(1, 0.8352941, 0.54901963, 1)
+casting = ExtResource("1_mns3k")
+impact = ExtResource("1_mns3k")
+cast_audio = true
+icon = &"lion"
+audio_family = &"heavy"

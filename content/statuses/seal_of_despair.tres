@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_xroua"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_33v54"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_kmjfr"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="4_aftms"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="5_k6uii"]
+[ext_resource type="Resource" path="res://content/visuals/seal_of_despair.tres" id="6_jyvsq"]
+
+[sub_resource type="Resource" id="Resource_d5eyf"]
+script = ExtResource("5_k6uii")
+stat = 14
+operation = 2
+value = 0.5
+
+[sub_resource type="Resource" id="Resource_av1mu"]
+script = ExtResource("5_k6uii")
+stat = 16
+operation = 2
+value = 0.85
+
+[resource]
+script = ExtResource("4_aftms")
+stat_modifiers = Array[ExtResource("5_k6uii")]([SubResource("Resource_d5eyf"), SubResource("Resource_av1mu")])
+visual = ExtResource("6_jyvsq")
+id = &"seal_of_despair"
+title = "Seal of Despair"
+description = "Receive 50% less healing and deal 15% less direct damage."
+category = 3
+stacking = 1
+duration = 8.0
+prominent = true
+tint = Color(0.6901961, 0.4745098, 0.9019608, 1)
+icon = &"hex"
+report_expiry = true

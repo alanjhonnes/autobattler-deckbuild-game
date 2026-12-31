@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_hpctw"]
+[ext_resource type="Script" path="res://combat/ai/equipped_skill_condition.gd" id="2_1yv07"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="3_wva4d"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="4_5b4gh"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="5_8vha7"]
+[ext_resource type="Resource" path="res://content/skills/seal_of_despair.tres" id="6_383uf"]
+
+[sub_resource type="Resource" id="Resource_l8x8k"]
+script = ExtResource("2_1yv07")
+any_tags = Array[StringName]([&"healing", &"delayed_healing"])
+
+[sub_resource type="Resource" id="Resource_w4xe7"]
+script = ExtResource("3_wva4d")
+enemies = true
+minimum = 2
+any_equipped = SubResource("Resource_l8x8k")
+
+[sub_resource type="Resource" id="Resource_3mamv"]
+script = ExtResource("4_5b4gh")
+
+[resource]
+script = ExtResource("5_8vha7")
+skill = ExtResource("6_383uf")
+conditions = Array[ExtResource("1_hpctw")]([SubResource("Resource_w4xe7")])
+rankings = Array[ExtResource("4_5b4gh")]([SubResource("Resource_3mamv")])

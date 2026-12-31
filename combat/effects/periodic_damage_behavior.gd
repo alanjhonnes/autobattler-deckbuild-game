@@ -31,6 +31,11 @@ func _collect(status: StatusInstance) -> int:
 		return (_through(status,previous + span) - _through(status,previous)) * BattleState.HZ
 	return status.potency * span
 
+func _scaled(context: EffectContext, stack: StatusInstance, amount: int) -> int:
+	var source := context.battle.unit(stack.source_id) if context.battle else null
+	if not source: return amount
+	return roundi(amount * source.stats.get_value(CombatStat.Type.PERIODIC_DAMAGE_DEALT))
+
 func tick_group(context: EffectContext, stacks: Array) -> void:
 	var total := 0
 	var weights: Dictionary[int, int] = {}
@@ -38,7 +43,7 @@ func tick_group(context: EffectContext, stacks: Array) -> void:
 	for stack: StatusInstance in stacks:
 		if not context.target().status_index.contains(stack) or not due(stack): continue
 		if not leader: leader = stack
-		var amount := _collect(stack)
+		var amount := _scaled(context,stack,_collect(stack))
 		total += amount
 		weights[stack.source_id] = weights.get(stack.source_id,0) + amount
 	var damage := roundi(float(total) / BattleState.HZ)
@@ -47,10 +52,10 @@ func tick_group(context: EffectContext, stacks: Array) -> void:
 func tick(context: EffectContext, status: StatusInstance) -> void:
 	if not due(status): return
 	if status.definition.category == StatusDefinition.Category.AILMENT:
-		var damage := roundi(float(_collect(status)) / BattleState.HZ)
+		var damage := roundi(float(_scaled(context,status,_collect(status))) / BattleState.HZ)
 		if damage > 0: context.periodic_hit(status,damage)
 	else:
-		context.periodic_hit(status,tick_damage(status))
+		context.periodic_hit(status,_scaled(context,status,tick_damage(status)))
 
 func _through(status: StatusInstance, elapsed: int) -> int:
 	return roundi(elapsed * (float(status.potency) / BattleState.HZ))

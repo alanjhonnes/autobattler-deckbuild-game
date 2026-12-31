@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_x5veo"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_3lig7"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_5l572"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_ige13"]
+[ext_resource type="Resource" path="res://content/statuses/hunting_instinct.tres" id="5_u5uk7"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="6_xqeg4"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_0377s"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_ru0h0"]
+[ext_resource type="Resource" path="res://content/visuals/hunting_instinct.tres" id="9_fbmff"]
+
+[sub_resource type="Resource" id="Resource_6iacw"]
+script = ExtResource("1_x5veo")
+
+[sub_resource type="Resource" id="Resource_dlmye"]
+script = ExtResource("1_x5veo")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_sv236"]
+script = ExtResource("1_x5veo")
+base = 16.0
+
+[sub_resource type="Resource" id="Resource_pfb67"]
+script = ExtResource("3_5l572")
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
+add_per_step = 0.2
+integer = false
+
+[sub_resource type="Resource" id="Resource_dfcn1"]
+script = ExtResource("1_x5veo")
+base = -1.0
+scaling = SubResource("Resource_pfb67")
+
+[sub_resource type="Resource" id="Resource_hgyfd"]
+script = ExtResource("1_x5veo")
+
+[sub_resource type="Resource" id="Resource_l0l41"]
+script = ExtResource("1_x5veo")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_eydy5"]
+script = ExtResource("4_ige13")
+status = ExtResource("5_u5uk7")
+stack_count_parameter = SubResource("Resource_l0l41")
+potency_parameter = SubResource("Resource_hgyfd")
+duration_parameter = SubResource("Resource_dfcn1")
+
+[sub_resource type="Resource" id="Resource_v6yb1"]
+script = ExtResource("1_x5veo")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_143lo"]
+script = ExtResource("8_ru0h0")
+pattern = 3
+
+[resource]
+script = ExtResource("7_0377s")
+targeting = SubResource("Resource_143lo")
+id = &"hunting_instinct"
+profession = ExtResource("6_xqeg4")
+title = "Hunting Instinct"
+targets_ally = true
+timing = 2
+cast_time_parameter = SubResource("Resource_dlmye")
+cooldown_parameter = SubResource("Resource_sv236")
+energy_cost_parameter = SubResource("Resource_v6yb1")
+adrenaline_cost_parameter = SubResource("Resource_6iacw")
+visual = ExtResource("9_fbmff")
+type_flags = 4096
+effects = Array[ExtResource("2_3lig7")]([SubResource("Resource_eydy5")])

@@ -78,7 +78,10 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 		if token in _active: continue
 		if cb is ReactionState:
 			if not cb.ready() or not cb.rule.accepts(context,owner,stack,result): continue
-			if cb.rule.once_per_action and (not context.action or context.action.fired_rules.has(token)): continue
+			if cb.rule.once_per_action:
+				if not context.action or context.action.fired_rules.has(token): continue
+				if cb.rule.every > 1: context.action.fired_rules[token] = true
+			if not cb.qualifies(context): continue
 		if _depth > 1: _nested_executions += 1
 		_active.append(token)
 		if cb is ReactionState:
@@ -92,6 +95,9 @@ func dispatch(hook: CombatReaction.Hook, context: EffectContext, result: Variant
 					cb.commit()
 					committed = true
 				if effect.can_target(child.target()): effect.resolve(child)
+			# A lethal third strike still completes its cycle with no living recipient.
+			if not committed and (cb.rule.every > 1 or cb.rule.scope != TriggeredReaction.Scope.GLOBAL):
+				cb.commit()
 		elif cb is StatusBehavior:
 			cb.react(hook,context.reaction_child(result),stack,owner.id,result)
 		else:

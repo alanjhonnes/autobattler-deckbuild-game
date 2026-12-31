@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_rh01r"]
+[ext_resource type="Resource" path="res://content/ai/conditions/no_stance.tres" id="2_jq724"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="3_vovm8"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="4_wcmog"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="5_57qmh"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="6_va7uj"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="7_7ikak"]
+[ext_resource type="Script" path="res://combat/ai/equipped_skill_condition.gd" id="8_8a3rr"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="9_1svta"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="10_dilp3"]
+[ext_resource type="Resource" path="res://content/skills/predators_focus.tres" id="11_wyujh"]
+
+[sub_resource type="Resource" id="Resource_ks770"]
+script = ExtResource("4_wcmog")
+status = ExtResource("5_57qmh")
+
+[sub_resource type="Resource" id="Resource_yn3i7"]
+script = ExtResource("6_va7uj")
+query = SubResource("Resource_ks770")
+field = 14
+
+[sub_resource type="Resource" id="Resource_bui4q"]
+script = ExtResource("3_vovm8")
+value = SubResource("Resource_yn3i7")
+
+[sub_resource type="Resource" id="Resource_mw180"]
+script = ExtResource("7_7ikak")
+enemies = true
+condition = SubResource("Resource_bui4q")
+
+[sub_resource type="Resource" id="Resource_gsaao"]
+script = ExtResource("8_8a3rr")
+required_tags = Array[StringName]([&"attack"])
+
+[sub_resource type="Resource" id="Resource_ty7nr"]
+script = ExtResource("9_1svta")
+
+[resource]
+script = ExtResource("10_dilp3")
+skill = ExtResource("11_wyujh")
+conditions = Array[ExtResource("1_rh01r")]([ExtResource("2_jq724"), SubResource("Resource_mw180"), SubResource("Resource_gsaao")])
+rankings = Array[ExtResource("9_1svta")]([SubResource("Resource_ty7nr")])

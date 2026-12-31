@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_w4xgq"]
+[ext_resource type="Script" path="res://combat/ai/open_weapon_slot.gd" id="2_bo8e5"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="3_wkmkm"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="4_top5m"]
+[ext_resource type="Resource" path="res://content/skills/weapon_of_justice.tres" id="5_tman3"]
+
+[sub_resource type="Resource" id="Resource_oiyuv"]
+script = ExtResource("2_bo8e5")
+slot = &"imbuement"
+
+[sub_resource type="Resource" id="Resource_e1tbp"]
+script = ExtResource("3_wkmkm")
+kind = 5
+
+[resource]
+script = ExtResource("4_top5m")
+skill = ExtResource("5_tman3")
+conditions = Array[ExtResource("1_w4xgq")]([SubResource("Resource_oiyuv")])
+rankings = Array[ExtResource("3_wkmkm")]([SubResource("Resource_e1tbp")])

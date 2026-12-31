@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/consecrated_weapon.tres" id="1_gbiur"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_bkai2"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="3_w8oui"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="4_dxaue"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="5_dxw2u"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="6_50mf7"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("4_dxaue")
+symbol = &"holy_edge"
+key = &"holy_edge"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("5_dxw2u")
+seconds = 1.6
+components = Array[ExtResource("3_w8oui")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("6_50mf7")
+motif = &"weapon_of_justice"
+tint = Color(0.9764706, 0.9254902, 0.5411765, 1)
+casting = ExtResource("1_gbiur")
+impact = ExtResource("1_gbiur")
+persistent = SubResource("Active")
+on_hit_feedback = true
+cast_audio = true
+icon = &"holy_edge"
+audio_family = &"ward"

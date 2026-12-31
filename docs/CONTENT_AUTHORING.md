@@ -299,6 +299,18 @@ Conversion commits both stack changes before consumption reactions run. Those re
 
 Conversion and duplication attribute new stacks and their damage to the manipulating unit. Each new stack emits STATUS_APPLIED. Existing trigger limits still apply. Extending or refreshing a timer preserves ownership and emits no application trigger.
 
+#### Cooldown and damage configuration
+
+[AdvanceCooldownsEffect](../combat/effects/advance_cooldowns_effect.gd) filters the recipient's running cooldowns by required and excluded tags. Add flat seconds and a percentage of remaining work. Select all matches or only the longest. The originating binding is excluded by default. Increases stop at the original duration. Use [Cooldown Need](../combat/ai/cooldown_need.gd) on a reduction skill to require enough remaining work after cast time. Afterglow uses the same effect on Stance expiry.
+
+Use a conditional Attack bonus parameter with an effect formula for per-target calculations. Its units are percentage points. [Predator's Focus](../content/statuses/predators_focus.tres) multiplies the target's Mark count by 15 and caps the result at 45. General stat modifiers can multiply healing dealt, healing received, direct damage dealt and periodic damage dealt. Periodic damage uses each contributing source's multiplier before the group total is rounded.
+
+#### Reaction counters
+
+Set `every` to N to trigger on every Nth qualifying event. Choose `GLOBAL`, `TARGET`, `SOURCE` or `SKILL` to group progress and activation limits. Each reaction instance owns its counters and shares one internal cooldown across its groups. Use `AFTER_HIT` with required tag `attack` to count landed weapon hits. Enable `once_per_action` to count only one qualifying event per activation.
+
+Status refresh resets progress unless `preserve_on_refresh` is enabled. Party checkpoints keep progress for carried statuses and discard enemy identities between encounters. See [Hunting Instinct](../content/statuses/hunting_instinct.tres) for one activation per target and [Weapon of Justice](../content/statuses/weapon_of_justice.tres) for repeated groups of three.
+
 #### Additional reaction hooks
 
 Attach these hooks to TriggeredReaction. Use the TARGET side for defensive reactions and the ACTOR side for the attacker or tick source. The default payload recipient is the rule owner.

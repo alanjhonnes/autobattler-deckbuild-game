@@ -28,6 +28,9 @@ enum TagSubject { ACTION, STATUS, SOURCE_SKILL }
 @export var cooldown := 0.0
 @export_range(0,1) var health_threshold := 0.5
 @export var crossing_up := false
+enum Scope { GLOBAL, TARGET, SOURCE, SKILL }
+@export var scope := Scope.GLOBAL
+@export_range(1,1000) var every := 1
 @export var activation_limit := 0
 @export var once_per_action := false
 @export var preserve_on_refresh := false
@@ -110,7 +113,7 @@ func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
 	if key.is_empty() or trigger == CombatReaction.Hook.UNSET or trigger not in CombatReaction.Hook.values() or side not in Side.values() or recipient not in Role.values() or source not in Role.values():
 		errors.append("Invalid trigger key, hook or roles")
-	if cooldown < 0 or not is_finite(cooldown) or activation_limit < 0: errors.append("Invalid trigger limits")
+	if cooldown < 0 or not is_finite(cooldown) or activation_limit < 0 or every < 1 or scope not in Scope.values(): errors.append("Invalid trigger limits")
 	if not GameplayTag.valid(required_tags,excluded_tags,any_tags): errors.append("Conflicting trigger tags")
 	if ailment_source not in AilmentSource.values() or (ailment_source != AilmentSource.UNFILTERED and trigger != CombatReaction.Hook.STATUS_APPLIED):
 		errors.append("Ailment source requires a status application")

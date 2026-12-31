@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_8uv4u"]
+[ext_resource type="Script" path="res://combat/ai/cooldown_need.gd" id="2_6nm4e"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="3_8x7b1"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="4_yuiyr"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_discipline.tres" id="5_joefo"]
+
+[sub_resource type="Resource" id="Resource_1k0yp"]
+script = ExtResource("2_6nm4e")
+
+[sub_resource type="Resource" id="Resource_td5x0"]
+script = ExtResource("3_8x7b1")
+
+[resource]
+script = ExtResource("4_yuiyr")
+skill = ExtResource("5_joefo")
+conditions = Array[ExtResource("1_8uv4u")]([SubResource("Resource_1k0yp")])
+rankings = Array[ExtResource("3_8x7b1")]([SubResource("Resource_td5x0")])

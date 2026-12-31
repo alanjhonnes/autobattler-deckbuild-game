@@ -131,7 +131,173 @@ func _inspection(t) -> void:
 	snapshot = panel.preview(hero,sim.state)
 	t.check(_chosen() and snapshot.pick == 0 and snapshot.rows[0].eligible == [foe.id],"inspector and AI agree on a lasting Mark")
 
+func _equip(unit: CombatantState, key: String) -> SkillSlotState:
+	var slot := SkillSlotState.new(load("res://content/skills/"+key+".tres"))
+	slot.binding_id = key
+	unit.loadout.slots.insert(unit.loadout.slots.size()-1,slot)
+	return slot
+
+func _discipline(t) -> void:
+	_setup(t,preload("res://content/ai/signet_of_discipline.tres"))
+	var first := _equip(hero,"flurry")
+	var second := _equip(hero,"bloodlust")
+	var attack := _equip(hero,"pinning_shot")
+	attack.start_cooldown(10)
+	first.start_cooldown(6)
+	t.check(not _chosen(),"ignore non-Stances and account for signet cast time")
+	var speed := StatusDefinition.flag(&"speed")
+	speed.modifiers[CombatStat.Type.RECHARGE_RATE] = 1.0
+	hero.apply_status(speed,0,0,0.25)
+	first.start_cooldown(6.75)
+	t.check(_chosen(),"AI accounts for expiring recharge bonus while casting")
+	hero.remove_status(speed.id)
+	first.start_cooldown(8)
+	second.start_cooldown(2)
+	t.check(_chosen() and sim.start(hero,hero.loadout.slots[0],hero),"automatic Discipline")
+	sim.advance(0.5)
+	t.check(first.remaining == 90 and second.is_ready() and attack.remaining == 570,"advance all Stances only and clamp at zero")
+	var effect := AdvanceCooldownsEffect.new()
+	effect.seconds = 0
+	effect.percent = 50
+	effect.longest_only = true
+	var ctx := EffectContext.new(0,hero,hero,null,sim.events)
+	effect.excluded_tags = [&"signet"]
+	effect.resolve(ctx)
+	t.check(attack.remaining == 285 and first.remaining == 90,"percentage reduction of longest eligible timer")
+	effect.increase = true
+	effect.resolve(ctx)
+	t.check(attack.work_remaining == 427.5,"percentage increase preserves fractional work")
+
+func _focus(t) -> void:
+	_setup(t,preload("res://content/ai/predators_focus.tres"))
+	var attack := _equip(hero,"pinning_shot")
+	t.check(not _chosen(),"Focus waits for Marks")
+	_add(foe,"mark",4)
+	t.check(_chosen() and sim.start(hero,hero.loadout.slots[0],hero),"automatic Focus")
+	var action := ActiveAction.new(attack,foe.id,0,1)
+	action.tags = attack.tags()
+	var ctx := EffectContext.new(0,hero,foe,attack.definition,sim.events,action)
+	t.check(ctx.hit(20,0,&"").base == 29,"Focus caps at three Marks")
+	_add(other,"mark")
+	ctx = EffectContext.new(0,hero,other,attack.definition,sim.events,action)
+	t.check(ctx.hit(20,0,&"").base == 23,"Focus recalculates per target")
+	action.tags = hero.loadout.slots.back().tags()
+	t.check(ctx.hit(20,0,&"").base == 20,"basic attacks excluded from Focus")
+
+func _counters(t) -> void:
+	_setup(t,preload("res://content/ai/hunting_instinct.tres"))
+	other.health = 0
+	t.check(not _chosen(),"save Hunting Instinct for multiple enemies")
+	other.health = 150
+	t.check(_chosen() and sim.start(hero,hero.loadout.slots[0],hero),"automatic Hunting Instinct")
+	_grant(foe,"reversal_of_fortune")
+	_basic(hero,foe)
+	t.check(not foe.has_status(&"Mark"),"block does not spend the first hit")
+	_basic(hero,foe)
+	_basic(hero,foe)
+	_basic(hero,other)
+	t.check(foe.status_index.count(&"Mark") == 2 and other.status_index.count(&"Mark") == 2,"once per enemy")
+	var hunt := hero.statuses[0]
+	var local := StatusInstance.from_snapshot(hunt.snapshot(""),hunt.definition,0)
+	t.check(local.triggers[0].counts.size() == 2 and hunt.snapshot("",true).triggers.trigger_0.size() == 2,"in-fight copy keeps targets, new encounter drops enemy slots")
+	_setup(t,preload("res://content/ai/weapon_of_justice.tres"))
+	_grant(hero,"flame_weapon")
+	var choice := ai.choose(hero,sim.state)
+	t.check(choice.target == ally and sim.start(hero,choice.slot,ally),"Justice uses an open Imbuement slot")
+	sim.advance(1.5)
+	_grant(foe,"reversal_of_fortune")
+	_basic(ally,foe)
+	_basic(ally,foe)
+	_basic(ally,other)
+	t.check(not other.has_status(&"Blind"),"blocked hit does not advance Justice")
+	hero.definition.instance_id = &"hero"
+	ally.definition.instance_id = &"ally"
+	var saved := {}
+	sim.state.save_statuses(saved)
+	saved = JSON.parse_string(JSON.stringify(saved))
+	t.check(BattleState.valid_statuses(saved,Catalog,["hero","ally"]),"partial hit counter passes checkpoint validation")
+	sim.state.restore_statuses(saved,Catalog)
+	_basic(ally,foe)
+	t.check(foe.status_index.count(&"Blind") == 1,"third landed hit after restore blinds")
+	for i in 3: _basic(ally,other)
+	t.check(other.status_index.count(&"Blind") == 1,"counter repeats on sixth hit")
+	for i in 2: _basic(ally,other)
+	foe.health = 1
+	_basic(ally,foe)
+	var lethal_save := {}
+	sim.state.save_statuses(lethal_save)
+	t.check(BattleState.valid_statuses(lethal_save,Catalog,["hero","ally"]),"lethal third hit leaves valid progress")
+	saved.ally[0].triggers.trigger_0[2].global = 3
+	t.check(not BattleState.valid_statuses(saved,Catalog,["hero","ally"]),"reject progress inconsistent with activations")
+
+func _trigger_scopes(t) -> void:
+	_setup(t,preload("res://content/ai/weapon_of_justice.tres"))
+	var rule := TriggeredReaction.new()
+	rule.key = &"progress"
+	rule.every = 2
+	rule.scope = TriggeredReaction.Scope.SOURCE
+	var counter := ReactionState.new(rule)
+	var a := EffectContext.new(0,foe,hero,Basic,sim.events)
+	var b := EffectContext.new(0,other,hero,Basic,sim.events)
+	t.check(not counter.qualifies(a) and not counter.qualifies(b) and counter.qualifies(a),"separate source counters")
+	rule.scope = TriggeredReaction.Scope.SKILL
+	counter = ReactionState.new(rule)
+	a.action = ActiveAction.new(hero.loadout.slots[0],foe.id,0,1)
+	b.action = ActiveAction.new(hero.loadout.slots.back(),foe.id,0,1)
+	t.check(not counter.qualifies(a) and not counter.qualifies(b) and counter.qualifies(b),"separate skill counters")
+	var data := StatusDefinition.flag(&"test_progress")
+	data.reactions = [rule]
+	var instance := StatusInstance.new(data,0,0,5,1)
+	instance.triggers[0].qualifies(a)
+	rule.preserve_on_refresh = true
+	instance.reset_triggers(true)
+	t.check(instance.triggers[0].qualifies(a),"refresh can preserve partial progress")
+	rule.preserve_on_refresh = false
+	instance.reset_triggers(true)
+	t.check(instance.triggers[0].counts.is_empty(),"refresh clears counters by default")
+
+func _modifier_sources(t) -> void:
+	_setup(t,preload("res://content/ai/weapon_of_justice.tres"))
+	var power := StatusDefinition.flag(&"power")
+	power.modifiers[CombatStat.Type.HEALING_DEALT] = 0.5
+	power.modifiers[CombatStat.Type.PERIODIC_DAMAGE_DEALT] = 1.0
+	hero.apply_status(power,hero.id)
+	ally.health = 50
+	EffectContext.new(0,hero,ally,null,sim.events).heal(20)
+	t.check(ally.health == 80,"healing dealt uses healer stats")
+	var bleed := preload("res://content/statuses/bleed.tres")
+	foe.apply_status(bleed,ally.id,5)
+	foe.apply_status(bleed,hero.id,5)
+	sim.advance(1)
+	t.check(foe.health == 135,"grouped periodic damage scales each source independently")
+
+func _despair(t) -> void:
+	_setup(t,preload("res://content/ai/seal_of_despair.tres"))
+	other.health = 0
+	t.check(not _chosen(),"save Seal against a lone non-healer")
+	_equip(foe,"heal")
+	t.check(_chosen(),"Seal recognizes a lone healer")
+	other.health = 150
+	t.check(sim.start(hero,hero.loadout.slots[0],foe),"cast Seal")
+	sim.advance(2)
+	foe.health = 60
+	var ctx := EffectContext.new(0,hero,foe,null,sim.events)
+	ctx.heal(40)
+	t.check(foe.health == 80,"Seal halves incoming healing")
+	ctx = EffectContext.new(0,other,hero,null,sim.events)
+	t.check(ctx.hit(40,0,&"").base == 34,"Seal reduces direct hits on every enemy")
+	ctx.indirect_damage(10)
+	t.check(hero.health == 106,"Seal leaves indirect damage intact")
+	sim.advance(8)
+	t.check(ctx.hit(40,0,&"").base == 40,"outgoing damage restored on expiry")
+
 func run(t) -> bool:
+	_discipline(t)
+	_focus(t)
+	_counters(t)
+	_despair(t)
+	_modifier_sources(t)
+	_trigger_scopes(t)
 	_condition_edges(t)
 	_heal_edges(t)
 	_inspection(t)

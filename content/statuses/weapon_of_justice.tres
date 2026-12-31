@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_xxci1"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_mrl0j"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_k4p2u"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_x6gev"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="5_uakh5"]
+[ext_resource type="Resource" path="res://content/statuses/blind.tres" id="6_fras4"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_1c8gu"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_880ek"]
+[ext_resource type="Resource" path="res://content/visuals/weapon_of_justice.tres" id="9_7ramq"]
+
+[sub_resource type="Resource" id="Resource_hknha"]
+script = ExtResource("2_mrl0j")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_dp04v"]
+script = ExtResource("2_mrl0j")
+
+[sub_resource type="Resource" id="Resource_3a2o2"]
+script = ExtResource("2_mrl0j")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_bi4em"]
+script = ExtResource("5_uakh5")
+override_types = true
+status = ExtResource("6_fras4")
+stack_count_parameter = SubResource("Resource_3a2o2")
+potency_parameter = SubResource("Resource_dp04v")
+duration_parameter = SubResource("Resource_hknha")
+
+[sub_resource type="Resource" id="Resource_287wb"]
+script = ExtResource("3_k4p2u")
+key = &"trigger_0"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("4_x6gev")]([SubResource("Resource_bi4em")])
+every = 3
+
+[resource]
+script = ExtResource("7_1c8gu")
+visual = ExtResource("9_7ramq")
+id = &"weapon_of_justice"
+title = "Weapon of Justice"
+description = "Every third landed weapon hit inflicts Blind for 4s."
+category = 1
+stacking = 1
+duration = 15.0
+prominent = true
+tint = Color(0.9764706, 0.9254902, 0.5411765, 1)
+icon = &"holy_edge"
+report_expiry = true
+reactions = Array[ExtResource("3_k4p2u")]([SubResource("Resource_287wb")])

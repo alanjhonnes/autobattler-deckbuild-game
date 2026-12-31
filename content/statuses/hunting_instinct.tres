@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_u2fpk"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_c0spu"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_2t6a6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_a77am"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="5_1puqg"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="6_tofxs"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_vhoj3"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_s5agv"]
+[ext_resource type="Resource" path="res://content/visuals/hunting_instinct.tres" id="9_jax1a"]
+
+[sub_resource type="Resource" id="Resource_t3s7e"]
+script = ExtResource("2_c0spu")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_u5d6r"]
+script = ExtResource("2_c0spu")
+
+[sub_resource type="Resource" id="Resource_4p6l4"]
+script = ExtResource("2_c0spu")
+base = 2.0
+
+[sub_resource type="Resource" id="Resource_8pvo3"]
+script = ExtResource("5_1puqg")
+override_types = true
+status = ExtResource("6_tofxs")
+stack_count_parameter = SubResource("Resource_4p6l4")
+potency_parameter = SubResource("Resource_u5d6r")
+duration_parameter = SubResource("Resource_t3s7e")
+
+[sub_resource type="Resource" id="Resource_kmamt"]
+script = ExtResource("3_2t6a6")
+key = &"trigger_0"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("4_a77am")]([SubResource("Resource_8pvo3")])
+scope = 1
+activation_limit = 1
+
+[resource]
+script = ExtResource("7_vhoj3")
+visual = ExtResource("9_jax1a")
+id = &"hunting_instinct"
+title = "Hunting Instinct"
+description = "Your first landed weapon hit on each enemy applies 2 Mark stacks."
+category = 1
+stacking = 1
+duration = 8.0
+prominent = true
+tint = Color(0.6039216, 0.87058824, 0.40784314, 1)
+icon = &"keen_eye"
+report_expiry = true
+reactions = Array[ExtResource("3_2t6a6")]([SubResource("Resource_kmamt")])

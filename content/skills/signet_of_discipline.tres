@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_i4tu6"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="2_bcf2e"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="3_b58f5"]
+[ext_resource type="Script" path="res://combat/effects/advance_cooldowns_effect.gd" id="4_i61bb"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="5_4ma0v"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="6_sy575"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="7_5578c"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_discipline.tres" id="8_6ejpq"]
+
+[sub_resource type="Resource" id="Resource_qxn5v"]
+script = ExtResource("1_i4tu6")
+
+[sub_resource type="Resource" id="Resource_06tnr"]
+script = ExtResource("1_i4tu6")
+base = 0.5
+
+[sub_resource type="Resource" id="Resource_ne2yo"]
+script = ExtResource("2_bcf2e")
+weights = Dictionary[StringName, float]({
+&"Tactics": 1.0
+})
+add_per_step = -0.4
+integer = false
+
+[sub_resource type="Resource" id="Resource_5125d"]
+script = ExtResource("1_i4tu6")
+base = 25.0
+scaling = SubResource("Resource_ne2yo")
+
+[sub_resource type="Resource" id="Resource_ebxxg"]
+script = ExtResource("4_i61bb")
+seconds = 6.0
+required_tags = Array[StringName]([&"stance"])
+
+[sub_resource type="Resource" id="Resource_yrq7g"]
+script = ExtResource("1_i4tu6")
+
+[sub_resource type="Resource" id="Resource_t4w5i"]
+script = ExtResource("7_5578c")
+pattern = 3
+
+[resource]
+script = ExtResource("6_sy575")
+targeting = SubResource("Resource_t4w5i")
+id = &"signet_of_discipline"
+profession = ExtResource("5_4ma0v")
+title = "Signet of Discipline"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_06tnr")
+cooldown_parameter = SubResource("Resource_5125d")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_yrq7g")
+adrenaline_cost_parameter = SubResource("Resource_qxn5v")
+visual = ExtResource("8_6ejpq")
+type_flags = 16
+effects = Array[ExtResource("3_b58f5")]([SubResource("Resource_ebxxg")])

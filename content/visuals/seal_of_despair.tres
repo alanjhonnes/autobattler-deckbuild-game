@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_circle.tres" id="1_1nc4v"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_ea64d"]
+[ext_resource type="Resource" path="res://content/vfx/impact/withering_hex.tres" id="3_aov68"]
+[ext_resource type="Resource" path="res://content/vfx/flight/seal_12.tres" id="4_q7g0s"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="5_pumgk"]
+
+[resource]
+script = ExtResource("5_pumgk")
+motif = &"seal_of_despair"
+tint = Color(0.6901961, 0.4745098, 0.9019608, 1)
+power = 1.45
+casting = ExtResource("1_1nc4v")
+projectile = ExtResource("4_q7g0s")
+impact = ExtResource("3_aov68")
+cast_audio = true
+icon = &"hex"
+audio_family = &"shadow"

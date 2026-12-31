@@ -377,7 +377,7 @@ Use the attribute in the preceding table. Add the listed gain per rank and round
 
 #### Playable combinations and automatic use
 
-These 25 skills are available in practice and the collectible pool. Starter bars and starting knowledge are unchanged. The following figures document the current **prototype tuning** for playtesting. Costs are energy and cooldowns are seconds at rank zero. The automatic thresholds are preferences for the AI. Manual commands still respect the underlying target and resource requirements.
+These 30 skills are available in practice and the collectible pool. Starter bars and starting knowledge are unchanged. The following figures document the current **prototype tuning** for playtesting. Costs are energy and cooldowns are seconds at rank zero. The automatic thresholds are preferences for the AI. Manual commands still respect the underlying target and resource requirements.
 
 | Profession | Skill | Cost / cooldown | Rank-zero effect | Automatic use |
 |---|---|---|---|---|
@@ -406,6 +406,20 @@ These 25 skills are available in practice and the collectible pool. Starter bars
 | Warlock | Doom | 9 / 16 | Deal 90 damage when the 8s Curse ends, including early removal. | Target at least 50 HP and avoid refreshing. |
 | Warlock | Devour Hexes | 6 / 10 | Consume up to 3 distinct Curses, newest first. Heal 10 HP and deal 30 damage per Curse. | Prefer more distinct Curses, at least 2 at resolution. |
 | Warlock | Signet of Corruption | 0 / 25 | Apply one Poison, Bleed and Burn to a Cursed enemy for 5s, dealing 3, 3 and 4 damage/s respectively. | Prefer the longest remaining Curse that survives the cast. |
+
+#### Cooldowns, conditional damage and hit counters
+
+These five entries complete the group of 30 above. The same rank-zero tuning conventions apply.
+
+| Profession | Skill | Cost / cooldown | Rank-zero effect | Automatic use |
+|---|---|---|---|---|
+| Warrior | Signet of Discipline | 0 / 25 | After a 0.5s cast, advance all equipped Stance cooldowns by 6s. Tactics reduces the Signet cooldown by 0.4s per rank. | A Stance will still have at least 6s of recharge work left at resolution. |
+| Ranger | Predator's Focus | 5 / 18 | For 6s, each equipped Attack gains 15% damage per Mark on its target, capped at 45%. Marksmanship adds 0.2s per rank. | A living enemy has Mark, an Attack skill is equipped and no Stance is active. |
+| Ranger | Hunting Instinct | 5 / 16 | For 8s, the first landed weapon hit on each enemy adds 2 Mark stacks. Wilderness Survival adds 0.2s per rank. | At least two living enemies. |
+| Paladin | Weapon of Justice | 8 / 20 | Imbue an ally for 15s. Every third landed weapon hit applies Blind for 4s. Valor adds 0.25s per rank to the Imbuement. | Prefer faster weapons with an open Imbuement slot. |
+| Warlock | Seal of Despair | 18 / 32 | Curse all enemies for 8s. They receive 50% less healing and deal 15% less direct damage. Hexes adds 0.1s per rank. | Two or more enemies, or one with an equipped direct or delayed heal. |
+
+Hunting Instinct and Weapon of Justice count basic attacks and individual landed hits. Misses and blocks do not advance either counter. Justice counts across targets. A killing third hit completes the cycle. Predator's Focus leaves Mark stacks intact and excludes basic attacks.
 
 ## Skill activation and resources
 

@@ -92,16 +92,6 @@ func gain_energy(amount: int) -> void:
 	if _target.energy > before:
 		record(BattleEvent.PASSIVE).detail = "+%.1f energy" % (_target.energy - before)
 
-func advance_other_cooldowns(origin: StatusInstance, seconds: int) -> void:
-	var count := 0
-	for slot in _actor.loadout.slots:
-		if slot.is_ready(): continue
-		if slot.binding_id == origin.binding_id: continue
-		slot.advance_cooldown(seconds * BattleState.HZ)
-		count += 1
-	if count:
-		record(BattleEvent.PASSIVE).detail = "Advanced %d cooldown(s) by %ds" % [count, seconds]
-
 func has_status(status: StringName) -> bool:
 	return _target.has_status(status)
 

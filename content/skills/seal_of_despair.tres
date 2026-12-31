@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_h874t"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_bejii"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_gj134"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_mn7v5"]
+[ext_resource type="Resource" path="res://content/statuses/seal_of_despair.tres" id="5_4f62l"]
+[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="6_0nbr1"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_yjjkr"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_0xtkg"]
+[ext_resource type="Resource" path="res://content/visuals/seal_of_despair.tres" id="9_diudp"]
+
+[sub_resource type="Resource" id="Resource_fhuit"]
+script = ExtResource("1_h874t")
+
+[sub_resource type="Resource" id="Resource_7irtl"]
+script = ExtResource("1_h874t")
+base = 2.0
+
+[sub_resource type="Resource" id="Resource_0yex5"]
+script = ExtResource("1_h874t")
+base = 32.0
+
+[sub_resource type="Resource" id="Resource_q6qao"]
+script = ExtResource("3_gj134")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+add_per_step = 0.1
+integer = false
+
+[sub_resource type="Resource" id="Resource_mejtx"]
+script = ExtResource("1_h874t")
+base = -1.0
+scaling = SubResource("Resource_q6qao")
+
+[sub_resource type="Resource" id="Resource_a31bj"]
+script = ExtResource("1_h874t")
+
+[sub_resource type="Resource" id="Resource_50jcs"]
+script = ExtResource("1_h874t")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_ou3eg"]
+script = ExtResource("4_mn7v5")
+status = ExtResource("5_4f62l")
+stack_count_parameter = SubResource("Resource_50jcs")
+potency_parameter = SubResource("Resource_a31bj")
+duration_parameter = SubResource("Resource_mejtx")
+
+[sub_resource type="Resource" id="Resource_qclrf"]
+script = ExtResource("1_h874t")
+base = 18.0
+
+[sub_resource type="Resource" id="Resource_ihu6j"]
+script = ExtResource("8_0xtkg")
+pattern = 2
+
+[resource]
+script = ExtResource("7_yjjkr")
+targeting = SubResource("Resource_ihu6j")
+id = &"seal_of_despair"
+profession = ExtResource("6_0nbr1")
+title = "Seal of Despair"
+timing = 1
+cast_time_parameter = SubResource("Resource_7irtl")
+cooldown_parameter = SubResource("Resource_0yex5")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_qclrf")
+adrenaline_cost_parameter = SubResource("Resource_fhuit")
+visual = ExtResource("9_diudp")
+type_flags = 2304
+effects = Array[ExtResource("2_bejii")]([SubResource("Resource_ou3eg")])

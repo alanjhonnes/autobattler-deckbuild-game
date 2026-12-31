@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="1_gwgbq"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="2_5hxb3"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="3_6xyxm"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="4_mf2d4"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="5_jee8h"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="6_ilpn5"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="7_b7e7e"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="8_beihc"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="9_x87tv"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="10_jafxo"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="11_2yg0m"]
+[ext_resource type="Resource" path="res://content/visuals/predators_focus.tres" id="12_alftg"]
+
+[sub_resource type="Resource" id="Resource_2ckr2"]
+script = ExtResource("3_6xyxm")
+status = ExtResource("4_mf2d4")
+
+[sub_resource type="Resource" id="Resource_rwxsj"]
+script = ExtResource("5_jee8h")
+query = SubResource("Resource_2ckr2")
+field = 14
+
+[sub_resource type="Resource" id="Resource_xvxur"]
+script = ExtResource("2_5hxb3")
+value = SubResource("Resource_rwxsj")
+coefficient = 15.0
+
+[sub_resource type="Resource" id="Resource_uxqg7"]
+script = ExtResource("1_gwgbq")
+terms = Array[ExtResource("2_5hxb3")]([SubResource("Resource_xvxur")])
+maximum = 45.0
+
+[sub_resource type="Resource" id="Resource_ykb65"]
+script = ExtResource("6_ilpn5")
+formula = SubResource("Resource_uxqg7")
+
+[sub_resource type="Resource" id="Resource_jjcpl"]
+script = ExtResource("3_6xyxm")
+status = ExtResource("4_mf2d4")
+
+[sub_resource type="Resource" id="Resource_pw27h"]
+script = ExtResource("5_jee8h")
+query = SubResource("Resource_jjcpl")
+field = 14
+
+[sub_resource type="Resource" id="Resource_jvegy"]
+script = ExtResource("7_b7e7e")
+value = SubResource("Resource_pw27h")
+
+[resource]
+script = ExtResource("10_jafxo")
+attack_condition = SubResource("Resource_jvegy")
+attack_bonus_parameter = SubResource("Resource_ykb65")
+visual = ExtResource("12_alftg")
+id = &"predators_focus"
+title = "Predator's Focus"
+description = "Attack skills deal 15% more damage per Mark on the target, up to 45%."
+category = 4
+stacking = 1
+duration = 6.0
+prominent = true
+tint = Color(0.98039216, 0.6431373, 0.3019608, 1)
+icon = &"bow"
+report_expiry = true

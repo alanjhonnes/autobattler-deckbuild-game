@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="1_4v1yd"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_7jfcu"]
+[ext_resource type="Resource" path="res://content/vfx/impact/aim_for_the_eyes.tres" id="3_07mu4"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="4_j5f5l"]
+[ext_resource type="Script" path="res://combat/view/vfx/shout_art.gd" id="5_wcl36"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="6_u3870"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="7_4nl2e"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("5_wcl36")
+symbol = &"keen_eye"
+key = &"keen_eye"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("6_u3870")
+seconds = 1.6
+components = Array[ExtResource("4_j5f5l")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("7_4nl2e")
+motif = &"hunting_instinct"
+tint = Color(0.6039216, 0.87058824, 0.40784314, 1)
+casting = ExtResource("1_4v1yd")
+impact = ExtResource("3_07mu4")
+persistent = SubResource("Active")
+icon = &"keen_eye"
+audio_family = &"bow"

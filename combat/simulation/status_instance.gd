@@ -20,6 +20,7 @@ func reset_triggers(refresh := false) -> void:
 	for rule in definition.reactions:
 		var state := ReactionState.new(rule)
 		if rule.preserve_on_refresh and previous.has(rule.key):
+			state.counts = previous[rule.key].counts.duplicate()
 			state.activations = previous[rule.key].activations
 			state.remaining = previous[rule.key].remaining
 		triggers.append(state)
@@ -55,10 +56,10 @@ func reset_duration(seconds: float) -> void:
 	duration_ticks = BattleState.ticks(seconds)
 	remaining = duration_ticks
 
-func snapshot(source: String) -> Dictionary:
+func snapshot(source: String, between_fights := false) -> Dictionary:
 	var counters := {}
 	for trigger in triggers:
-		counters[String(trigger.rule.key)] = [trigger.activations,trigger.remaining]
+		counters[String(trigger.rule.key)] = trigger.snapshot(between_fights)
 	return {"source_types":Array(source_types,TYPE_STRING,"",null),"carried_types":Array(carried_types,TYPE_STRING,"",null),
 		"trigger_ranks":definition.trigger_ranks.duplicate(),"binding":String(binding_id),"triggers":counters,"id":String(definition.id),"source":source,"skill":String(skill_id),
 		"potency":potency,"elapsed":elapsed,"paid_through":paid_through,"remaining":remaining,"duration":duration_ticks,"extension":extension_ticks,"order":order}
@@ -87,6 +88,7 @@ static func from_snapshot(data: Dictionary, status: StatusDefinition, source: in
 		var values: Array = data.triggers[String(trigger.rule.key)]
 		trigger.activations = int(values[0])
 		trigger.remaining = int(values[1])
+		if values.size() == 3: trigger.counts = values[2].duplicate()
 	instance.source_hero = data.source
 	instance.skill_id = StringName(data.skill)
 	instance.source_types.assign(data.source_types)
