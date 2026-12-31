@@ -1,5 +1,6 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="route"]
 [ext_resource type="Script" path="res://combat/effects/restore_energy_effect.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/effects/interrupt_activation_effect.gd" id="r2"]
@@ -28,12 +29,16 @@ integer = false
 
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
-to_caster = true
 flat_parameter = SubResource("Scaled0")
+
+[sub_resource type="Resource" id="Recipient"]
+script = ExtResource("route")
+snapshot_original = true
+effects = Array[ExtResource("r1")]([SubResource("s0")])
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r2")
-on_interrupt = Array[ExtResource("r1")]([SubResource("s0")])
+on_interrupt = Array[ExtResource("r1")]([SubResource("Recipient")])
 
 [sub_resource type="Resource" id="s3"]
 script = ExtResource("r6")

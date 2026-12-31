@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_g2bqx"]
+[ext_resource type="Script" path="res://combat/ai/open_weapon_slot.gd" id="2_iwqm5"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="3_0ganr"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="4_j3qwk"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="5_120p4"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="6_ijpcq"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="7_28gv0"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="8_w5g5d"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="9_ncypt"]
+[ext_resource type="Resource" path="res://content/skills/serrated_edge.tres" id="10_ebfjq"]
+
+[sub_resource type="Resource" id="Resource_t3m1o"]
+script = ExtResource("2_iwqm5")
+slot = &"enhancement"
+
+[sub_resource type="Resource" id="Resource_dhcmc"]
+script = ExtResource("4_j3qwk")
+status = ExtResource("5_120p4")
+
+[sub_resource type="Resource" id="Resource_x1r8j"]
+script = ExtResource("6_ijpcq")
+query = SubResource("Resource_dhcmc")
+field = 14
+
+[sub_resource type="Resource" id="Resource_2yxby"]
+script = ExtResource("3_0ganr")
+value = SubResource("Resource_x1r8j")
+
+[sub_resource type="Resource" id="Resource_352o4"]
+script = ExtResource("7_28gv0")
+enemies = true
+condition = SubResource("Resource_2yxby")
+
+[sub_resource type="Resource" id="Resource_ygcha"]
+script = ExtResource("8_w5g5d")
+
+[resource]
+script = ExtResource("9_ncypt")
+skill = ExtResource("10_ebfjq")
+conditions = Array[ExtResource("1_g2bqx")]([SubResource("Resource_t3m1o"), SubResource("Resource_352o4")])
+rankings = Array[ExtResource("8_w5g5d")]([SubResource("Resource_ygcha")])

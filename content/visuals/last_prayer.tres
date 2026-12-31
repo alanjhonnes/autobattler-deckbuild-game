@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_nesoy"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_njpyv"]
+[ext_resource type="Resource" path="res://content/vfx/impact/divine_protection.tres" id="3_iq3wo"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_dn3at"]
+
+[resource]
+script = ExtResource("4_dn3at")
+motif = &"last_prayer"
+tint = Color(0.88235295, 0.83137256, 1, 1)
+casting = ExtResource("1_nesoy")
+impact = ExtResource("3_iq3wo")
+cast_audio = true
+icon = &"shield"
+audio_family = &"ward"

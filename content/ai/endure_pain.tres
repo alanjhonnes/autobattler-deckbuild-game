@@ -2,12 +2,25 @@
 
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="script"]
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="base"]
-[ext_resource type="Script" path="res://combat/ai/self_health_below.gd" id="condition"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="condition"]
 [ext_resource type="Resource" path="res://content/skills/endure_pain.tres" id="skill"]
+
+[sub_resource type="Resource" id="Ratio"]
+script = ExtResource("value")
+field = 3
+caster = true
+
+[sub_resource type="Resource" id="Threshold"]
+script = ExtResource("check")
+test = 3
+value = SubResource("Ratio")
+threshold = 0.85
 
 [sub_resource type="Resource" id="Health"]
 script = ExtResource("condition")
-percent = 85
+condition = SubResource("Threshold")
 
 [resource]
 script = ExtResource("script")

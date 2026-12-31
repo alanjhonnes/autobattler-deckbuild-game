@@ -192,8 +192,11 @@ func _formulas(t) -> void:
 	party.resolve(ctx)
 	t.check(foe.health == 150 - (25+15+10+3),"party base and per-member formulas use target HP")
 	var refund := RestoreEnergyEffect.new()
-	refund.to_caster = true
+	var branch := TargetedEffect.new()
+	branch.selection = TargetedEffect.Selection.CASTER
+	branch.snapshot_original = true
+	branch.effects = [refund]
 	refund.flat_parameter.formula = _hp_formula(0.1)
 	hero.energy = 0
-	refund.resolve(ctx)
+	branch.resolve(ctx)
 	t.check(hero.energy == 9 and foe.energy == foe.max_energy,"formula-only refund evaluates original target and pays caster")

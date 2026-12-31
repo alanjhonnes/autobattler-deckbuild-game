@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/apply_poison.tres" id="1_43kdn"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_0jrum"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="3_2vpkf"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="4_42thu"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="5_gx8h4"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="6_rbeht"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("4_42thu")
+symbol = &"vial"
+key = &"vial"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("5_gx8h4")
+seconds = 1.6
+components = Array[ExtResource("3_2vpkf")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("6_rbeht")
+motif = &"barbed_arrows"
+tint = Color(0.9764706, 0.5372549, 0.40392157, 1)
+casting = ExtResource("1_43kdn")
+impact = ExtResource("1_43kdn")
+persistent = SubResource("Active")
+on_hit_feedback = true
+cast_audio = true
+icon = &"vial"
+audio_family = &"bow"

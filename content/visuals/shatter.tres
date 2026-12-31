@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/small.tres" id="1_vxlcl"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_8yvm0"]
+[ext_resource type="Resource" path="res://content/vfx/impact/frostbolt.tres" id="3_vfyar"]
+[ext_resource type="Resource" path="res://content/vfx/flight/bolt_16.tres" id="4_6jqqe"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="5_1fset"]
+
+[resource]
+script = ExtResource("5_1fset")
+motif = &"shatter"
+tint = Color(0.73333335, 0.972549, 1, 1)
+power = 0.35
+casting = ExtResource("1_vxlcl")
+projectile = ExtResource("4_6jqqe")
+impact = ExtResource("3_vfyar")
+cast_audio = true
+icon = &"snow"
+audio_family = &"frost"

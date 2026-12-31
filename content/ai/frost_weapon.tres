@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_0wq5w"]
+[ext_resource type="Script" path="res://combat/ai/open_weapon_slot.gd" id="2_docs3"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="3_k1hgd"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="4_i120g"]
+[ext_resource type="Resource" path="res://content/skills/frost_weapon.tres" id="5_emvp7"]
+
+[sub_resource type="Resource" id="Resource_lpc8k"]
+script = ExtResource("2_docs3")
+slot = &"imbuement"
+
+[sub_resource type="Resource" id="Resource_e56fx"]
+script = ExtResource("3_k1hgd")
+kind = 5
+
+[resource]
+script = ExtResource("4_i120g")
+skill = ExtResource("5_emvp7")
+conditions = Array[ExtResource("1_0wq5w")]([SubResource("Resource_lpc8k")])
+rankings = Array[ExtResource("3_k1hgd")]([SubResource("Resource_e56fx")])

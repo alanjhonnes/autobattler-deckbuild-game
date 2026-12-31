@@ -1,6 +1,6 @@
 class_name TargetRanking
 extends Resource
-enum Kind { FOCUS, LOWEST_HEALTH, MISSING_STATUS, HIGHEST_QUERY, LOWEST_QUERY }
+enum Kind { FOCUS, LOWEST_HEALTH, MISSING_STATUS, HIGHEST_QUERY, LOWEST_QUERY, FASTEST_WEAPON }
 @export var query: StatusQuery
 @export var measure := StatusQuery.Measure.COUNT
 @export var kind := Kind.FOCUS
@@ -13,6 +13,7 @@ func query_label() -> String:
 
 func score(actor: CombatantState, target: CombatantState, state: BattleState) -> float:
 	match kind:
+		Kind.FASTEST_WEAPON: return -target.stats.weapon_time()
 		Kind.HIGHEST_QUERY: return query.read(actor,target,measure)
 		Kind.LOWEST_QUERY: return -query.read(actor,target,measure)
 		Kind.MISSING_STATUS: return 1.0 if status and not target.has_status(status.id) else 0.0

@@ -1,0 +1,116 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_fdjw1"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="2_1pxtn"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="3_dvmt2"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="4_ok0oj"]
+[ext_resource type="Script" path="res://combat/effects/consume_status_effect.gd" id="5_cvm4t"]
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="6_av383"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="7_cl4po"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="8_qgwjb"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="9_4x57q"]
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="10_kif3k"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="11_25il1"]
+[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="12_1ucrj"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="13_ewkiy"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="14_g5t4n"]
+[ext_resource type="Resource" path="res://content/visuals/devour_hexes.tres" id="15_8voml"]
+
+[sub_resource type="Resource" id="Resource_ddaip"]
+script = ExtResource("1_fdjw1")
+
+[sub_resource type="Resource" id="Resource_uib01"]
+script = ExtResource("1_fdjw1")
+base = 0.5
+
+[sub_resource type="Resource" id="Resource_jp0hp"]
+script = ExtResource("2_1pxtn")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+add_per_step = -0.2
+integer = false
+
+[sub_resource type="Resource" id="Resource_6sgq5"]
+script = ExtResource("1_fdjw1")
+base = 10.0
+scaling = SubResource("Resource_jp0hp")
+
+[sub_resource type="Resource" id="Resource_05tp5"]
+script = ExtResource("4_ok0oj")
+category = 3
+
+[sub_resource type="Resource" id="Resource_37usj"]
+script = ExtResource("5_cvm4t")
+query = SubResource("Resource_05tp5")
+distinct = true
+count = 3
+
+[sub_resource type="Resource" id="Resource_iq43e"]
+script = ExtResource("8_qgwjb")
+field = 15
+
+[sub_resource type="Resource" id="Resource_203bn"]
+script = ExtResource("7_cl4po")
+value = SubResource("Resource_iq43e")
+coefficient = 10.0
+
+[sub_resource type="Resource" id="Resource_qwlr1"]
+script = ExtResource("6_av383")
+terms = Array[ExtResource("7_cl4po")]([SubResource("Resource_203bn")])
+
+[sub_resource type="Resource" id="Resource_gyufm"]
+script = ExtResource("1_fdjw1")
+formula = SubResource("Resource_qwlr1")
+
+[sub_resource type="Resource" id="Resource_d2xqq"]
+script = ExtResource("9_4x57q")
+amount_parameter = SubResource("Resource_gyufm")
+
+[sub_resource type="Resource" id="Resource_22vf8"]
+script = ExtResource("10_kif3k")
+effects = Array[ExtResource("3_dvmt2")]([SubResource("Resource_d2xqq")])
+
+[sub_resource type="Resource" id="Resource_hhpfu"]
+script = ExtResource("7_cl4po")
+value = SubResource("Resource_iq43e")
+coefficient = 30.0
+
+[sub_resource type="Resource" id="Resource_6b7vb"]
+script = ExtResource("6_av383")
+terms = Array[ExtResource("7_cl4po")]([SubResource("Resource_hhpfu")])
+
+[sub_resource type="Resource" id="Resource_hu500"]
+script = ExtResource("1_fdjw1")
+formula = SubResource("Resource_6b7vb")
+
+[sub_resource type="Resource" id="Resource_wilcw"]
+script = ExtResource("1_fdjw1")
+
+[sub_resource type="Resource" id="Resource_nchd2"]
+script = ExtResource("11_25il1")
+amount_parameter = SubResource("Resource_hu500")
+bonus_parameter = SubResource("Resource_wilcw")
+
+[sub_resource type="Resource" id="Resource_xhtpu"]
+script = ExtResource("1_fdjw1")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_l5t52"]
+script = ExtResource("14_g5t4n")
+
+[resource]
+script = ExtResource("13_ewkiy")
+targeting = SubResource("Resource_l5t52")
+id = &"devour_hexes"
+profession = ExtResource("12_1ucrj")
+title = "Devour Hexes"
+timing = 1
+cast_time_parameter = SubResource("Resource_uib01")
+cooldown_parameter = SubResource("Resource_6sgq5")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_xhtpu")
+adrenaline_cost_parameter = SubResource("Resource_ddaip")
+visual = ExtResource("15_8voml")
+type_flags = 2
+effects = Array[ExtResource("3_dvmt2")]([SubResource("Resource_37usj"), SubResource("Resource_22vf8"), SubResource("Resource_nchd2")])

@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_42k1o"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_6ejj5"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_jjequ"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_50ggw"]
+[ext_resource type="Resource" path="res://content/statuses/serrated_edge.tres" id="5_kio7t"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="6_6rqxg"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_g6amg"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_k12v3"]
+[ext_resource type="Resource" path="res://content/visuals/serrated_edge.tres" id="9_2kfaq"]
+
+[sub_resource type="Resource" id="Resource_xr1wc"]
+script = ExtResource("1_42k1o")
+
+[sub_resource type="Resource" id="Resource_5cu8v"]
+script = ExtResource("1_42k1o")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_q78ek"]
+script = ExtResource("1_42k1o")
+base = 20.0
+
+[sub_resource type="Resource" id="Resource_8sy1n"]
+script = ExtResource("3_jjequ")
+weights = Dictionary[StringName, float]({
+&"Strength": 1.0
+})
+add_per_step = 0.25
+integer = false
+
+[sub_resource type="Resource" id="Resource_phw2s"]
+script = ExtResource("1_42k1o")
+base = -1.0
+scaling = SubResource("Resource_8sy1n")
+
+[sub_resource type="Resource" id="Resource_dvjkh"]
+script = ExtResource("1_42k1o")
+
+[sub_resource type="Resource" id="Resource_t6uix"]
+script = ExtResource("1_42k1o")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_sv8rq"]
+script = ExtResource("4_50ggw")
+status = ExtResource("5_kio7t")
+stack_count_parameter = SubResource("Resource_t6uix")
+potency_parameter = SubResource("Resource_dvjkh")
+duration_parameter = SubResource("Resource_phw2s")
+
+[sub_resource type="Resource" id="Resource_rdc01"]
+script = ExtResource("1_42k1o")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_m0jq2"]
+script = ExtResource("8_k12v3")
+pattern = 3
+
+[resource]
+script = ExtResource("7_g6amg")
+targeting = SubResource("Resource_m0jq2")
+id = &"serrated_edge"
+profession = ExtResource("6_6rqxg")
+title = "Serrated Edge"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_5cu8v")
+cooldown_parameter = SubResource("Resource_q78ek")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_rdc01")
+adrenaline_cost_parameter = SubResource("Resource_xr1wc")
+visual = ExtResource("9_2kfaq")
+type_flags = 64
+effects = Array[ExtResource("2_6ejj5")]([SubResource("Resource_sv8rq")])

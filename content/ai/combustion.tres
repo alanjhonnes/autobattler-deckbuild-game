@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_kxsh8"]
+[ext_resource type="Resource" path="res://content/statuses/burn.tres" id="2_6370w"]
+[ext_resource type="Script" path="res://combat/ai/pending_damage_condition.gd" id="3_fgf5t"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="4_q7ts5"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="5_1db3e"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_61poa"]
+[ext_resource type="Resource" path="res://content/skills/combustion.tres" id="7_d85fe"]
+
+[sub_resource type="Resource" id="Resource_8kbkf"]
+script = ExtResource("3_fgf5t")
+ailment = ExtResource("2_6370w")
+minimum = 40
+
+[sub_resource type="Resource" id="Resource_gj07v"]
+script = ExtResource("5_1db3e")
+status = ExtResource("2_6370w")
+
+[sub_resource type="Resource" id="Resource_vcn4d"]
+script = ExtResource("4_q7ts5")
+query = SubResource("Resource_gj07v")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_xwwyu"]
+script = ExtResource("4_q7ts5")
+
+[resource]
+script = ExtResource("6_61poa")
+skill = ExtResource("7_d85fe")
+conditions = Array[ExtResource("1_kxsh8")]([SubResource("Resource_8kbkf")])
+rankings = Array[ExtResource("4_q7ts5")]([SubResource("Resource_vcn4d"), SubResource("Resource_xwwyu")])

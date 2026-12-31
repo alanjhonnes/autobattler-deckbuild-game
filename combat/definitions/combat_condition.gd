@@ -60,7 +60,13 @@ func statuses(path: Array = []) -> Array[StatusDefinition]:
 	return result
 
 func describe() -> String:
-	if test < Test.ALL: return "%s %s %s" % [value.describe(),["≥",">","≤","<","="][test],threshold]
+	if test < Test.ALL:
+		var label := value.describe()
+		var amount := str(threshold)
+		if value.field == CombatValue.Field.HP_RATIO:
+			label = label.trim_suffix("hp ratio") + "HP"
+			amount = String.num(threshold * 100,2).trim_suffix(".0") + "%"
+		return "%s %s %s" % [label,["≥",">","≤","<","="][test],amount]
 	if test == Test.NOT: return "not (" + children[0].describe() + ")"
 	var parts := PackedStringArray()
 	for child in children: parts.append(child.describe())

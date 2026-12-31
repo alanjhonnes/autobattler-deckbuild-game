@@ -1,13 +1,25 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://combat/ai/health_condition.gd" id="r0"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="r0"]
 [ext_resource type="Resource" path="res://content/skills/signet_of_vigor.tres" id="r1"]
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r2"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r3"]
 
+[sub_resource type="Resource" id="Ratio"]
+script = ExtResource("value")
+field = 3
+
+[sub_resource type="Resource" id="Threshold"]
+script = ExtResource("check")
+test = 2
+value = SubResource("Ratio")
+threshold = 0.75
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r0")
-maximum = 0.75
+condition = SubResource("Threshold")
 
 [resource]
 script = ExtResource("r3")

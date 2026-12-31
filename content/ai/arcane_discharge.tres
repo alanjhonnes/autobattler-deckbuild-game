@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_nvuj0"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="2_hggc8"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_x3tsp"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="4_wl1dr"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="5_qlj6d"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_25uh1"]
+[ext_resource type="Resource" path="res://content/skills/arcane_discharge.tres" id="7_vx374"]
+
+[sub_resource type="Resource" id="Resource_4pvbr"]
+script = ExtResource("3_x3tsp")
+field = 3
+
+[sub_resource type="Resource" id="Resource_c5htq"]
+script = ExtResource("2_hggc8")
+test = 2
+value = SubResource("Resource_4pvbr")
+threshold = 0.8
+
+[sub_resource type="Resource" id="Resource_1ug6k"]
+script = ExtResource("4_wl1dr")
+condition = SubResource("Resource_c5htq")
+
+[sub_resource type="Resource" id="Resource_sb6me"]
+script = ExtResource("5_qlj6d")
+
+[resource]
+script = ExtResource("6_25uh1")
+skill = ExtResource("7_vx374")
+conditions = Array[ExtResource("1_nvuj0")]([SubResource("Resource_1ug6k")])
+rankings = Array[ExtResource("5_qlj6d")]([SubResource("Resource_sb6me")])

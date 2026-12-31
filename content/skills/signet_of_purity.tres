@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="1_vfurc"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_hgja0"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_hcrpr"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="4_7aqbh"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="5_6m6a8"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="6_pl7el"]
+[ext_resource type="Script" path="res://combat/effects/cleansing_heal_effect.gd" id="7_7tb1m"]
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="8_4htyg"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="9_874kc"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="10_vdgdn"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_purity.tres" id="11_8e2kp"]
+
+[sub_resource type="Resource" id="Resource_gof5s"]
+script = ExtResource("2_hgja0")
+category = 2
+
+[sub_resource type="Resource" id="Resource_k5p4p"]
+script = ExtResource("3_hcrpr")
+query = SubResource("Resource_gof5s")
+field = 14
+
+[sub_resource type="Resource" id="Resource_gwnr6"]
+script = ExtResource("1_vfurc")
+value = SubResource("Resource_k5p4p")
+
+[sub_resource type="Resource" id="Resource_v8sck"]
+script = ExtResource("4_7aqbh")
+
+[sub_resource type="Resource" id="Resource_pkxot"]
+script = ExtResource("4_7aqbh")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_6evcx"]
+script = ExtResource("5_6m6a8")
+weights = Dictionary[StringName, float]({
+&"Devotion": 1.0
+})
+add_per_step = -0.3
+integer = false
+
+[sub_resource type="Resource" id="Resource_iucgv"]
+script = ExtResource("4_7aqbh")
+base = 20.0
+scaling = SubResource("Resource_6evcx")
+
+[sub_resource type="Resource" id="Resource_71bvm"]
+script = ExtResource("4_7aqbh")
+
+[sub_resource type="Resource" id="Resource_bh4n5"]
+script = ExtResource("7_7tb1m")
+per_stack = 10
+amount_parameter = SubResource("Resource_71bvm")
+
+[sub_resource type="Resource" id="Resource_dba54"]
+script = ExtResource("4_7aqbh")
+
+[sub_resource type="Resource" id="Resource_lsfti"]
+script = ExtResource("10_vdgdn")
+
+[resource]
+script = ExtResource("9_874kc")
+targeting = SubResource("Resource_lsfti")
+id = &"signet_of_purity"
+profession = ExtResource("8_4htyg")
+title = "Signet of Purity"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_pkxot")
+cooldown_parameter = SubResource("Resource_iucgv")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_dba54")
+activation_requirement = SubResource("Resource_gwnr6")
+adrenaline_cost_parameter = SubResource("Resource_v8sck")
+visual = ExtResource("11_8e2kp")
+type_flags = 16
+effects = Array[ExtResource("6_pl7el")]([SubResource("Resource_bh4n5")])

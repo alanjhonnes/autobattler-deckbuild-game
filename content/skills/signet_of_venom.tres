@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="1_gykk8"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_fmuht"]
+[ext_resource type="Resource" path="res://content/statuses/poison.tres" id="3_q8r12"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="4_4ncmj"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="5_n1m1b"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="6_qh77q"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="7_5odj5"]
+[ext_resource type="Script" path="res://combat/effects/ailment_operation_effect.gd" id="8_852yp"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="9_x10qb"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="10_p7tmj"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="11_8a3ip"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_venom.tres" id="12_858m7"]
+
+[sub_resource type="Resource" id="Resource_sdhef"]
+script = ExtResource("2_fmuht")
+status = ExtResource("3_q8r12")
+
+[sub_resource type="Resource" id="Resource_n57pd"]
+script = ExtResource("4_4ncmj")
+query = SubResource("Resource_sdhef")
+field = 14
+
+[sub_resource type="Resource" id="Resource_cbnco"]
+script = ExtResource("1_gykk8")
+value = SubResource("Resource_n57pd")
+
+[sub_resource type="Resource" id="Resource_ojyc2"]
+script = ExtResource("5_n1m1b")
+
+[sub_resource type="Resource" id="Resource_2cdfw"]
+script = ExtResource("5_n1m1b")
+base = 0.5
+
+[sub_resource type="Resource" id="Resource_nc73m"]
+script = ExtResource("6_qh77q")
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
+add_per_step = -0.25
+integer = false
+
+[sub_resource type="Resource" id="Resource_m3gkh"]
+script = ExtResource("5_n1m1b")
+base = 20.0
+scaling = SubResource("Resource_nc73m")
+
+[sub_resource type="Resource" id="Resource_6ql6k"]
+script = ExtResource("8_852yp")
+ailment = ExtResource("3_q8r12")
+seconds = 3.0
+
+[sub_resource type="Resource" id="Resource_q2qan"]
+script = ExtResource("5_n1m1b")
+
+[sub_resource type="Resource" id="Resource_vkilo"]
+script = ExtResource("11_8a3ip")
+
+[resource]
+script = ExtResource("10_p7tmj")
+targeting = SubResource("Resource_vkilo")
+id = &"signet_of_venom"
+profession = ExtResource("9_x10qb")
+title = "Signet of Venom"
+timing = 1
+cast_time_parameter = SubResource("Resource_2cdfw")
+cooldown_parameter = SubResource("Resource_m3gkh")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_q2qan")
+activation_requirement = SubResource("Resource_cbnco")
+adrenaline_cost_parameter = SubResource("Resource_ojyc2")
+visual = ExtResource("12_858m7")
+type_flags = 16
+effects = Array[ExtResource("7_5odj5")]([SubResource("Resource_6ql6k")])

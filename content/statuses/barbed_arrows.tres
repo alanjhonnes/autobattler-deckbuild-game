@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_pguvu"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_mmi7q"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_w30ck"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_4helq"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="5_5jb7d"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="6_3owm8"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_b34jm"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_j7usj"]
+[ext_resource type="Resource" path="res://content/visuals/barbed_arrows.tres" id="9_d7dow"]
+
+[sub_resource type="Resource" id="Resource_4gh5l"]
+script = ExtResource("2_mmi7q")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_6mbs1"]
+script = ExtResource("2_mmi7q")
+base = 3.0
+
+[sub_resource type="Resource" id="Resource_5yq84"]
+script = ExtResource("2_mmi7q")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_q6jsv"]
+script = ExtResource("5_5jb7d")
+override_types = true
+status = ExtResource("6_3owm8")
+stack_count_parameter = SubResource("Resource_5yq84")
+potency_parameter = SubResource("Resource_6mbs1")
+duration_parameter = SubResource("Resource_4gh5l")
+
+[sub_resource type="Resource" id="Resource_2ee74"]
+script = ExtResource("3_w30ck")
+key = &"trigger_0"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("4_4helq")]([SubResource("Resource_q6jsv")])
+
+[resource]
+script = ExtResource("7_b34jm")
+visual = ExtResource("9_d7dow")
+id = &"barbed_arrows"
+title = "Barbed Arrows"
+description = "Weapon hits inflict Bleed for 3 damage per second for 4s."
+category = 1
+stacking = 1
+duration = 15.0
+prominent = true
+tint = Color(0.9764706, 0.5372549, 0.40392157, 1)
+icon = &"vial"
+report_expiry = true
+reactions = Array[ExtResource("3_w30ck")]([SubResource("Resource_2ee74")])

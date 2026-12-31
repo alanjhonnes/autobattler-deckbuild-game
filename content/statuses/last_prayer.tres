@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="route"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_fdcm7"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_5h43k"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_l0n0k"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="4_6dmwr"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="5_ukr5j"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="6_a88h3"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_k5xu5"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_q627f"]
+[ext_resource type="Resource" path="res://content/visuals/last_prayer.tres" id="9_v3vdm"]
+
+[sub_resource type="Resource" id="Resource_ugxjl"]
+script = ExtResource("3_l0n0k")
+weights = Dictionary[StringName, float]({
+&"Devotion": 1.0
+})
+add_per_step = 1.0
+
+[sub_resource type="Resource" id="Resource_68bgw"]
+script = ExtResource("2_5h43k")
+base = 15.0
+scaling = SubResource("Resource_ugxjl")
+
+[sub_resource type="Resource" id="Resource_2mwin"]
+script = ExtResource("2_5h43k")
+base = 35.0
+
+[sub_resource type="Resource" id="Resource_xjjeg"]
+script = ExtResource("6_a88h3")
+amount_parameter = SubResource("Resource_2mwin")
+
+[sub_resource type="Resource" id="MissingHP"]
+script = ExtResource("value")
+field = 2
+
+[sub_resource type="Resource" id="Wounded"]
+script = ExtResource("check")
+value = SubResource("MissingHP")
+
+[sub_resource type="Resource" id="Recipient"]
+script = ExtResource("route")
+selection = 5
+prefer_caster_on_tie = true
+condition = SubResource("Wounded")
+effects = Array[ExtResource("5_ukr5j")]([SubResource("Resource_xjjeg")])
+
+[sub_resource type="Resource" id="Resource_xe6xp"]
+script = ExtResource("4_6dmwr")
+self_end_only = true
+key = &"trigger_0"
+trigger = 9
+side = 2
+effects = Array[ExtResource("5_ukr5j")]([SubResource("Recipient")])
+
+[sub_resource type="Resource" id="Resource_c5yg1"]
+script = ExtResource("8_q627f")
+stat = 5
+value_parameter = SubResource("Resource_68bgw")
+value = 15.0
+
+[resource]
+script = ExtResource("7_k5xu5")
+stat_modifiers = Array[ExtResource("8_q627f")]([SubResource("Resource_c5yg1")])
+visual = ExtResource("9_v3vdm")
+id = &"last_prayer"
+title = "Last Prayer"
+description_template = "Gain {0} armor. When this ends, heal the most injured ally for 35 HP."
+description_values = Array[ExtResource("2_5h43k")]([SubResource("Resource_68bgw")])
+description = "Gain 15 armor. When this ends, heal the most injured ally for 35 HP."
+category = 1
+stacking = 1
+duration = 4.0
+prominent = true
+tint = Color(0.88235295, 0.83137256, 1, 1)
+icon = &"shield"
+report_expiry = true
+reactions = Array[ExtResource("4_6dmwr")]([SubResource("Resource_xe6xp")])

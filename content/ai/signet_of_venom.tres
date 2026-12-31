@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_l1uym"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_38f5b"]
+[ext_resource type="Resource" path="res://content/statuses/poison.tres" id="3_ounve"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="4_tstcc"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="5_44fia"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_p5qe8"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_venom.tres" id="7_2x1p8"]
+
+[sub_resource type="Resource" id="Resource_i0ikk"]
+script = ExtResource("2_38f5b")
+status = ExtResource("3_ounve")
+
+[sub_resource type="Resource" id="Resource_ddjmp"]
+script = ExtResource("4_tstcc")
+query = SubResource("Resource_i0ikk")
+minimum = 3
+
+[sub_resource type="Resource" id="Resource_e0iu8"]
+script = ExtResource("2_38f5b")
+status = ExtResource("3_ounve")
+
+[sub_resource type="Resource" id="Resource_skskn"]
+script = ExtResource("5_44fia")
+query = SubResource("Resource_e0iu8")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_67n7w"]
+script = ExtResource("5_44fia")
+
+[resource]
+script = ExtResource("6_p5qe8")
+skill = ExtResource("7_2x1p8")
+conditions = Array[ExtResource("1_l1uym")]([SubResource("Resource_ddjmp")])
+rankings = Array[ExtResource("5_44fia")]([SubResource("Resource_skskn"), SubResource("Resource_67n7w")])

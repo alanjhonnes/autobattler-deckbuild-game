@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="1_dqrxq"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_0bxl3"]
+[ext_resource type="Resource" path="res://content/vfx/impact/hold_the_line.tres" id="3_eycn5"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="4_bao7n"]
+[ext_resource type="Script" path="res://combat/view/vfx/shout_art.gd" id="5_tm0w6"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="6_3wuwn"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="7_qhtjr"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("5_tm0w6")
+symbol = &"rampart"
+key = &"rampart"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("6_3wuwn")
+seconds = 1.6
+components = Array[ExtResource("4_bao7n")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("7_qhtjr")
+motif = &"stand_together"
+tint = Color(1, 0.8392157, 0.53333336, 1)
+casting = ExtResource("1_dqrxq")
+impact = ExtResource("3_eycn5")
+persistent = SubResource("Active")
+icon = &"rampart"
+audio_family = &"heavy"

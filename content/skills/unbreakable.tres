@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_d1hw4"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_ck70b"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="3_qlrv2"]
+[ext_resource type="Resource" path="res://content/statuses/unbreakable.tres" id="4_mvor4"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="5_e55mu"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="6_c80ar"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="7_sy5x0"]
+[ext_resource type="Resource" path="res://content/visuals/unbreakable.tres" id="8_606mp"]
+
+[sub_resource type="Resource" id="Resource_2lstw"]
+script = ExtResource("1_d1hw4")
+
+[sub_resource type="Resource" id="Resource_n8hv2"]
+script = ExtResource("1_d1hw4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_ifwhp"]
+script = ExtResource("1_d1hw4")
+base = 14.0
+
+[sub_resource type="Resource" id="Resource_sos56"]
+script = ExtResource("1_d1hw4")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_rjjdi"]
+script = ExtResource("1_d1hw4")
+
+[sub_resource type="Resource" id="Resource_d3noc"]
+script = ExtResource("1_d1hw4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_t15mc"]
+script = ExtResource("3_qlrv2")
+status = ExtResource("4_mvor4")
+stack_count_parameter = SubResource("Resource_d3noc")
+potency_parameter = SubResource("Resource_rjjdi")
+duration_parameter = SubResource("Resource_sos56")
+
+[sub_resource type="Resource" id="Resource_0cvx7"]
+script = ExtResource("1_d1hw4")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_6bbtr"]
+script = ExtResource("7_sy5x0")
+pattern = 3
+
+[resource]
+script = ExtResource("6_c80ar")
+targeting = SubResource("Resource_6bbtr")
+id = &"unbreakable"
+profession = ExtResource("5_e55mu")
+title = "Unbreakable"
+targets_ally = true
+timing = 2
+cast_time_parameter = SubResource("Resource_n8hv2")
+cooldown_parameter = SubResource("Resource_ifwhp")
+energy_cost_parameter = SubResource("Resource_0cvx7")
+adrenaline_cost_parameter = SubResource("Resource_2lstw")
+visual = ExtResource("8_606mp")
+type_flags = 4096
+effects = Array[ExtResource("2_ck70b")]([SubResource("Resource_t15mc")])

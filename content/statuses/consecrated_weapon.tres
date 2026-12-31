@@ -1,5 +1,8 @@
 [gd_resource type="Resource" format=3]
 
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="route"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
 [ext_resource type="Resource" path="res://content/visuals/consecrated_weapon.tres" id="art"]
 [ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="r0"]
 [ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="r1"]
@@ -44,8 +47,22 @@ effects = Array[ExtResource("r2")]([SubResource("s1")])
 
 [sub_resource type="Resource" id="s3"]
 script = ExtResource("r4")
-lowest_ally = true
 amount_parameter = SubResource("Magnitude")
+
+[sub_resource type="Resource" id="MissingHP"]
+script = ExtResource("value")
+field = 2
+
+[sub_resource type="Resource" id="Wounded"]
+script = ExtResource("check")
+value = SubResource("MissingHP")
+
+[sub_resource type="Resource" id="Recipient"]
+script = ExtResource("route")
+selection = 5
+prefer_caster_on_tie = true
+condition = SubResource("Wounded")
+effects = Array[ExtResource("r2")]([SubResource("s3")])
 
 [sub_resource type="Resource" id="s4"]
 script = ExtResource("r3")
@@ -53,7 +70,7 @@ key = &"hit_0"
 trigger = 11
 recipient = 0
 required_tags = Array[StringName]([&"attack"])
-effects = Array[ExtResource("r2")]([SubResource("s3")])
+effects = Array[ExtResource("r2")]([SubResource("Recipient")])
 
 [resource]
 script = ExtResource("r5")

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/flame_weapon.tres" id="1_cv2wd"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_7v8lt"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="3_mq1qu"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="4_5i05u"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="5_t2xh5"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="6_d3ix2"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("4_5i05u")
+symbol = &"brand"
+key = &"brand"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("5_t2xh5")
+seconds = 1.6
+components = Array[ExtResource("3_mq1qu")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("6_d3ix2")
+motif = &"frost_weapon"
+tint = Color(0.4392157, 0.8745098, 1, 1)
+casting = ExtResource("1_cv2wd")
+impact = ExtResource("1_cv2wd")
+persistent = SubResource("Active")
+on_hit_feedback = true
+cast_audio = true
+icon = &"brand"
+audio_family = &"fire"

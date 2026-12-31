@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_brffr"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_pt51r"]
+[ext_resource type="Resource" path="res://content/vfx/impact/berserkers_fury.tres" id="3_tvv5x"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_8qlex"]
+
+[resource]
+script = ExtResource("4_8qlex")
+motif = &"bloodlust"
+tint = Color(0.9019608, 0.32941177, 0.39215687, 1)
+casting = ExtResource("1_brffr")
+impact = ExtResource("3_tvv5x")
+cast_audio = true
+audio_family = &"ward"

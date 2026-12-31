@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/signet_of_mercy.tres" id="1_0r0sr"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_17uto"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="3_wmmqp"]
+
+[resource]
+script = ExtResource("3_wmmqp")
+motif = &"signet_of_purity"
+tint = Color(0.44313726, 0.9098039, 0.85882354, 1)
+casting = ExtResource("1_0r0sr")
+impact = ExtResource("1_0r0sr")
+cast_audio = true
+icon = &"mercy"
+audio_family = &"heal"

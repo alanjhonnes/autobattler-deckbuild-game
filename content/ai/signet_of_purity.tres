@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_j8mui"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_7axbt"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="3_bh32j"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="4_rj21u"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="5_n3ml7"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_purity.tres" id="6_8fb1h"]
+
+[sub_resource type="Resource" id="Resource_6mpds"]
+script = ExtResource("2_7axbt")
+category = 2
+
+[sub_resource type="Resource" id="Resource_uico5"]
+script = ExtResource("3_bh32j")
+query = SubResource("Resource_6mpds")
+
+[sub_resource type="Resource" id="Resource_23uwr"]
+script = ExtResource("4_rj21u")
+kind = 1
+
+[sub_resource type="Resource" id="Resource_uoqy4"]
+script = ExtResource("2_7axbt")
+category = 2
+
+[sub_resource type="Resource" id="Resource_x8xxp"]
+script = ExtResource("4_rj21u")
+query = SubResource("Resource_uoqy4")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_ko1lr"]
+script = ExtResource("4_rj21u")
+
+[resource]
+script = ExtResource("5_n3ml7")
+skill = ExtResource("6_8fb1h")
+conditions = Array[ExtResource("1_j8mui")]([SubResource("Resource_uico5")])
+rankings = Array[ExtResource("4_rj21u")]([SubResource("Resource_23uwr"), SubResource("Resource_x8xxp"), SubResource("Resource_ko1lr")])

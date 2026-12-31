@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="1_gy8nd"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_4ce6c"]
+[ext_resource type="Resource" path="res://content/statuses/burn.tres" id="3_2eupp"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="4_xwye5"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="5_tsmxi"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="6_jyr42"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="7_xi7j3"]
+[ext_resource type="Script" path="res://combat/effects/ailment_operation_effect.gd" id="8_lut2q"]
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="9_bc43o"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="10_g0t1g"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="11_44fw0"]
+[ext_resource type="Resource" path="res://content/visuals/combustion.tres" id="12_wj2fy"]
+
+[sub_resource type="Resource" id="Resource_stn06"]
+script = ExtResource("2_4ce6c")
+status = ExtResource("3_2eupp")
+
+[sub_resource type="Resource" id="Resource_wmgrt"]
+script = ExtResource("4_xwye5")
+query = SubResource("Resource_stn06")
+field = 14
+
+[sub_resource type="Resource" id="Resource_db58s"]
+script = ExtResource("1_gy8nd")
+value = SubResource("Resource_wmgrt")
+
+[sub_resource type="Resource" id="Resource_4n60k"]
+script = ExtResource("5_tsmxi")
+
+[sub_resource type="Resource" id="Resource_itl5r"]
+script = ExtResource("5_tsmxi")
+base = 0.35
+
+[sub_resource type="Resource" id="Resource_f0nii"]
+script = ExtResource("6_jyr42")
+weights = Dictionary[StringName, float]({
+&"Fire Mastery": 1.0
+})
+add_per_step = -0.15
+integer = false
+
+[sub_resource type="Resource" id="Resource_bjc8c"]
+script = ExtResource("5_tsmxi")
+base = 8.0
+scaling = SubResource("Resource_f0nii")
+
+[sub_resource type="Resource" id="Resource_2skgs"]
+script = ExtResource("8_lut2q")
+operation = 2
+ailment = ExtResource("3_2eupp")
+seconds = 3.0
+
+[sub_resource type="Resource" id="Resource_qj1uh"]
+script = ExtResource("5_tsmxi")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_kh5mw"]
+script = ExtResource("11_44fw0")
+
+[resource]
+script = ExtResource("10_g0t1g")
+targeting = SubResource("Resource_kh5mw")
+id = &"combustion"
+profession = ExtResource("9_bc43o")
+title = "Combustion"
+timing = 1
+cast_time_parameter = SubResource("Resource_itl5r")
+cooldown_parameter = SubResource("Resource_bjc8c")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_qj1uh")
+activation_requirement = SubResource("Resource_db58s")
+adrenaline_cost_parameter = SubResource("Resource_4n60k")
+visual = ExtResource("12_wj2fy")
+type_flags = 2
+effects = Array[ExtResource("7_xi7j3")]([SubResource("Resource_2skgs")])

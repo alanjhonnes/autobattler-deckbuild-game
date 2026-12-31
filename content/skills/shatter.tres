@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_yeliw"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_hrnpw"]
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="3_33f22"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="4_rrkgn"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="5_dhl07"]
+[ext_resource type="Resource" path="res://content/statuses/freeze.tres" id="6_wimy8"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="7_h3qrc"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="8_riacq"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="9_gpdb4"]
+[ext_resource type="Script" path="res://combat/effects/consume_status_effect.gd" id="10_r1u3n"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="11_qvcry"]
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="12_nqa5t"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="13_qvaq7"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="14_rj4qs"]
+[ext_resource type="Resource" path="res://content/visuals/shatter.tres" id="15_w03bp"]
+
+[sub_resource type="Resource" id="Resource_xqb2y"]
+script = ExtResource("1_yeliw")
+
+[sub_resource type="Resource" id="Resource_0t8ft"]
+script = ExtResource("1_yeliw")
+base = 0.5
+
+[sub_resource type="Resource" id="Resource_72p12"]
+script = ExtResource("1_yeliw")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_2uen0"]
+script = ExtResource("5_dhl07")
+status = ExtResource("6_wimy8")
+count_limit = 4
+
+[sub_resource type="Resource" id="Resource_no5yk"]
+script = ExtResource("7_h3qrc")
+query = SubResource("Resource_2uen0")
+field = 14
+
+[sub_resource type="Resource" id="Resource_bn6ik"]
+script = ExtResource("4_rrkgn")
+value = SubResource("Resource_no5yk")
+coefficient = 20.0
+
+[sub_resource type="Resource" id="Resource_aqwis"]
+script = ExtResource("3_33f22")
+terms = Array[ExtResource("4_rrkgn")]([SubResource("Resource_bn6ik")])
+
+[sub_resource type="Resource" id="Resource_yovb3"]
+script = ExtResource("8_riacq")
+weights = Dictionary[StringName, float]({
+&"Channeling": 1.0
+})
+add_per_step = 2.0
+
+[sub_resource type="Resource" id="Resource_da1aw"]
+script = ExtResource("1_yeliw")
+base = 30.0
+scaling = SubResource("Resource_yovb3")
+formula = SubResource("Resource_aqwis")
+
+[sub_resource type="Resource" id="Resource_82yl8"]
+script = ExtResource("1_yeliw")
+
+[sub_resource type="Resource" id="Resource_qi54r"]
+script = ExtResource("9_gpdb4")
+amount_parameter = SubResource("Resource_da1aw")
+bonus_parameter = SubResource("Resource_82yl8")
+
+[sub_resource type="Resource" id="Resource_fuh6q"]
+script = ExtResource("10_r1u3n")
+query = SubResource("Resource_2uen0")
+count = 4
+minimum = 0
+
+[sub_resource type="Resource" id="Resource_h80ay"]
+script = ExtResource("11_qvcry")
+hit = SubResource("Resource_qi54r")
+on_hit = Array[ExtResource("2_hrnpw")]([SubResource("Resource_fuh6q")])
+
+[sub_resource type="Resource" id="Resource_qaeqy"]
+script = ExtResource("1_yeliw")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_lprxc"]
+script = ExtResource("14_rj4qs")
+
+[resource]
+script = ExtResource("13_qvaq7")
+targeting = SubResource("Resource_lprxc")
+id = &"shatter"
+profession = ExtResource("12_nqa5t")
+title = "Shatter"
+timing = 1
+cast_time_parameter = SubResource("Resource_0t8ft")
+cooldown_parameter = SubResource("Resource_72p12")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_qaeqy")
+adrenaline_cost_parameter = SubResource("Resource_xqb2y")
+visual = ExtResource("15_w03bp")
+type_flags = 2
+effects = Array[ExtResource("2_hrnpw")]([SubResource("Resource_h80ay")])

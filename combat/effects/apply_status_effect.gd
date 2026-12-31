@@ -71,8 +71,10 @@ func gameplay_tags() -> Array[StringName]:
 			tags.append_array(behavior.gameplay_tags())
 		# Delayed healing runs in a separate context without action modifiers.
 		for rule in status.reactions:
-			for payload in rule.effects:
-				if payload is HealEffect: tags.append(&"delayed_healing")
+			for payload in SkillDefinition.collect_effects(rule.effects):
+				if payload is HealEffect:
+					tags.append(&"delayed_healing")
+					return tags
 	return tags
 
 
@@ -122,7 +124,7 @@ func formula_text() -> String:
 func describe() -> String:
 	var seconds := lifetime() if lifetime() >= 0 else status.duration
 	var time := String.num(seconds,2).trim_suffix(".0")
-	if status.category == StatusDefinition.Category.BUFF and status.description and not strength():
+	if status.category in [StatusDefinition.Category.BUFF,StatusDefinition.Category.CURSE,StatusDefinition.Category.STANCE] and status.description and not status.description.contains("{potency}"):
 		return "%s for %ss. %s" % [status.title, time, status.description]
 	if status.stuns: return "Stun for %ss" % time + formula_text()
 	var label := status.title if (stack_count == 1 and not stack_count_parameter.scaling) or stack_count_parameter.formula else "%d × %s" % [stack_count,status.title]

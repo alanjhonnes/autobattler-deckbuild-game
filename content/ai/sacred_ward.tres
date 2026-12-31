@@ -1,6 +1,9 @@
 [gd_resource type="Resource" script_class="SkillRule" format=3 uid="uid://bvs2i5wlyusg0"]
 
-[ext_resource type="Script" uid="uid://dv0heq2fqti5y" path="res://combat/ai/missing_status_condition.gd" id="c0"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="query"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="c0"]
 [ext_resource type="Script" uid="uid://cr5d1826bcsh6" path="res://combat/ai/front_condition.gd" id="c1"]
 [ext_resource type="Script" uid="uid://bww36qsll0pbq" path="res://combat/ai/ai_condition.gd" id="ctype"]
 [ext_resource type="Script" uid="uid://cn6gilympi7cu" path="res://combat/ai/target_ranking.gd" id="ranking"]
@@ -8,9 +11,24 @@
 [ext_resource type="Resource" uid="uid://dl62uwbdg55le" path="res://content/skills/sacred_ward.tres" id="skill"]
 [ext_resource type="Resource" uid="uid://b8fqpo6v588tb" path="res://content/statuses/sacred_ward.tres" id="status"]
 
+[sub_resource type="Resource" id="Filter"]
+script = ExtResource("query")
+status = ExtResource("status")
+
+[sub_resource type="Resource" id="Count"]
+script = ExtResource("value")
+field = 14
+query = SubResource("Filter")
+
+[sub_resource type="Resource" id="Absent"]
+script = ExtResource("check")
+test = 4
+value = SubResource("Count")
+threshold = 0.0
+
 [sub_resource type="Resource" id="C0"]
 script = ExtResource("c0")
-status = ExtResource("status")
+condition = SubResource("Absent")
 
 [sub_resource type="Resource" id="C1"]
 script = ExtResource("c1")

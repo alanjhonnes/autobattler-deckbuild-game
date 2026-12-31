@@ -5,6 +5,9 @@ extends SkillEffect
 enum Selection { CASTER, ORIGINAL, CURRENT_ENEMY, ALL_ALLIES, ALL_ENEMIES, LOWEST_ALLY, OTHER_ENEMY }
 @export var selection := Selection.CASTER
 @export var exclude_original := false
+@export var prefer_caster_on_tie := false
+## Compute formula inputs on the original recipient before redirecting the payload.
+@export var snapshot_original := false
 @export var condition: CombatCondition
 @export var optional := false
 @export var effects: Array[SkillEffect] = []
@@ -34,7 +37,10 @@ func recipients(actor: CombatantState, original: CombatantState) -> Array[Combat
 				break
 		if not eligible: continue
 		if selection == Selection.LOWEST_ALLY and result:
-			if unit.health_ratio() < result[0].health_ratio(): result[0] = unit
+			var ratio := unit.health_ratio()
+			var best := result[0].health_ratio()
+			if ratio < best or (prefer_caster_on_tie and unit == actor and ratio == best):
+				result[0] = unit
 		else: result.append(unit)
 		if selection == Selection.OTHER_ENEMY: break
 	return result
@@ -49,6 +55,9 @@ func resolve(ctx: EffectContext) -> void:
 		if unit.health <= 0: continue
 		var child := ctx.linked(ctx.trigger_result)
 		child.original_target = original
+		if snapshot_original:
+			child._target = original
+			child.snapshot_effects(effects)
 		child._target = unit
 		child.last_hit = ctx.last_hit
 		child.damage = ctx.damage
@@ -76,10 +85,16 @@ func describe_for(attack: float) -> String:
 	return preview_text(attack,null)
 
 func preview_text(attack: float, modifiers: ActionExecutionModifiers) -> String:
+	return target_label() + " · " + _payload_text(attack,modifiers)
+
+func target_label() -> String:
 	var label: String = Selection.keys()[selection].capitalize()
 	if exclude_original: label += " except original"
 	if condition: label += " if " + condition.describe()
-	var parts := PackedStringArray([label])
+	return label
+
+func _payload_text(attack: float, modifiers: ActionExecutionModifiers) -> String:
+	var parts := PackedStringArray()
 	for effect in effects:
 		parts.append(effect.preview_text(attack,modifiers) if modifiers else effect.describe_for(attack))
 	return " · ".join(parts)

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_kfawp"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="2_gfdro"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_2gkcu"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="4_j5y8b"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="5_alemf"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_lokgg"]
+[ext_resource type="Resource" path="res://content/skills/spread_out.tres" id="7_j7hxp"]
+
+[sub_resource type="Resource" id="Resource_rbw1h"]
+script = ExtResource("3_2gkcu")
+field = 3
+
+[sub_resource type="Resource" id="Resource_v04is"]
+script = ExtResource("2_gfdro")
+test = 2
+value = SubResource("Resource_rbw1h")
+threshold = 0.85
+
+[sub_resource type="Resource" id="Resource_im5sn"]
+script = ExtResource("4_j5y8b")
+condition = SubResource("Resource_v04is")
+
+[sub_resource type="Resource" id="Resource_5peyd"]
+script = ExtResource("5_alemf")
+
+[resource]
+script = ExtResource("6_lokgg")
+skill = ExtResource("7_j7hxp")
+conditions = Array[ExtResource("1_kfawp")]([SubResource("Resource_im5sn")])
+rankings = Array[ExtResource("5_alemf")]([SubResource("Resource_5peyd")])

@@ -16,7 +16,6 @@ var amount: int:
 
 enum HealBasis { FLAT, HIT_DAMAGE_PERCENT, ENERGY_PERCENT_FROM_STATUS }
 @export var basis := HealBasis.FLAT
-@export var lowest_ally := false
 @export var bonus_condition: CombatCondition
 @export var bonus_multiplier := 1.0
 
@@ -35,20 +34,11 @@ func resolve(context: EffectContext) -> void:
 			if context.action and context.trigger_status:
 				context.heal(context.action.energy_paid * context.trigger_status.potency / 100.0)
 		_:
-			var recipient := context
-			if lowest_ally:
-				var lowest := context.actor()
-				for id in context.battle.living(lowest.hostile):
-					var ally := context.battle.unit(id)
-					if ally.health_ratio() < lowest.health_ratio(): lowest = ally
-				if lowest.health >= lowest.max_health: return
-				recipient = context.linked(context.trigger_result)
-				recipient._target = lowest
-			var value := amount_parameter.evaluate(recipient)
-			var boosted := bonus_condition != null and bonus_condition.matches(recipient.actor(),recipient.target(),recipient)
+			var value := amount_parameter.evaluate(context)
+			var boosted := bonus_condition != null and bonus_condition.matches(context.actor(),context.target(),context)
 			if boosted: value *= bonus_multiplier
-			recipient.heal(value,null,amount_formula != null)
-			if boosted and recipient.last_health_event: recipient.last_health_event.boosted_heal = true
+			context.heal(value,null,amount_formula != null)
+			if boosted and context.last_health_event: context.last_health_event.boosted_heal = true
 
 
 func scalable_values() -> Array[Value]:
@@ -58,7 +48,7 @@ func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if amount_formula and basis != HealBasis.FLAT: errors.append("Formula requires flat heal basis")
 	if bonus_condition and not bonus_condition.valid(): errors.append("Invalid healing condition")
-	if (bonus_condition or lowest_ally) and basis != HealBasis.FLAT: errors.append("Targeted bonuses require flat healing")
+	if bonus_condition and basis != HealBasis.FLAT: errors.append("Targeted bonuses require flat healing")
 	if not is_finite(bonus_multiplier) or bonus_multiplier < 0: errors.append("Invalid heal multiplier")
 	if amount < 0: errors.append("invalid heal parameter")
 	return errors
@@ -69,7 +59,7 @@ func referenced_statuses() -> Array[StatusDefinition]:
 	return []
 
 func _detail() -> String:
-	var text := " to the most injured ally" if lowest_ally else ""
+	var text := ""
 	if bonus_condition: text += " (x%s when %s)" % [bonus_multiplier,bonus_condition.describe()]
 	return text
 

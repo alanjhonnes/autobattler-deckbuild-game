@@ -4,10 +4,39 @@
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r2"]
 
-[ext_resource type="Script" path="res://combat/ai/party_need.gd" id="need"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="query"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="need"]
+
+[sub_resource type="Resource" id="Filter"]
+script = ExtResource("query")
+category = 3
+
+[sub_resource type="Resource" id="Count"]
+script = ExtResource("value")
+field = 14
+query = SubResource("Filter")
+
+[sub_resource type="Resource" id="Present"]
+script = ExtResource("check")
+value = SubResource("Count")
+
+[sub_resource type="Resource" id="Ratio"]
+script = ExtResource("value")
+field = 3
+
+[sub_resource type="Resource" id="Injured"]
+script = ExtResource("check")
+value = SubResource("Ratio")
+test = 2
+threshold = 0.6
 
 [sub_resource type="Resource" id="Need"]
 script = ExtResource("need")
+minimum = 2
+condition = SubResource("Injured")
+any_match = SubResource("Present")
 
 [resource]
 script = ExtResource("r2")

@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_mkxd2"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_elh0w"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_k1oxo"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="4_1vvq6"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="5_ekm8r"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="6_3c0r6"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="7_5mtgl"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="8_8tc6y"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="9_oihqy"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="10_cfgo0"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="11_j38v2"]
+[ext_resource type="Resource" path="res://content/visuals/serrated_edge.tres" id="12_vl3n2"]
+
+[sub_resource type="Resource" id="Resource_gi0v1"]
+script = ExtResource("5_ekm8r")
+status = ExtResource("6_3c0r6")
+
+[sub_resource type="Resource" id="Resource_01okb"]
+script = ExtResource("7_5mtgl")
+query = SubResource("Resource_gi0v1")
+field = 14
+
+[sub_resource type="Resource" id="Resource_q2kvy"]
+script = ExtResource("4_1vvq6")
+value = SubResource("Resource_01okb")
+
+[sub_resource type="Resource" id="Resource_proa8"]
+script = ExtResource("2_elh0w")
+base = 3.0
+
+[sub_resource type="Resource" id="Resource_aihik"]
+script = ExtResource("2_elh0w")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_g6hv0"]
+script = ExtResource("2_elh0w")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_eb1ee"]
+script = ExtResource("9_oihqy")
+override_types = true
+status = ExtResource("6_3c0r6")
+stack_count_parameter = SubResource("Resource_g6hv0")
+potency_parameter = SubResource("Resource_aihik")
+duration_parameter = SubResource("Resource_proa8")
+
+[sub_resource type="Resource" id="Resource_yo6h8"]
+script = ExtResource("3_k1oxo")
+condition = SubResource("Resource_q2kvy")
+key = &"trigger_0"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("8_8tc6y")]([SubResource("Resource_eb1ee")])
+
+[resource]
+script = ExtResource("10_cfgo0")
+visual = ExtResource("12_vl3n2")
+id = &"serrated_edge"
+title = "Serrated Edge"
+description = "Weapon hits on Bleeding enemies add a 3s Bleed for 6 damage per second."
+category = 1
+stacking = 1
+duration = 15.0
+prominent = true
+tint = Color(0.8745098, 0.34117648, 0.38039216, 1)
+icon = &"hone"
+report_expiry = true
+reactions = Array[ExtResource("3_k1oxo")]([SubResource("Resource_yo6h8")])

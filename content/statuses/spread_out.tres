@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_17sxm"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_64jsc"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_y6noh"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="4_w35vu"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="5_6ul3r"]
+[ext_resource type="Resource" path="res://content/visuals/spread_out.tres" id="6_ffmfw"]
+
+[resource]
+script = ExtResource("4_w35vu")
+visual = ExtResource("6_ffmfw")
+id = &"spread_out"
+title = "Spread Out!"
+description = "Gain 25% weapon attack block chance."
+category = 1
+stacking = 1
+duration = 4.0
+prominent = true
+tint = Color(0.5137255, 0.8352941, 0.6156863, 1)
+icon = &"rampart"
+report_expiry = true
+modifiers = Dictionary[int, float]({
+12: 0.25
+})

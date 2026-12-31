@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_mv78l"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_ulis4"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_n4l5r"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_1fksp"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="5_ftjak"]
+[ext_resource type="Resource" path="res://content/statuses/freeze.tres" id="6_xnx76"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_x666w"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_eyij4"]
+[ext_resource type="Resource" path="res://content/visuals/frost_weapon.tres" id="9_a8k54"]
+
+[sub_resource type="Resource" id="Resource_q07c4"]
+script = ExtResource("2_ulis4")
+base = 2.0
+
+[sub_resource type="Resource" id="Resource_0rwb7"]
+script = ExtResource("2_ulis4")
+
+[sub_resource type="Resource" id="Resource_n6uvc"]
+script = ExtResource("2_ulis4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_4l7cv"]
+script = ExtResource("5_ftjak")
+override_types = true
+status = ExtResource("6_xnx76")
+stack_count_parameter = SubResource("Resource_n6uvc")
+potency_parameter = SubResource("Resource_0rwb7")
+duration_parameter = SubResource("Resource_q07c4")
+
+[sub_resource type="Resource" id="Resource_wmfyf"]
+script = ExtResource("3_n4l5r")
+key = &"trigger_0"
+trigger = 11
+recipient = 2
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("4_1fksp")]([SubResource("Resource_4l7cv")])
+
+[resource]
+script = ExtResource("7_x666w")
+visual = ExtResource("9_a8k54")
+id = &"frost_weapon"
+title = "Frost Weapon"
+description = "Weapon hits inflict Freeze for 2s."
+category = 1
+stacking = 1
+duration = 15.0
+prominent = true
+tint = Color(0.4392157, 0.8745098, 1, 1)
+icon = &"brand"
+report_expiry = true
+reactions = Array[ExtResource("3_n4l5r")]([SubResource("Resource_wmfyf")])

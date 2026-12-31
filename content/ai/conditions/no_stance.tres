@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CombatConditionAdapter" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="adapter"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="query"]
+
+[sub_resource type="Resource" id="Stances"]
+script = ExtResource("query")
+category = 4
+
+[sub_resource type="Resource" id="Count"]
+script = ExtResource("value")
+field = 14
+caster = true
+query = SubResource("Stances")
+
+[sub_resource type="Resource" id="Absent"]
+script = ExtResource("check")
+test = 4
+value = SubResource("Count")
+threshold = 0.0
+
+[resource]
+script = ExtResource("adapter")
+condition = SubResource("Absent")

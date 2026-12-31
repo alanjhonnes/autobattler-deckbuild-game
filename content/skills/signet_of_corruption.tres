@@ -1,0 +1,132 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="1_xhi5a"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_i12nv"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_q3ogw"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="4_f7okw"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="5_mdljm"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="6_onn88"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="7_k7lx2"]
+[ext_resource type="Resource" path="res://content/statuses/poison.tres" id="8_7oyiw"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="9_25u0k"]
+[ext_resource type="Resource" path="res://content/statuses/burn.tres" id="10_sbv4i"]
+[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="11_8hs5k"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="12_5eif8"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="13_yto6u"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_corruption.tres" id="14_562kr"]
+
+[sub_resource type="Resource" id="Resource_g01ji"]
+script = ExtResource("2_i12nv")
+category = 3
+
+[sub_resource type="Resource" id="Resource_mbegl"]
+script = ExtResource("3_q3ogw")
+query = SubResource("Resource_g01ji")
+field = 14
+
+[sub_resource type="Resource" id="Resource_f20jx"]
+script = ExtResource("1_xhi5a")
+value = SubResource("Resource_mbegl")
+
+[sub_resource type="Resource" id="Resource_eb7h4"]
+script = ExtResource("4_f7okw")
+
+[sub_resource type="Resource" id="Resource_d0ij5"]
+script = ExtResource("4_f7okw")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_lmri0"]
+script = ExtResource("5_mdljm")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+add_per_step = -0.4
+integer = false
+
+[sub_resource type="Resource" id="Resource_ctwqs"]
+script = ExtResource("4_f7okw")
+base = 25.0
+scaling = SubResource("Resource_lmri0")
+
+[sub_resource type="Resource" id="Resource_7ncrh"]
+script = ExtResource("4_f7okw")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_g32m5"]
+script = ExtResource("4_f7okw")
+base = 3.0
+
+[sub_resource type="Resource" id="Resource_3gwur"]
+script = ExtResource("4_f7okw")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_367sf"]
+script = ExtResource("7_k7lx2")
+override_types = true
+status = ExtResource("8_7oyiw")
+stack_count_parameter = SubResource("Resource_3gwur")
+potency_parameter = SubResource("Resource_g32m5")
+duration_parameter = SubResource("Resource_7ncrh")
+
+[sub_resource type="Resource" id="Resource_1q8xq"]
+script = ExtResource("4_f7okw")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_75unh"]
+script = ExtResource("4_f7okw")
+base = 3.0
+
+[sub_resource type="Resource" id="Resource_c2wv1"]
+script = ExtResource("4_f7okw")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_753s8"]
+script = ExtResource("7_k7lx2")
+override_types = true
+status = ExtResource("9_25u0k")
+stack_count_parameter = SubResource("Resource_c2wv1")
+potency_parameter = SubResource("Resource_75unh")
+duration_parameter = SubResource("Resource_1q8xq")
+
+[sub_resource type="Resource" id="Resource_jtq6q"]
+script = ExtResource("4_f7okw")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_cqf6k"]
+script = ExtResource("4_f7okw")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_ljkmx"]
+script = ExtResource("4_f7okw")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_u3y3m"]
+script = ExtResource("7_k7lx2")
+override_types = true
+status = ExtResource("10_sbv4i")
+stack_count_parameter = SubResource("Resource_ljkmx")
+potency_parameter = SubResource("Resource_cqf6k")
+duration_parameter = SubResource("Resource_jtq6q")
+
+[sub_resource type="Resource" id="Resource_nlojg"]
+script = ExtResource("4_f7okw")
+
+[sub_resource type="Resource" id="Resource_svu0c"]
+script = ExtResource("13_yto6u")
+
+[resource]
+script = ExtResource("12_5eif8")
+targeting = SubResource("Resource_svu0c")
+id = &"signet_of_corruption"
+profession = ExtResource("11_8hs5k")
+title = "Signet of Corruption"
+timing = 1
+cast_time_parameter = SubResource("Resource_d0ij5")
+cooldown_parameter = SubResource("Resource_ctwqs")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_nlojg")
+activation_requirement = SubResource("Resource_f20jx")
+adrenaline_cost_parameter = SubResource("Resource_eb7h4")
+visual = ExtResource("14_562kr")
+type_flags = 16
+effects = Array[ExtResource("6_onn88")]([SubResource("Resource_367sf"), SubResource("Resource_753s8"), SubResource("Resource_u3y3m")])

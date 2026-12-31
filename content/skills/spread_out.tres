@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_w4dv7"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_fv3ak"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_vhkum"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_j125u"]
+[ext_resource type="Resource" path="res://content/statuses/spread_out.tres" id="5_utd2w"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="6_sqnd3"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_u712t"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_i5441"]
+[ext_resource type="Resource" path="res://content/visuals/spread_out.tres" id="9_22x85"]
+
+[sub_resource type="Resource" id="Resource_6txvg"]
+script = ExtResource("1_w4dv7")
+
+[sub_resource type="Resource" id="Resource_2en2a"]
+script = ExtResource("1_w4dv7")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_b41ai"]
+script = ExtResource("1_w4dv7")
+base = 15.0
+
+[sub_resource type="Resource" id="Resource_yiu66"]
+script = ExtResource("3_vhkum")
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
+add_per_step = 0.1
+integer = false
+
+[sub_resource type="Resource" id="Resource_2jq6f"]
+script = ExtResource("1_w4dv7")
+base = -1.0
+scaling = SubResource("Resource_yiu66")
+
+[sub_resource type="Resource" id="Resource_lesng"]
+script = ExtResource("1_w4dv7")
+
+[sub_resource type="Resource" id="Resource_5t8yg"]
+script = ExtResource("1_w4dv7")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_444sx"]
+script = ExtResource("4_j125u")
+status = ExtResource("5_utd2w")
+stack_count_parameter = SubResource("Resource_5t8yg")
+potency_parameter = SubResource("Resource_lesng")
+duration_parameter = SubResource("Resource_2jq6f")
+
+[sub_resource type="Resource" id="Resource_t7gs0"]
+script = ExtResource("1_w4dv7")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_dhu4j"]
+script = ExtResource("8_i5441")
+pattern = 2
+
+[resource]
+script = ExtResource("7_u712t")
+targeting = SubResource("Resource_dhu4j")
+id = &"spread_out"
+profession = ExtResource("6_sqnd3")
+title = "Spread Out!"
+targets_ally = true
+timing = 2
+cast_time_parameter = SubResource("Resource_2en2a")
+cooldown_parameter = SubResource("Resource_b41ai")
+energy_cost_parameter = SubResource("Resource_t7gs0")
+adrenaline_cost_parameter = SubResource("Resource_6txvg")
+visual = ExtResource("9_22x85")
+type_flags = 8
+effects = Array[ExtResource("2_fv3ak")]([SubResource("Resource_444sx")])

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_kisip"]
+[ext_resource type="Script" path="res://combat/ai/intercept_hit.gd" id="2_xe33g"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="3_ky0m7"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="4_d8n0c"]
+[ext_resource type="Resource" path="res://content/skills/reversal_of_fortune.tres" id="5_dt750"]
+
+[sub_resource type="Resource" id="Resource_wcg88"]
+script = ExtResource("2_xe33g")
+
+[sub_resource type="Resource" id="Resource_nnkey"]
+script = ExtResource("3_ky0m7")
+kind = 1
+
+[sub_resource type="Resource" id="Resource_axebj"]
+script = ExtResource("3_ky0m7")
+
+[resource]
+script = ExtResource("4_d8n0c")
+skill = ExtResource("5_dt750")
+conditions = Array[ExtResource("1_kisip")]([SubResource("Resource_wcg88")])
+rankings = Array[ExtResource("3_ky0m7")]([SubResource("Resource_nnkey"), SubResource("Resource_axebj")])

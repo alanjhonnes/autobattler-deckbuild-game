@@ -375,6 +375,38 @@ Use the attribute in the preceding table. Add the listed gain per rank and round
 | Sigil of Torment | +3.75 points | +150% Curse duration |
 | Vampiric Weapon | +0.25 life stolen | 10 HP per hit |
 
+#### Playable combinations and automatic use
+
+These 25 skills are available in practice and the collectible pool. Starter bars and starting knowledge are unchanged. The following figures document the current **prototype tuning** for playtesting. Costs are energy and cooldowns are seconds at rank zero. The automatic thresholds are preferences for the AI. Manual commands still respect the underlying target and resource requirements.
+
+| Profession | Skill | Cost / cooldown | Rank-zero effect | Automatic use |
+|---|---|---|---|---|
+| Warrior | Final Thrust | 5 / 7 | Deal 180% weapon damage. Spend your active Stance on resolution for another 140%, even if the attack then misses. | Aim to land during the final 2s of a Stance. |
+| Warrior | Bloodlust | 5 / 18 | For 6s, weapon hits against Bleeding foes restore 8 HP. | No Stance, HP at most 90% and a Bleeding enemy. |
+| Warrior | On My Mark! | 4 / 12 | Apply 2 Mark stacks to one enemy and give each ally 1 adrenaline. | Target fewer than 2 Marks. |
+| Warrior | Serrated Edge | 5 / 20 | For 15s, weapon hits against Bleeding foes add Bleed for 6/s for 3s. | Physical slot open and an enemy Bleeding. |
+| Warrior | Unbreakable | 4 / 14 | Gain 40 armor for 4s or until an equipped Attack resolves. | HP at most 60%. |
+| Ranger | Pinning Shot | 5 / 6 | Hit for 120% weapon damage. If Marked, add 2 Freeze stacks for 4s. | Prefer more Marks. At least one must last until impact. |
+| Ranger | Spread Out! | 5 / 15 | Allies gain 25% weapon attack block for 4s. | An ally at or below 85% HP. |
+| Ranger | Barbed Arrows | 7 / 22 | For 15s, weapon hits inflict Bleed for 3/s for 4s. | Physical slot open. |
+| Ranger | Signet of Venom | 0 / 20 | Extend every Poison stack by 3s. | At least 3 stacks at resolution. |
+| Cleric | Reversal of Fortune | 6 / 10 | Block the next direct hit within 5s. Heal 30 HP when the effect ends. | Incoming hit during the protection window or HP at most 80%. Prefer lower HP. |
+| Cleric | Signet of Purity | 0 / 20 | Remove up to 3 ailment stacks and heal 10 HP per stack. | Prefer more removable stacks, then lower HP. |
+| Cleric | Last Prayer | 4 / 12 | Gain 15 armor for 4s. Heal the most injured ally for 35 HP when it ends. | An ally at or below 75% HP. |
+| Cleric | Renewing Light | 7 / 12 | Heal 8 HP/s for 8s, then restore 5 energy. | Lowest HP ally at or below 75%. |
+| Paladin | Judgment | 6 / 7 | Hit for 160% weapon damage plus 40% for each of up to 3 Enchantments on the caster. | At least 2 Enchantments at impact. |
+| Paladin | Stand Together! | 5 / 14 | Enchanted allies gain 25 armor for 5s. | At least one enchanted ally. |
+| Paladin | Signet of Conviction | 0 / 20 | Heal 20 HP per distinct beneficial type, up to 80 HP. | HP at most 70% and a beneficial type at resolution. |
+| Sorcerer | Shatter | 7 / 7 | Hit for 30 plus 20 per Freeze stack and spend up to 4 on a landed hit. | At least 2 stacks at impact. |
+| Sorcerer | Combustion | 6 / 8 | Detonate all Burn stacks for their pending damage. | At least 40 pending damage or enough to kill. |
+| Sorcerer | Frost Weapon | 10 / 22 | For 15s, weapon hits inflict Freeze for 2s. | Prefer faster weapons with an open Imbuement slot. |
+| Sorcerer | Arcane Discharge | 4 / 12 | Gain 20 armor for 4s. Deal 25 indirect damage to the current enemy when it ends. | HP at most 80%. |
+| Sorcerer | Seal of Winter | 18 / 32 | Hit all enemies for 45 and apply 3 Freeze stacks for 5s on hit. | At least 2 living enemies. |
+| Warlock | Spiteful Spirit | 7 / 12 | For 8s the victim takes 12 damage per completed Attack, including basic attacks. | Prefer faster weapons and avoid refreshing. |
+| Warlock | Doom | 9 / 16 | Deal 90 damage when the 8s Curse ends, including early removal. | Target at least 50 HP and avoid refreshing. |
+| Warlock | Devour Hexes | 6 / 10 | Consume up to 3 distinct Curses, newest first. Heal 10 HP and deal 30 damage per Curse. | Prefer more distinct Curses, at least 2 at resolution. |
+| Warlock | Signet of Corruption | 0 / 25 | Apply one Poison, Bleed and Burn to a Cursed enemy for 5s, dealing 3, 3 and 4 damage/s respectively. | Prefer the longest remaining Curse that survives the cast. |
+
 ## Skill activation and resources
 
 Use the real-time action lifecycle and skill resource model from `skill-node-roguelike-rpg`. [Reference combat design](../../skill-node-roguelike-rpg/docs/GAME_DESIGN.md)

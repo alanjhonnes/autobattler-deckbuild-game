@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_6v0cj"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_njdno"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_fuduv"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="4_uqnoj"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="5_l083f"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="6_fwhth"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_xqpkf"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_srdl7"]
+[ext_resource type="Resource" path="res://content/visuals/doom.tres" id="9_1eo12"]
+
+[sub_resource type="Resource" id="Resource_mkqum"]
+script = ExtResource("3_fuduv")
+weights = Dictionary[StringName, float]({
+&"Hexes": 1.0
+})
+add_per_step = 4.0
+
+[sub_resource type="Resource" id="Resource_4hspo"]
+script = ExtResource("2_njdno")
+base = 90.0
+scaling = SubResource("Resource_mkqum")
+
+[sub_resource type="Resource" id="Resource_ylh12"]
+script = ExtResource("6_fwhth")
+amount_parameter = SubResource("Resource_4hspo")
+
+[sub_resource type="Resource" id="Resource_txmyw"]
+script = ExtResource("4_uqnoj")
+self_end_only = true
+key = &"trigger_0"
+trigger = 9
+side = 2
+source = 3
+effects = Array[ExtResource("5_l083f")]([SubResource("Resource_ylh12")])
+
+[resource]
+script = ExtResource("7_xqpkf")
+visual = ExtResource("9_1eo12")
+id = &"doom"
+title = "Doom"
+description_template = "When this Curse ends, including early removal, the victim takes {0} damage."
+description_values = Array[ExtResource("2_njdno")]([SubResource("Resource_4hspo")])
+description = "When this Curse ends, including early removal, the victim takes 90 damage."
+category = 3
+stacking = 1
+duration = 8.0
+prominent = true
+tint = Color(0.9843137, 0.32941177, 0.4862745, 1)
+icon = &"hex"
+report_expiry = true
+reactions = Array[ExtResource("4_uqnoj")]([SubResource("Resource_txmyw")])

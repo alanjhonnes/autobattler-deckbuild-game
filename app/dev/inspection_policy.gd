@@ -39,10 +39,8 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 				continue
 			var reason := ActionRules.rejection(actor,slot,target)
 			if not reason:
-				for condition in rule.conditions:
-					if not condition.matches(actor,target,state):
-						reason = "Unmet rule · " + condition.describe()
-						break
+				var unmet := rule.unmet_condition(actor,target,state,slot)
+				if unmet: reason = "Unmet rule · " + unmet.describe()
 			if not reason:
 				eligible.append(target.id)
 			elif target.health and reason not in reasons:
@@ -85,6 +83,8 @@ func _snapshot(actor: CombatantState, state: BattleState, choice: Choice) -> Dic
 				ranking.append("lowest HP %")
 			elif metric.kind in [TargetRanking.Kind.HIGHEST_QUERY,TargetRanking.Kind.LOWEST_QUERY]:
 				ranking.append(metric.query_label())
+			elif metric.kind == TargetRanking.Kind.FASTEST_WEAPON:
+				ranking.append("fastest weapon")
 			elif not actor.hostile and not skill.targets_ally:
 				ranking.append("party focus")
 		ranking.append("slot order")

@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_o1jb4"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_ni385"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="3_4n8pj"]
+[ext_resource type="Resource" path="res://content/statuses/doom.tres" id="4_oo6wd"]
+[ext_resource type="Resource" path="res://content/professions/warlock.tres" id="5_ogkt4"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="6_ctxli"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="7_h60cq"]
+[ext_resource type="Resource" path="res://content/visuals/doom.tres" id="8_w0ihl"]
+
+[sub_resource type="Resource" id="Resource_bmtro"]
+script = ExtResource("1_o1jb4")
+
+[sub_resource type="Resource" id="Resource_xow2j"]
+script = ExtResource("1_o1jb4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_6kraa"]
+script = ExtResource("1_o1jb4")
+base = 16.0
+
+[sub_resource type="Resource" id="Resource_ajul5"]
+script = ExtResource("1_o1jb4")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_qpqfl"]
+script = ExtResource("1_o1jb4")
+
+[sub_resource type="Resource" id="Resource_qwe6t"]
+script = ExtResource("1_o1jb4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_rh8w5"]
+script = ExtResource("3_4n8pj")
+status = ExtResource("4_oo6wd")
+stack_count_parameter = SubResource("Resource_qwe6t")
+potency_parameter = SubResource("Resource_qpqfl")
+duration_parameter = SubResource("Resource_ajul5")
+
+[sub_resource type="Resource" id="Resource_v5tro"]
+script = ExtResource("1_o1jb4")
+base = 9.0
+
+[sub_resource type="Resource" id="Resource_6ghc0"]
+script = ExtResource("7_h60cq")
+
+[resource]
+script = ExtResource("6_ctxli")
+targeting = SubResource("Resource_6ghc0")
+id = &"doom"
+profession = ExtResource("5_ogkt4")
+title = "Doom"
+timing = 1
+cast_time_parameter = SubResource("Resource_xow2j")
+cooldown_parameter = SubResource("Resource_6kraa")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_v5tro")
+adrenaline_cost_parameter = SubResource("Resource_bmtro")
+visual = ExtResource("8_w0ihl")
+type_flags = 258
+effects = Array[ExtResource("2_ni385")]([SubResource("Resource_rh8w5")])

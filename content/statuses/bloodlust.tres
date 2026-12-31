@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_mykgv"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_nf2y7"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_6mbi3"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="4_oqx0r"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="5_yjo74"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="6_4efqf"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="7_x7soi"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="8_cvpgw"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="9_2is4v"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="10_ahyow"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="11_wfspb"]
+[ext_resource type="Resource" path="res://content/visuals/bloodlust.tres" id="12_33ga0"]
+
+[sub_resource type="Resource" id="Resource_o126h"]
+script = ExtResource("5_yjo74")
+status = ExtResource("6_4efqf")
+
+[sub_resource type="Resource" id="Resource_73uqe"]
+script = ExtResource("7_x7soi")
+query = SubResource("Resource_o126h")
+field = 14
+
+[sub_resource type="Resource" id="Resource_lgc3o"]
+script = ExtResource("4_oqx0r")
+value = SubResource("Resource_73uqe")
+
+[sub_resource type="Resource" id="Resource_0fvma"]
+script = ExtResource("2_nf2y7")
+base = 8.0
+
+[sub_resource type="Resource" id="Resource_8ye6k"]
+script = ExtResource("9_2is4v")
+amount_parameter = SubResource("Resource_0fvma")
+
+[sub_resource type="Resource" id="Resource_nqj7x"]
+script = ExtResource("3_6mbi3")
+condition = SubResource("Resource_lgc3o")
+key = &"trigger_0"
+trigger = 11
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("8_cvpgw")]([SubResource("Resource_8ye6k")])
+
+[resource]
+script = ExtResource("10_ahyow")
+visual = ExtResource("12_33ga0")
+id = &"bloodlust"
+title = "Bloodlust"
+description = "Weapon hits against Bleeding enemies restore 8 HP."
+category = 4
+stacking = 1
+duration = 6.0
+prominent = true
+tint = Color(0.9019608, 0.32941177, 0.39215687, 1)
+icon = &"sword"
+report_expiry = true
+reactions = Array[ExtResource("3_6mbi3")]([SubResource("Resource_nqj7x")])

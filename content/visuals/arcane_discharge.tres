@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_njqsl"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_nynfh"]
+[ext_resource type="Resource" path="res://content/vfx/impact/arcane_barrier.tres" id="3_2dqru"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_hmkt7"]
+
+[resource]
+script = ExtResource("4_hmkt7")
+motif = &"arcane_discharge"
+tint = Color(0.67058825, 0.6039216, 1, 1)
+power = 1.15
+casting = ExtResource("1_njqsl")
+impact = ExtResource("3_2dqru")
+cast_audio = true
+icon = &"barrier"
+audio_family = &"ward"

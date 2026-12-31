@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_pm365"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_e5fd0"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_rd640"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_yy1b3"]
+[ext_resource type="Resource" path="res://content/statuses/bloodlust.tres" id="5_sft3y"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="6_sx08d"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_grvn7"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_bwwrf"]
+[ext_resource type="Resource" path="res://content/visuals/bloodlust.tres" id="9_7u4bu"]
+
+[sub_resource type="Resource" id="Resource_yocun"]
+script = ExtResource("1_pm365")
+
+[sub_resource type="Resource" id="Resource_nyomv"]
+script = ExtResource("1_pm365")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_poj7x"]
+script = ExtResource("1_pm365")
+base = 18.0
+
+[sub_resource type="Resource" id="Resource_lxd5h"]
+script = ExtResource("3_rd640")
+weights = Dictionary[StringName, float]({
+&"Strength": 1.0
+})
+add_per_step = 0.2
+integer = false
+
+[sub_resource type="Resource" id="Resource_hbfm6"]
+script = ExtResource("1_pm365")
+base = -1.0
+scaling = SubResource("Resource_lxd5h")
+
+[sub_resource type="Resource" id="Resource_5kgqj"]
+script = ExtResource("1_pm365")
+
+[sub_resource type="Resource" id="Resource_7853y"]
+script = ExtResource("1_pm365")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_6h6ww"]
+script = ExtResource("4_yy1b3")
+status = ExtResource("5_sft3y")
+stack_count_parameter = SubResource("Resource_7853y")
+potency_parameter = SubResource("Resource_5kgqj")
+duration_parameter = SubResource("Resource_hbfm6")
+
+[sub_resource type="Resource" id="Resource_aft4w"]
+script = ExtResource("1_pm365")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_kye61"]
+script = ExtResource("8_bwwrf")
+pattern = 3
+
+[resource]
+script = ExtResource("7_grvn7")
+targeting = SubResource("Resource_kye61")
+id = &"bloodlust"
+profession = ExtResource("6_sx08d")
+title = "Bloodlust"
+targets_ally = true
+timing = 2
+cast_time_parameter = SubResource("Resource_nyomv")
+cooldown_parameter = SubResource("Resource_poj7x")
+energy_cost_parameter = SubResource("Resource_aft4w")
+adrenaline_cost_parameter = SubResource("Resource_yocun")
+visual = ExtResource("9_7u4bu")
+type_flags = 4
+effects = Array[ExtResource("2_e5fd0")]([SubResource("Resource_6h6ww")])

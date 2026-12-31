@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_sr42v"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_svbk3"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_wrgk8"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_po7m0"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="5_uxaol"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="6_yr5u0"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="7_bp44u"]
+[ext_resource type="Resource" path="res://content/visuals/spiteful_spirit.tres" id="8_5jvdi"]
+
+[sub_resource type="Resource" id="Resource_axdio"]
+script = ExtResource("2_svbk3")
+base = 12.0
+
+[sub_resource type="Resource" id="Resource_88bvx"]
+script = ExtResource("5_uxaol")
+amount_parameter = SubResource("Resource_axdio")
+
+[sub_resource type="Resource" id="Resource_kbyor"]
+script = ExtResource("3_wrgk8")
+key = &"trigger_0"
+trigger = 0
+source = 3
+required_tags = Array[StringName]([&"attack"])
+effects = Array[ExtResource("4_po7m0")]([SubResource("Resource_88bvx")])
+
+[resource]
+script = ExtResource("6_yr5u0")
+visual = ExtResource("8_5jvdi")
+id = &"spiteful_spirit"
+title = "Spiteful Spirit"
+description = "Whenever the victim completes an Attack, it takes 12 damage."
+category = 3
+stacking = 1
+duration = 8.0
+prominent = true
+tint = Color(0.8745098, 0.4392157, 0.85882354, 1)
+icon = &"hex"
+report_expiry = true
+reactions = Array[ExtResource("3_wrgk8")]([SubResource("Resource_kbyor")])

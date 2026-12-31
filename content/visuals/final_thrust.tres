@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="1_rpkp3"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_ne7cy"]
+[ext_resource type="Resource" path="res://content/vfx/impact/keen_strike.tres" id="3_a6asv"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_vy67y"]
+
+[resource]
+script = ExtResource("4_vy67y")
+motif = &"final_thrust"
+tint = Color(1, 0.7254902, 0.39215687, 1)
+power = 0.36
+casting = ExtResource("1_rpkp3")
+impact = ExtResource("3_a6asv")
+icon = &"crescent"
+audio_family = &"blade"

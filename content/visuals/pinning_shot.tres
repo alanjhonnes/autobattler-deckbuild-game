@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/small.tres" id="1_r0c52"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_myr1e"]
+[ext_resource type="Resource" path="res://content/vfx/impact/blinding_shot.tres" id="3_ke3k1"]
+[ext_resource type="Resource" path="res://content/vfx/flight/arrow_16.tres" id="4_icpvl"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="5_p6j54"]
+
+[resource]
+script = ExtResource("5_p6j54")
+motif = &"pinning_shot"
+tint = Color(0.47843137, 0.90588236, 1, 1)
+power = 0.35
+casting = ExtResource("1_r0c52")
+projectile = ExtResource("4_icpvl")
+impact = ExtResource("3_ke3k1")
+icon = &"blind"
+audio_family = &"bow"

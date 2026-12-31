@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_h0qxh"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_s31cc"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="3_luyjn"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="4_jdt0y"]
+[ext_resource type="Script" path="res://combat/effects/consume_status_effect.gd" id="5_bnrtj"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="6_cwqwd"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_molf1"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_d8k54"]
+[ext_resource type="Resource" path="res://content/visuals/reversal_of_fortune.tres" id="9_cmqd1"]
+
+[sub_resource type="Resource" id="Resource_3ww7w"]
+script = ExtResource("5_bnrtj")
+triggering_only = true
+
+[sub_resource type="Resource" id="Resource_4opcl"]
+script = ExtResource("3_luyjn")
+key = &"trigger_0"
+trigger = 14
+side = 1
+effects = Array[ExtResource("4_jdt0y")]([SubResource("Resource_3ww7w")])
+
+[sub_resource type="Resource" id="Resource_jnudr"]
+script = ExtResource("2_s31cc")
+base = 30.0
+
+[sub_resource type="Resource" id="Resource_tc28l"]
+script = ExtResource("6_cwqwd")
+amount_parameter = SubResource("Resource_jnudr")
+
+[sub_resource type="Resource" id="Resource_hvg4t"]
+script = ExtResource("3_luyjn")
+self_end_only = true
+key = &"trigger_1"
+trigger = 9
+side = 2
+effects = Array[ExtResource("4_jdt0y")]([SubResource("Resource_tc28l")])
+
+[resource]
+script = ExtResource("7_molf1")
+visual = ExtResource("9_cmqd1")
+id = &"reversal_of_fortune"
+title = "Reversal of Fortune"
+description = "Block the next direct hit. Restore 30 HP when this Enchantment ends."
+category = 1
+stacking = 1
+duration = 5.0
+prominent = true
+tint = Color(1, 0.95686275, 0.68235296, 1)
+icon = &"shield"
+report_expiry = true
+reactions = Array[ExtResource("3_luyjn")]([SubResource("Resource_4opcl"), SubResource("Resource_hvg4t")])
+modifiers = Dictionary[int, float]({
+4: 1.0
+})

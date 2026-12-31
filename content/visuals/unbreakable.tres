@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/plain.tres" id="1_mig15"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_dgiua"]
+[ext_resource type="Resource" path="res://content/vfx/impact/brace.tres" id="3_yrjjy"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_cw6nl"]
+
+[resource]
+script = ExtResource("4_cw6nl")
+motif = &"unbreakable"
+tint = Color(0.8745098, 0.7490196, 0.5647059, 1)
+casting = ExtResource("1_mig15")
+impact = ExtResource("3_yrjjy")
+icon = &"shield"
+audio_family = &"blade"

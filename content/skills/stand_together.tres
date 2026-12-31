@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_xk3v4"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_77lu8"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="3_i67th"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="4_8tl5f"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="5_il2th"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="6_k7psb"]
+[ext_resource type="Resource" path="res://content/statuses/stand_together.tres" id="7_mv6kj"]
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="8_nkf7i"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="9_evcbh"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="10_qw18c"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="11_gjst3"]
+[ext_resource type="Resource" path="res://content/visuals/stand_together.tres" id="12_cy40j"]
+
+[sub_resource type="Resource" id="Resource_1wg5q"]
+script = ExtResource("1_xk3v4")
+
+[sub_resource type="Resource" id="Resource_fh7s0"]
+script = ExtResource("1_xk3v4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_2ovbu"]
+script = ExtResource("1_xk3v4")
+base = 14.0
+
+[sub_resource type="Resource" id="Resource_nmo7f"]
+script = ExtResource("4_8tl5f")
+required_types = Array[StringName]([&"enchantment"])
+
+[sub_resource type="Resource" id="Resource_l0xhh"]
+script = ExtResource("5_il2th")
+query = SubResource("Resource_nmo7f")
+field = 14
+
+[sub_resource type="Resource" id="Resource_6rmns"]
+script = ExtResource("3_i67th")
+value = SubResource("Resource_l0xhh")
+
+[sub_resource type="Resource" id="Resource_aht3k"]
+script = ExtResource("1_xk3v4")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_gpq7a"]
+script = ExtResource("1_xk3v4")
+
+[sub_resource type="Resource" id="Resource_d0o1t"]
+script = ExtResource("1_xk3v4")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_4iml8"]
+script = ExtResource("6_k7psb")
+status = ExtResource("7_mv6kj")
+stack_count_parameter = SubResource("Resource_d0o1t")
+potency_parameter = SubResource("Resource_gpq7a")
+duration_parameter = SubResource("Resource_aht3k")
+
+[sub_resource type="Resource" id="Resource_acq6g"]
+script = ExtResource("8_nkf7i")
+selection = 3
+condition = SubResource("Resource_6rmns")
+effects = Array[ExtResource("2_77lu8")]([SubResource("Resource_4iml8")])
+
+[sub_resource type="Resource" id="Resource_ef57t"]
+script = ExtResource("1_xk3v4")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_hca8d"]
+script = ExtResource("11_gjst3")
+pattern = 3
+
+[resource]
+script = ExtResource("10_qw18c")
+targeting = SubResource("Resource_hca8d")
+id = &"stand_together"
+profession = ExtResource("9_evcbh")
+title = "Stand Together!"
+targets_ally = true
+timing = 2
+cast_time_parameter = SubResource("Resource_fh7s0")
+cooldown_parameter = SubResource("Resource_2ovbu")
+energy_cost_parameter = SubResource("Resource_ef57t")
+adrenaline_cost_parameter = SubResource("Resource_1wg5q")
+visual = ExtResource("12_cy40j")
+type_flags = 8
+effects = Array[ExtResource("2_77lu8")]([SubResource("Resource_acq6g")])

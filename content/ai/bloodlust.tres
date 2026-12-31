@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_esf28"]
+[ext_resource type="Resource" path="res://content/ai/conditions/no_stance.tres" id="no_stance"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="3_tfk1t"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="4_dxbrh"]
+[ext_resource type="Resource" path="res://content/statuses/bleed.tres" id="5_rbi1p"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="6_8n5ek"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="7_klgbc"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="8_gw8q6"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="9_axmro"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="10_qnyqn"]
+[ext_resource type="Resource" path="res://content/skills/bloodlust.tres" id="11_2j2qc"]
+
+[sub_resource type="Resource" id="Resource_jttt8"]
+script = ExtResource("4_dxbrh")
+status = ExtResource("5_rbi1p")
+
+[sub_resource type="Resource" id="Resource_d3a2r"]
+script = ExtResource("6_8n5ek")
+query = SubResource("Resource_jttt8")
+field = 14
+
+[sub_resource type="Resource" id="Resource_wt2c6"]
+script = ExtResource("3_tfk1t")
+value = SubResource("Resource_d3a2r")
+
+[sub_resource type="Resource" id="Resource_ov2ip"]
+script = ExtResource("7_klgbc")
+enemies = true
+condition = SubResource("Resource_wt2c6")
+
+[sub_resource type="Resource" id="Resource_ed66l"]
+script = ExtResource("6_8n5ek")
+field = 3
+
+[sub_resource type="Resource" id="Resource_5q1r6"]
+script = ExtResource("3_tfk1t")
+test = 2
+value = SubResource("Resource_ed66l")
+threshold = 0.9
+
+[sub_resource type="Resource" id="Resource_3tgfv"]
+script = ExtResource("8_gw8q6")
+condition = SubResource("Resource_5q1r6")
+
+[sub_resource type="Resource" id="Resource_3xyi7"]
+script = ExtResource("9_axmro")
+
+[resource]
+script = ExtResource("10_qnyqn")
+skill = ExtResource("11_2j2qc")
+conditions = Array[ExtResource("1_esf28")]([ExtResource("no_stance"), SubResource("Resource_ov2ip"), SubResource("Resource_3tgfv")])
+rankings = Array[ExtResource("9_axmro")]([SubResource("Resource_3xyi7")])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/fire_circle.tres" id="1_5x8tc"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_2kie7"]
+[ext_resource type="Resource" path="res://content/vfx/impact/fireball.tres" id="3_o751f"]
+[ext_resource type="Resource" path="res://content/vfx/flight/flame_22.tres" id="4_psbdl"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="5_ekmce"]
+
+[resource]
+script = ExtResource("5_ekmce")
+motif = &"combustion"
+tint = Color(1, 0.45490196, 0.19607843, 1)
+power = 1.75
+casting = ExtResource("1_5x8tc")
+projectile = ExtResource("4_psbdl")
+impact = ExtResource("3_o751f")
+cast_audio = true
+icon = &"flame"
+audio_family = &"fire"

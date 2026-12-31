@@ -5,10 +5,14 @@ extends Resource
 @export var conditions: Array[AICondition] = []
 @export var rankings: Array[TargetRanking] = [TargetRanking.new()]
 func matches(actor: CombatantState, target: CombatantState, state: BattleState, slot: SkillSlotState = null) -> bool:
+	return unmet_condition(actor,target,state,slot) == null
+
+func unmet_condition(actor: CombatantState, target: CombatantState, state: BattleState, slot: SkillSlotState) -> AICondition:
 	for condition in conditions:
 		if not condition.matches_slot(actor,target,state,slot):
-			return false
-	return true
+			return condition
+	return null
+
 func prefers(actor: CombatantState, candidate: CombatantState, current: CombatantState, state: BattleState) -> bool:
 	if current == null:
 		return true
@@ -25,6 +29,7 @@ func describe() -> String:
 	for ranking in rankings:
 		if ranking.kind in [TargetRanking.Kind.HIGHEST_QUERY,TargetRanking.Kind.LOWEST_QUERY] and ranking.query:
 			parts.append("Prefer " + ranking.query_label())
+		if ranking.kind == TargetRanking.Kind.FASTEST_WEAPON: parts.append("Prefer faster weapons")
 		if ranking.kind == TargetRanking.Kind.MISSING_STATUS and ranking.status:
 			parts.append("Prefer targets without " + ranking.status.title)
 	return " · ".join(parts)

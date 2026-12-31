@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/signet_of_retribution.tres" id="1_ds8n0"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_7uhph"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="3_hcqy1"]
+
+[resource]
+script = ExtResource("3_hcqy1")
+motif = &"signet_of_conviction"
+tint = Color(0.95686275, 0.79607844, 0.5137255, 1)
+casting = ExtResource("1_ds8n0")
+impact = ExtResource("1_ds8n0")
+cast_audio = true
+icon = &"scales"
+audio_family = &"heavy"

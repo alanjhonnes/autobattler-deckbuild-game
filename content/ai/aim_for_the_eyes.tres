@@ -4,12 +4,29 @@
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r2"]
 
-[ext_resource type="Script" path="res://combat/ai/party_need.gd" id="need"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="query"]
+[ext_resource type="Script" path="res://combat/ai/party_condition.gd" id="need"]
 [ext_resource type="Resource" path="res://content/statuses/blind.tres" id="blind"]
+
+[sub_resource type="Resource" id="Filter"]
+script = ExtResource("query")
+status = ExtResource("blind")
+
+[sub_resource type="Resource" id="Count"]
+script = ExtResource("value")
+field = 14
+query = SubResource("Filter")
+
+[sub_resource type="Resource" id="Present"]
+script = ExtResource("check")
+value = SubResource("Count")
 
 [sub_resource type="Resource" id="Need"]
 script = ExtResource("need")
-enemy_status = ExtResource("blind")
+enemies = true
+condition = SubResource("Present")
 
 [resource]
 script = ExtResource("r2")

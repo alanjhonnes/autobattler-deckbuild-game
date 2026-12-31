@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_bb7p2"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_6nvju"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="3_abuvf"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="4_r0koy"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="5_kajlj"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="6_iom43"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="7_r33ur"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="8_eksgc"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_conviction.tres" id="9_k83n2"]
+
+[sub_resource type="Resource" id="Resource_2tp0f"]
+script = ExtResource("2_6nvju")
+beneficial_only = true
+
+[sub_resource type="Resource" id="Resource_cguop"]
+script = ExtResource("3_abuvf")
+query = SubResource("Resource_2tp0f")
+caster = true
+measure = 2
+
+[sub_resource type="Resource" id="Resource_m7tng"]
+script = ExtResource("5_kajlj")
+field = 3
+
+[sub_resource type="Resource" id="Resource_h0mrm"]
+script = ExtResource("4_r0koy")
+test = 2
+value = SubResource("Resource_m7tng")
+threshold = 0.7
+
+[sub_resource type="Resource" id="Resource_cc52m"]
+script = ExtResource("6_iom43")
+condition = SubResource("Resource_h0mrm")
+
+[sub_resource type="Resource" id="Resource_8gvxs"]
+script = ExtResource("7_r33ur")
+
+[resource]
+script = ExtResource("8_eksgc")
+skill = ExtResource("9_k83n2")
+conditions = Array[ExtResource("1_bb7p2")]([SubResource("Resource_cguop"), SubResource("Resource_cc52m")])
+rankings = Array[ExtResource("7_r33ur")]([SubResource("Resource_8gvxs")])

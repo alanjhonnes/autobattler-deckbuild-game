@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_fkqvo"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_mop2e"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_s7bwo"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="4_pdr0i"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="5_ruyjt"]
+[ext_resource type="Resource" path="res://content/statuses/freeze.tres" id="6_5447s"]
+[ext_resource type="Script" path="res://combat/effects/conditional_effect.gd" id="7_25c5t"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="8_gqx5f"]
+[ext_resource type="Script" path="res://combat/effects/hit_effect.gd" id="9_ry3w1"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="10_e67bi"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="11_6hhv1"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="12_lfr64"]
+[ext_resource type="Resource" path="res://content/visuals/pinning_shot.tres" id="13_7rdnf"]
+
+[sub_resource type="Resource" id="Resource_7xaps"]
+script = ExtResource("1_fkqvo")
+
+[sub_resource type="Resource" id="Resource_pnvuk"]
+script = ExtResource("1_fkqvo")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_023ft"]
+script = ExtResource("1_fkqvo")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_khuop"]
+script = ExtResource("3_s7bwo")
+weights = Dictionary[StringName, float]({
+&"Marksmanship": 1.0
+})
+add_per_step = 5.0
+
+[sub_resource type="Resource" id="Resource_2rko2"]
+script = ExtResource("1_fkqvo")
+base = 120.0
+scaling = SubResource("Resource_khuop")
+
+[sub_resource type="Resource" id="Resource_ks6fv"]
+script = ExtResource("1_fkqvo")
+
+[sub_resource type="Resource" id="Resource_2poya"]
+script = ExtResource("4_pdr0i")
+weapon_mode = true
+amount_parameter = SubResource("Resource_2rko2")
+bonus_parameter = SubResource("Resource_ks6fv")
+
+[sub_resource type="Resource" id="Resource_w6pbe"]
+script = ExtResource("1_fkqvo")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_xkw1t"]
+script = ExtResource("1_fkqvo")
+
+[sub_resource type="Resource" id="Resource_3xrlt"]
+script = ExtResource("1_fkqvo")
+base = 2.0
+
+[sub_resource type="Resource" id="Resource_ta777"]
+script = ExtResource("5_ruyjt")
+override_types = true
+status = ExtResource("6_5447s")
+stack_count_parameter = SubResource("Resource_3xrlt")
+potency_parameter = SubResource("Resource_xkw1t")
+duration_parameter = SubResource("Resource_w6pbe")
+
+[sub_resource type="Resource" id="Resource_545bl"]
+script = ExtResource("7_25c5t")
+status = ExtResource("8_gqx5f")
+effects = Array[ExtResource("2_mop2e")]([SubResource("Resource_ta777")])
+
+[sub_resource type="Resource" id="Resource_5lda3"]
+script = ExtResource("9_ry3w1")
+hit = SubResource("Resource_2poya")
+on_hit = Array[ExtResource("2_mop2e")]([SubResource("Resource_545bl")])
+
+[sub_resource type="Resource" id="Resource_khw4v"]
+script = ExtResource("1_fkqvo")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_sfk5i"]
+script = ExtResource("12_lfr64")
+
+[resource]
+script = ExtResource("11_6hhv1")
+targeting = SubResource("Resource_sfk5i")
+id = &"pinning_shot"
+profession = ExtResource("10_e67bi")
+title = "Pinning Shot"
+cast_time_parameter = SubResource("Resource_pnvuk")
+cooldown_parameter = SubResource("Resource_023ft")
+energy_cost_parameter = SubResource("Resource_khw4v")
+adrenaline_cost_parameter = SubResource("Resource_7xaps")
+visual = ExtResource("13_7rdnf")
+type_flags = 1
+effects = Array[ExtResource("2_mop2e")]([SubResource("Resource_5lda3")])

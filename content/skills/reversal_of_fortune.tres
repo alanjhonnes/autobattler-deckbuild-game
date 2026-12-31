@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_aavg6"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="2_idtpk"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="3_2aj4l"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_trthi"]
+[ext_resource type="Resource" path="res://content/statuses/reversal_of_fortune.tres" id="5_sfo8b"]
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="6_pur0n"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_ybd1n"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_dfyqa"]
+[ext_resource type="Resource" path="res://content/visuals/reversal_of_fortune.tres" id="9_b6l55"]
+
+[sub_resource type="Resource" id="Resource_ucc4i"]
+script = ExtResource("1_aavg6")
+
+[sub_resource type="Resource" id="Resource_hxd8n"]
+script = ExtResource("1_aavg6")
+base = 0.5
+
+[sub_resource type="Resource" id="Resource_7quqr"]
+script = ExtResource("2_idtpk")
+weights = Dictionary[StringName, float]({
+&"Protection": 1.0
+})
+add_per_step = -0.15
+integer = false
+
+[sub_resource type="Resource" id="Resource_p7urk"]
+script = ExtResource("1_aavg6")
+base = 10.0
+scaling = SubResource("Resource_7quqr")
+
+[sub_resource type="Resource" id="Resource_v1y2q"]
+script = ExtResource("1_aavg6")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_7sss1"]
+script = ExtResource("1_aavg6")
+
+[sub_resource type="Resource" id="Resource_jit43"]
+script = ExtResource("1_aavg6")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_qunld"]
+script = ExtResource("4_trthi")
+status = ExtResource("5_sfo8b")
+stack_count_parameter = SubResource("Resource_jit43")
+potency_parameter = SubResource("Resource_7sss1")
+duration_parameter = SubResource("Resource_v1y2q")
+
+[sub_resource type="Resource" id="Resource_v3t44"]
+script = ExtResource("1_aavg6")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_irjph"]
+script = ExtResource("8_dfyqa")
+
+[resource]
+script = ExtResource("7_ybd1n")
+targeting = SubResource("Resource_irjph")
+id = &"reversal_of_fortune"
+profession = ExtResource("6_pur0n")
+title = "Reversal of Fortune"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_hxd8n")
+cooldown_parameter = SubResource("Resource_p7urk")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_v3t44")
+adrenaline_cost_parameter = SubResource("Resource_ucc4i")
+visual = ExtResource("9_b6l55")
+type_flags = 512
+effects = Array[ExtResource("3_2aj4l")]([SubResource("Resource_qunld")])

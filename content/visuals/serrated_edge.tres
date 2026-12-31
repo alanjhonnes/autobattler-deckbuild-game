@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/impact/sharpen_blade.tres" id="1_6f0cx"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_hhgvp"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_component.gd" id="3_6rci7"]
+[ext_resource type="Script" path="res://combat/view/vfx/weapon_art.gd" id="4_v5iqn"]
+[ext_resource type="Script" path="res://combat/view/vfx/visual_phase.gd" id="5_0e35p"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="6_qab6p"]
+
+[sub_resource type="Resource" id="Emblem"]
+script = ExtResource("4_v5iqn")
+symbol = &"hone"
+key = &"hone"
+
+[sub_resource type="Resource" id="Active"]
+script = ExtResource("5_0e35p")
+seconds = 1.6
+components = Array[ExtResource("3_6rci7")]([SubResource("Emblem")])
+
+[resource]
+script = ExtResource("6_qab6p")
+motif = &"serrated_edge"
+tint = Color(0.8745098, 0.34117648, 0.38039216, 1)
+casting = ExtResource("1_6f0cx")
+impact = ExtResource("1_6f0cx")
+persistent = SubResource("Active")
+on_hit_feedback = true
+cast_audio = true
+icon = &"hone"
+audio_family = &"blade"

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_6m5da"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_6w5iq"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="3_m75ms"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="4_pp0xn"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="5_d7otg"]
+[ext_resource type="Resource" path="res://content/skills/devour_hexes.tres" id="6_2v2m4"]
+
+[sub_resource type="Resource" id="Resource_3w52f"]
+script = ExtResource("2_6w5iq")
+category = 3
+
+[sub_resource type="Resource" id="Resource_frty0"]
+script = ExtResource("3_m75ms")
+query = SubResource("Resource_3w52f")
+measure = 1
+minimum = 2
+
+[sub_resource type="Resource" id="Resource_mptui"]
+script = ExtResource("2_6w5iq")
+category = 3
+
+[sub_resource type="Resource" id="Resource_nd2of"]
+script = ExtResource("4_pp0xn")
+query = SubResource("Resource_mptui")
+measure = 1
+kind = 3
+
+[sub_resource type="Resource" id="Resource_ry3cf"]
+script = ExtResource("4_pp0xn")
+
+[resource]
+script = ExtResource("5_d7otg")
+skill = ExtResource("6_2v2m4")
+conditions = Array[ExtResource("1_6m5da")]([SubResource("Resource_frty0")])
+rankings = Array[ExtResource("4_pp0xn")]([SubResource("Resource_nd2of"), SubResource("Resource_ry3cf")])

@@ -1,15 +1,33 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Resource" path="res://content/statuses/sigil_of_celerity.tres" id="r0"]
-[ext_resource type="Script" path="res://combat/ai/missing_status_condition.gd" id="r1"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="query"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="r1"]
 [ext_resource type="Script" path="res://combat/ai/equipped_skill_condition.gd" id="r2"]
 [ext_resource type="Resource" path="res://content/skills/sigil_of_celerity.tres" id="r3"]
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="r4"]
 [ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="r5"]
 
+[sub_resource type="Resource" id="Filter"]
+script = ExtResource("query")
+status = ExtResource("r0")
+
+[sub_resource type="Resource" id="Count"]
+script = ExtResource("value")
+field = 14
+query = SubResource("Filter")
+
+[sub_resource type="Resource" id="Absent"]
+script = ExtResource("check")
+test = 4
+value = SubResource("Count")
+threshold = 0.0
+
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("r1")
-status = ExtResource("r0")
+condition = SubResource("Absent")
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("r2")

@@ -1,0 +1,104 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="1_0yqhm"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_18kos"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_xr1vy"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="4_tds5c"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="5_k4ha1"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="6_6634w"]
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="7_e23en"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="8_im3gj"]
+[ext_resource type="Script" path="res://combat/effects/heal_effect.gd" id="9_fy8hm"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="10_nq844"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="11_r5cjv"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="12_ijhah"]
+[ext_resource type="Resource" path="res://content/visuals/signet_of_conviction.tres" id="13_g26do"]
+
+[sub_resource type="Resource" id="Resource_6osfx"]
+script = ExtResource("2_18kos")
+beneficial_only = true
+
+[sub_resource type="Resource" id="Resource_xvttv"]
+script = ExtResource("3_xr1vy")
+query = SubResource("Resource_6osfx")
+measure = 2
+field = 14
+caster = true
+
+[sub_resource type="Resource" id="Resource_mko5p"]
+script = ExtResource("1_0yqhm")
+value = SubResource("Resource_xvttv")
+
+[sub_resource type="Resource" id="Resource_2rbwa"]
+script = ExtResource("4_tds5c")
+
+[sub_resource type="Resource" id="Resource_2bi2e"]
+script = ExtResource("4_tds5c")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_c0wt5"]
+script = ExtResource("5_k4ha1")
+weights = Dictionary[StringName, float]({
+&"Valor": 1.0
+})
+add_per_step = -0.3
+integer = false
+
+[sub_resource type="Resource" id="Resource_jv1lu"]
+script = ExtResource("4_tds5c")
+base = 20.0
+scaling = SubResource("Resource_c0wt5")
+
+[sub_resource type="Resource" id="Resource_neqb5"]
+script = ExtResource("2_18kos")
+beneficial_only = true
+
+[sub_resource type="Resource" id="Resource_ns6x5"]
+script = ExtResource("3_xr1vy")
+query = SubResource("Resource_neqb5")
+measure = 2
+field = 14
+caster = true
+
+[sub_resource type="Resource" id="Resource_rb21d"]
+script = ExtResource("8_im3gj")
+value = SubResource("Resource_ns6x5")
+coefficient = 20.0
+
+[sub_resource type="Resource" id="Resource_1c5yr"]
+script = ExtResource("7_e23en")
+terms = Array[ExtResource("8_im3gj")]([SubResource("Resource_rb21d")])
+maximum = 80.0
+
+[sub_resource type="Resource" id="Resource_6iahk"]
+script = ExtResource("4_tds5c")
+formula = SubResource("Resource_1c5yr")
+
+[sub_resource type="Resource" id="Resource_wkfr0"]
+script = ExtResource("9_fy8hm")
+amount_parameter = SubResource("Resource_6iahk")
+
+[sub_resource type="Resource" id="Resource_7rnb6"]
+script = ExtResource("4_tds5c")
+
+[sub_resource type="Resource" id="Resource_qrpww"]
+script = ExtResource("12_ijhah")
+pattern = 3
+
+[resource]
+script = ExtResource("11_r5cjv")
+targeting = SubResource("Resource_qrpww")
+id = &"signet_of_conviction"
+profession = ExtResource("10_nq844")
+title = "Signet of Conviction"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_2bi2e")
+cooldown_parameter = SubResource("Resource_jv1lu")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_7rnb6")
+activation_requirement = SubResource("Resource_mko5p")
+adrenaline_cost_parameter = SubResource("Resource_2rbwa")
+visual = ExtResource("13_g26do")
+type_flags = 16
+effects = Array[ExtResource("6_6634w")]([SubResource("Resource_wkfr0")])

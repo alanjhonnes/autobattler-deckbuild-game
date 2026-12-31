@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_dqust"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_e516l"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="3_ph3en"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="4_7wprt"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="5_o4irc"]
+[ext_resource type="Resource" path="res://content/skills/signet_of_corruption.tres" id="6_il5iv"]
+
+[sub_resource type="Resource" id="Resource_a8r7d"]
+script = ExtResource("2_e516l")
+category = 3
+
+[sub_resource type="Resource" id="Resource_chlqi"]
+script = ExtResource("3_ph3en")
+query = SubResource("Resource_a8r7d")
+
+[sub_resource type="Resource" id="Resource_r1a7m"]
+script = ExtResource("2_e516l")
+category = 3
+
+[sub_resource type="Resource" id="Resource_803g0"]
+script = ExtResource("4_7wprt")
+query = SubResource("Resource_r1a7m")
+measure = 4
+kind = 3
+
+[sub_resource type="Resource" id="Resource_au7b3"]
+script = ExtResource("4_7wprt")
+
+[resource]
+script = ExtResource("5_o4irc")
+skill = ExtResource("6_il5iv")
+conditions = Array[ExtResource("1_dqust")]([SubResource("Resource_chlqi")])
+rankings = Array[ExtResource("4_7wprt")]([SubResource("Resource_803g0"), SubResource("Resource_au7b3")])

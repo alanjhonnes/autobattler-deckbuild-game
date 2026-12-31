@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_6nxcl"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="2_qum3o"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="3_fvp6x"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_j6h2d"]
+[ext_resource type="Resource" path="res://content/statuses/renewing_light.tres" id="5_t10nj"]
+[ext_resource type="Resource" path="res://content/professions/cleric.tres" id="6_kpiew"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_gxhx5"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_cg2ta"]
+[ext_resource type="Resource" path="res://content/visuals/renewing_light.tres" id="9_ulevf"]
+
+[sub_resource type="Resource" id="Resource_6rs06"]
+script = ExtResource("1_6nxcl")
+
+[sub_resource type="Resource" id="Resource_fqlcg"]
+script = ExtResource("1_6nxcl")
+base = 0.75
+
+[sub_resource type="Resource" id="Resource_32sv0"]
+script = ExtResource("2_qum3o")
+weights = Dictionary[StringName, float]({
+&"Devotion": 1.0
+})
+add_per_step = -0.15
+integer = false
+
+[sub_resource type="Resource" id="Resource_x0krw"]
+script = ExtResource("1_6nxcl")
+base = 12.0
+scaling = SubResource("Resource_32sv0")
+
+[sub_resource type="Resource" id="Resource_7np3u"]
+script = ExtResource("1_6nxcl")
+base = -1.0
+
+[sub_resource type="Resource" id="Resource_guv0q"]
+script = ExtResource("1_6nxcl")
+base = 64.0
+
+[sub_resource type="Resource" id="Resource_w7lra"]
+script = ExtResource("1_6nxcl")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_2h65i"]
+script = ExtResource("4_j6h2d")
+status = ExtResource("5_t10nj")
+stack_count_parameter = SubResource("Resource_w7lra")
+potency_parameter = SubResource("Resource_guv0q")
+duration_parameter = SubResource("Resource_7np3u")
+
+[sub_resource type="Resource" id="Resource_w1k2v"]
+script = ExtResource("1_6nxcl")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_8ssat"]
+script = ExtResource("8_cg2ta")
+
+[resource]
+script = ExtResource("7_gxhx5")
+targeting = SubResource("Resource_8ssat")
+id = &"renewing_light"
+profession = ExtResource("6_kpiew")
+title = "Renewing Light"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_fqlcg")
+cooldown_parameter = SubResource("Resource_x0krw")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_w1k2v")
+adrenaline_cost_parameter = SubResource("Resource_6rs06")
+visual = ExtResource("9_ulevf")
+type_flags = 512
+effects = Array[ExtResource("3_fvp6x")]([SubResource("Resource_2h65i")])

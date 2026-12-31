@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_4nidb"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_rwp81"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="3_5lebv"]
+[ext_resource type="Script" path="res://combat/effects/consume_status_effect.gd" id="4_jr7uh"]
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="5_s37bu"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="6_1p7ws"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="7_dal5y"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="8_xu1ta"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="9_3nfpl"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="10_uxjd2"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="11_krxu4"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="12_t4pjh"]
+[ext_resource type="Resource" path="res://content/visuals/final_thrust.tres" id="13_gxsck"]
+
+[sub_resource type="Resource" id="Resource_yanlc"]
+script = ExtResource("1_4nidb")
+
+[sub_resource type="Resource" id="Resource_ikvv8"]
+script = ExtResource("1_4nidb")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_jbwgr"]
+script = ExtResource("1_4nidb")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_on7g3"]
+script = ExtResource("3_5lebv")
+category = 4
+
+[sub_resource type="Resource" id="Resource_u86yh"]
+script = ExtResource("4_jr7uh")
+query = SubResource("Resource_on7g3")
+caster = true
+minimum = 0
+
+[sub_resource type="Resource" id="Resource_72g1b"]
+script = ExtResource("7_dal5y")
+field = 15
+
+[sub_resource type="Resource" id="Resource_il011"]
+script = ExtResource("6_1p7ws")
+value = SubResource("Resource_72g1b")
+operation = 1
+coefficient = 0.7777777777777778
+
+[sub_resource type="Resource" id="Resource_wye05"]
+script = ExtResource("5_s37bu")
+terms = Array[ExtResource("6_1p7ws")]([SubResource("Resource_il011")])
+
+[sub_resource type="Resource" id="Resource_cxv58"]
+script = ExtResource("8_xu1ta")
+weights = Dictionary[StringName, float]({
+&"Strength": 1.0
+})
+add_per_step = 5.0
+
+[sub_resource type="Resource" id="Resource_lrfpd"]
+script = ExtResource("1_4nidb")
+base = 180.0
+scaling = SubResource("Resource_cxv58")
+formula = SubResource("Resource_wye05")
+
+[sub_resource type="Resource" id="Resource_lcw0o"]
+script = ExtResource("1_4nidb")
+
+[sub_resource type="Resource" id="Resource_i12ok"]
+script = ExtResource("9_3nfpl")
+weapon_mode = true
+amount_parameter = SubResource("Resource_lrfpd")
+bonus_parameter = SubResource("Resource_lcw0o")
+
+[sub_resource type="Resource" id="Resource_os31k"]
+script = ExtResource("1_4nidb")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_ne1ij"]
+script = ExtResource("12_t4pjh")
+
+[resource]
+script = ExtResource("11_krxu4")
+targeting = SubResource("Resource_ne1ij")
+id = &"final_thrust"
+profession = ExtResource("10_uxjd2")
+title = "Final Thrust"
+cast_time_parameter = SubResource("Resource_ikvv8")
+cooldown_parameter = SubResource("Resource_jbwgr")
+energy_cost_parameter = SubResource("Resource_os31k")
+adrenaline_cost_parameter = SubResource("Resource_yanlc")
+visual = ExtResource("13_gxsck")
+type_flags = 1
+effects = Array[ExtResource("2_rwp81")]([SubResource("Resource_u86yh"), SubResource("Resource_i12ok")])

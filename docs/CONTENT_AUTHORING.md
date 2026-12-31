@@ -22,7 +22,7 @@ For a dispel, use CleanseEffect with category BUFF and `required_types` containi
 
 - Set `exclusive_group` to share one slot across statuses. A different member replaces the occupant. Refresh preserves the slot. Stances use the reserved group `stance`. Weapon effects infer groups from carried types unless explicitly configured.
 - Combine `attack_condition` with a fractional `attack_bonus` on a status. Aim for the Eyes! checks the target for Blind. The status index tracks conditional bonuses, exclusive groups and empowerments separately.
-- Use `healing` for direct healing and `delayed_healing` for HealEffect reactions. On flat heals, use `bonus_condition` and `bonus_multiplier` for conditional healing or `lowest_ally` for automatic redirection.
+- Use `healing` for direct healing and `delayed_healing` for HealEffect reactions. On flat heals, use `bonus_condition` and `bonus_multiplier` for conditional healing and wrap the heal in `TargetedEffect` for redirection. For the most injured ally, use `LOWEST_ALLY` with `MISSING_HP ≥ 1` and `prefer_caster_on_tie` to give the caster priority on equal HP ratios. See [Last Prayer](../content/statuses/last_prayer.tres).
 - Party effects count living allies or enemies for damage or adrenaline. Choose a base, amount per unit and optional injured-only filter. Indirect damage with `life_steal` heals for HP actually removed. RestoreEnergyEffect can send energy to the caster.
 - EquippedSkillCondition with `require_usable` checks automatic follow-ups against current readiness, target conditions and the combined cost after discounts. CastingCondition uses the adjusted activation time. A tie is too late.
 
@@ -145,7 +145,9 @@ DamageOverTimeEffect takes a periodic StatusDefinition. Independent stacks of on
 
 ## AI and targeting
 
-SkillRule combines a skill, manual-only setting, conditions, and ordered rankings. Current modules include health thresholds, missing status, a casting target, and front ally. Rankings support focus and lowest health; formation order breaks ties.
+SkillRule combines a skill, manual-only setting, conditions, and ordered rankings. The inspector and automatic selection call `SkillRule.unmet_condition` with the actual slot. Use `CombatConditionAdapter` for HP ratio thresholds or a zero-count status query. The [shared stance check](../content/ai/conditions/no_stance.tres) counts Stances on the caster. Use [status windows](../combat/ai/status_window.gd) for effects that must last through the wind-up.
+
+[Party conditions](../combat/ai/party_condition.gd) count living allies or enemies matching a condition. A single match for the optional `any_match` condition also qualifies. For example, [Fear No Evil!](../content/ai/fear_no_evil.tres) accepts either two allies at or below 60% HP or one cursed ally. Required secondary recipients already gate manual and automatic activation, so avoid repeating the same check in an AI rule.
 
 Use the TargetSelector for anchor validation, automatic/manual anchor selection, recipient collection, and preview labels. Existing selectors implement single, self, rear, and all. Rear membership uses original formation slots. Group recipients lock at activation, and dead recipients are skipped at resolution.
 
@@ -238,7 +240,7 @@ Use the same query in a formula, activation requirement, trigger condition or AI
 
 [ConsumeStatusEffect](../combat/effects/consume_status_effect.gd) spends matches on the target or caster. Choose newest, oldest or shortest remaining first. Set `distinct` for one instance per definition, `count = 0` for all, or `minimum = 0` for an optional cost. A required top-level cost gates automatic and manual activation. It checks again at resolution. If the minimum is unavailable, nothing is removed and the result is zero. All selected instances leave before their end triggers run, with reason `CONSUMED`. Use `CombatValue.CONSUMED_COUNT` in subsequent effects in the same branch. A child inherits the count and keeps its own changes local.
 
-[TargetedEffect](../combat/effects/targeted_effect.gd) runs its children on the caster, original recipient, current enemy, all allies, all enemies, lowest-health ally by percentage, or first other eligible enemy. Current enemy uses a living enemy targeted by the caster's active action, then party focus for friendly actors, then roster order. Use `exclude_original` and a recipient condition to narrow candidates. Ties follow roster order. A required top-level branch needs an eligible recipient for automatic or manual activation. Set `optional` for a bonus. Recipients are selected again when the branch resolves. Nested branches can return to the original recipient.
+[TargetedEffect](../combat/effects/targeted_effect.gd) runs its children on the caster, original recipient, current enemy, all allies, all enemies, lowest-health ally by percentage, or first other eligible enemy. Current enemy uses a living enemy targeted by the caster's active action, then party focus for friendly actors, then roster order. Use `exclude_original` and a recipient condition to narrow candidates. Ties follow roster order unless `prefer_caster_on_tie` is enabled for `LOWEST_ALLY`. Set `snapshot_original` to read formula inputs from the original recipient before applying a payload to another unit, as in [Signet of Disruption](../content/skills/signet_of_disruption.tres). A required top-level branch needs an eligible recipient for automatic or manual activation. Set `optional` for a bonus. Recipients are selected again when the branch resolves. Nested branches can return to the original recipient.
 
 Use a single primary target for a party-wide follow-up. The branch runs once **per parent recipient**. A top-level branch targeting surviving allies can still resolve after its preceding hit kills the primary enemy.
 
@@ -384,7 +386,7 @@ For stun, set `StatusDefinition.stuns` and a positive duration. Apply the status
 
 Use [EquippedSkillCondition](../combat/ai/equipped_skill_condition.gd) to check the caster's own slots for a compatible skill, even while it is cooling down. Basic attacks never qualify. Require `spell` for Bank the Flame or both `attack` and `damage` for Coiled Spring. Combine with the usual missing-status or no-stance conditions.
 
-For Winter's Debt, put a `TargetRanking` of kind `MISSING_STATUS` referencing Freeze before the focus ranking. When every legal target is frozen, focus and formation order break the tie. Use `MissingStatusCondition` instead when the skill should skip those targets entirely.
+For Winter's Debt, put a `TargetRanking` of kind `MISSING_STATUS` referencing Freeze before the focus ranking. When every legal target is frozen, focus and formation order break the tie. Use a `CombatConditionAdapter` requiring zero Freeze stacks when the skill should skip those targets entirely.
 
 ### Passive skills
 

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_7toge"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="2_ebrxj"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="3_5o6f3"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="4_onygi"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="5_ripjo"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_6wh6r"]
+[ext_resource type="Resource" path="res://content/skills/renewing_light.tres" id="7_qi8fj"]
+
+[sub_resource type="Resource" id="Resource_lih0x"]
+script = ExtResource("3_5o6f3")
+field = 3
+
+[sub_resource type="Resource" id="Resource_d1sc7"]
+script = ExtResource("2_ebrxj")
+test = 2
+value = SubResource("Resource_lih0x")
+threshold = 0.75
+
+[sub_resource type="Resource" id="Resource_av3fr"]
+script = ExtResource("4_onygi")
+condition = SubResource("Resource_d1sc7")
+
+[sub_resource type="Resource" id="Resource_icvsn"]
+script = ExtResource("5_ripjo")
+kind = 1
+
+[sub_resource type="Resource" id="Resource_8lsqp"]
+script = ExtResource("5_ripjo")
+
+[resource]
+script = ExtResource("6_6wh6r")
+skill = ExtResource("7_qi8fj")
+conditions = Array[ExtResource("1_7toge")]([SubResource("Resource_av3fr")])
+rankings = Array[ExtResource("5_ripjo")]([SubResource("Resource_icvsn"), SubResource("Resource_8lsqp")])

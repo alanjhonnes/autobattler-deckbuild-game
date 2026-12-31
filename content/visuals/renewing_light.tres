@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_q6vo8"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_e3ibd"]
+[ext_resource type="Resource" path="res://content/vfx/impact/rally.tres" id="3_5q07w"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_bsfv0"]
+
+[resource]
+script = ExtResource("4_bsfv0")
+motif = &"renewing_light"
+tint = Color(0.5764706, 0.9411765, 0.7411765, 1)
+power = 0.74
+casting = ExtResource("1_q6vo8")
+impact = ExtResource("3_5q07w")
+cast_audio = true
+icon = &"cross"
+audio_family = &"ward"

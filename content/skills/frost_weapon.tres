@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_ak1so"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_gx7vq"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_6ov8x"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_mot3w"]
+[ext_resource type="Resource" path="res://content/statuses/frost_weapon.tres" id="5_8f5sn"]
+[ext_resource type="Resource" path="res://content/professions/sorcerer.tres" id="6_tkvhc"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_g7hpp"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_7wbjg"]
+[ext_resource type="Resource" path="res://content/visuals/frost_weapon.tres" id="9_rwqgk"]
+
+[sub_resource type="Resource" id="Resource_dt5lv"]
+script = ExtResource("1_ak1so")
+
+[sub_resource type="Resource" id="Resource_up7w0"]
+script = ExtResource("1_ak1so")
+base = 1.5
+
+[sub_resource type="Resource" id="Resource_e0lf0"]
+script = ExtResource("1_ak1so")
+base = 22.0
+
+[sub_resource type="Resource" id="Resource_314r6"]
+script = ExtResource("3_6ov8x")
+weights = Dictionary[StringName, float]({
+&"Channeling": 1.0
+})
+add_per_step = 0.25
+integer = false
+
+[sub_resource type="Resource" id="Resource_xc3o5"]
+script = ExtResource("1_ak1so")
+base = -1.0
+scaling = SubResource("Resource_314r6")
+
+[sub_resource type="Resource" id="Resource_mqy65"]
+script = ExtResource("1_ak1so")
+
+[sub_resource type="Resource" id="Resource_gilot"]
+script = ExtResource("1_ak1so")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_uc00d"]
+script = ExtResource("4_mot3w")
+status = ExtResource("5_8f5sn")
+stack_count_parameter = SubResource("Resource_gilot")
+potency_parameter = SubResource("Resource_mqy65")
+duration_parameter = SubResource("Resource_xc3o5")
+
+[sub_resource type="Resource" id="Resource_cuh05"]
+script = ExtResource("1_ak1so")
+base = 10.0
+
+[sub_resource type="Resource" id="Resource_415f5"]
+script = ExtResource("8_7wbjg")
+
+[resource]
+script = ExtResource("7_g7hpp")
+targeting = SubResource("Resource_415f5")
+id = &"frost_weapon"
+profession = ExtResource("6_tkvhc")
+title = "Frost Weapon"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_up7w0")
+cooldown_parameter = SubResource("Resource_e0lf0")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_cuh05")
+adrenaline_cost_parameter = SubResource("Resource_dt5lv")
+visual = ExtResource("9_rwqgk")
+type_flags = 128
+effects = Array[ExtResource("2_gx7vq")]([SubResource("Resource_uc00d")])

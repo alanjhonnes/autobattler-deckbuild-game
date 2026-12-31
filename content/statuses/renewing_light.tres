@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_8kdy7"]
+[ext_resource type="Script" path="res://combat/effects/regeneration_behavior.gd" id="2_fr7fn"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="3_13ag3"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="4_sp602"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="5_h6jje"]
+[ext_resource type="Script" path="res://combat/effects/restore_energy_effect.gd" id="6_2nq4v"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="7_knybm"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="8_uwm8o"]
+[ext_resource type="Resource" path="res://content/visuals/renewing_light.tres" id="9_33w6w"]
+
+[sub_resource type="Resource" id="Resource_u85es"]
+script = ExtResource("2_fr7fn")
+
+[sub_resource type="Resource" id="Resource_yqi32"]
+script = ExtResource("3_13ag3")
+base = 5.0
+
+[sub_resource type="Resource" id="Resource_0prcc"]
+script = ExtResource("6_2nq4v")
+flat_parameter = SubResource("Resource_yqi32")
+
+[sub_resource type="Resource" id="Resource_ywn2y"]
+script = ExtResource("4_sp602")
+self_end_only = true
+key = &"trigger_0"
+trigger = 9
+side = 2
+effects = Array[ExtResource("5_h6jje")]([SubResource("Resource_0prcc")])
+
+[resource]
+script = ExtResource("7_knybm")
+visual = ExtResource("9_33w6w")
+id = &"renewing_light"
+title = "Renewing Light"
+description = "Restore 8 HP per second. Recover 5 energy when this ends."
+category = 1
+stacking = 1
+duration = 8.0
+prominent = true
+tint = Color(0.5764706, 0.9411765, 0.7411765, 1)
+icon = &"cross"
+report_expiry = true
+reactions = Array[ExtResource("4_sp602")]([SubResource("Resource_ywn2y")])
+behaviors = Array[ExtResource("1_8kdy7")]([SubResource("Resource_u85es")])

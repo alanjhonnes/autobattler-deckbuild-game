@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_latko"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_28ft2"]
+[ext_resource type="Resource" path="res://content/vfx/impact/aegis.tres" id="3_gyq4s"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="4_ydqlk"]
+
+[resource]
+script = ExtResource("4_ydqlk")
+motif = &"reversal_of_fortune"
+tint = Color(1, 0.95686275, 0.68235296, 1)
+power = 1.0
+casting = ExtResource("1_latko")
+impact = ExtResource("3_gyq4s")
+cast_audio = true
+icon = &"shield"
+audio_family = &"ward"

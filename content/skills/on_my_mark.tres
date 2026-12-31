@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_fslbh"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_x0us6"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_x0yad"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_pscfm"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="5_ac4qw"]
+[ext_resource type="Script" path="res://combat/effects/gain_adrenaline_effect.gd" id="6_rbixw"]
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="7_ej5w1"]
+[ext_resource type="Resource" path="res://content/professions/warrior.tres" id="8_hrw4y"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="9_8knt6"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="10_pmfqx"]
+[ext_resource type="Resource" path="res://content/visuals/on_my_mark.tres" id="11_yfl20"]
+
+[sub_resource type="Resource" id="Resource_4hica"]
+script = ExtResource("1_fslbh")
+
+[sub_resource type="Resource" id="Resource_igboo"]
+script = ExtResource("1_fslbh")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_g2el4"]
+script = ExtResource("1_fslbh")
+base = 12.0
+
+[sub_resource type="Resource" id="Resource_2js3g"]
+script = ExtResource("3_x0yad")
+weights = Dictionary[StringName, float]({
+&"Tactics": 1.0
+})
+add_per_step = 0.15
+integer = false
+
+[sub_resource type="Resource" id="Resource_i1kwo"]
+script = ExtResource("1_fslbh")
+base = -1.0
+scaling = SubResource("Resource_2js3g")
+
+[sub_resource type="Resource" id="Resource_nfxth"]
+script = ExtResource("1_fslbh")
+
+[sub_resource type="Resource" id="Resource_50aqu"]
+script = ExtResource("1_fslbh")
+base = 2.0
+
+[sub_resource type="Resource" id="Resource_s52v2"]
+script = ExtResource("4_pscfm")
+override_types = true
+status = ExtResource("5_ac4qw")
+stack_count_parameter = SubResource("Resource_50aqu")
+potency_parameter = SubResource("Resource_nfxth")
+duration_parameter = SubResource("Resource_i1kwo")
+
+[sub_resource type="Resource" id="Resource_0w1f1"]
+script = ExtResource("6_rbixw")
+
+[sub_resource type="Resource" id="Resource_7rlkk"]
+script = ExtResource("7_ej5w1")
+selection = 3
+effects = Array[ExtResource("2_x0us6")]([SubResource("Resource_0w1f1")])
+
+[sub_resource type="Resource" id="Resource_7p1oh"]
+script = ExtResource("1_fslbh")
+base = 4.0
+
+[sub_resource type="Resource" id="Resource_72rw0"]
+script = ExtResource("10_pmfqx")
+
+[resource]
+script = ExtResource("9_8knt6")
+targeting = SubResource("Resource_72rw0")
+id = &"on_my_mark"
+profession = ExtResource("8_hrw4y")
+title = "On My Mark!"
+timing = 2
+cast_time_parameter = SubResource("Resource_igboo")
+cooldown_parameter = SubResource("Resource_g2el4")
+energy_cost_parameter = SubResource("Resource_7p1oh")
+adrenaline_cost_parameter = SubResource("Resource_4hica")
+visual = ExtResource("11_yfl20")
+type_flags = 8
+effects = Array[ExtResource("2_x0us6")]([SubResource("Resource_s52v2"), SubResource("Resource_7rlkk")])

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillVisual" format=3]
+
+[ext_resource type="Resource" path="res://content/vfx/cast/arcane_allies.tres" id="1_q5e5n"]
+[ext_resource type="Script" path="res://combat/view/presentation_cue.gd" id="2_m8im0"]
+[ext_resource type="Resource" path="res://content/vfx/drain_recovery.tres" id="3_kdnxd"]
+[ext_resource type="Resource" path="res://content/vfx/impact/life_drain.tres" id="4_tw3p0"]
+[ext_resource type="Script" path="res://combat/view/skill_visual.gd" id="5_mkvwa"]
+
+[sub_resource type="Resource" id="Recovery"]
+script = ExtResource("2_m8im0")
+anchor = 1
+visual = ExtResource("3_kdnxd")
+audio_family = &"heal"
+
+[resource]
+script = ExtResource("5_mkvwa")
+motif = &"devour_hexes"
+tint = Color(0.8039216, 0.56078434, 1, 1)
+power = 1.45
+casting = ExtResource("1_q5e5n")
+impact = ExtResource("4_tw3p0")
+cast_audio = true
+icon = &"drain"
+audio_family = &"shadow"
+cues = Array[ExtResource("2_m8im0")]([SubResource("Recovery")])

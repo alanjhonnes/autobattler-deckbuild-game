@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_mi2j7"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="2_ku13f"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="3_4fb80"]
+[ext_resource type="Resource" path="res://content/statuses/doom.tres" id="4_pd73q"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="5_uhc6x"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="6_o33b5"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="7_ygntb"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="8_dpjeb"]
+[ext_resource type="Resource" path="res://content/skills/doom.tres" id="9_ksosm"]
+
+[sub_resource type="Resource" id="Resource_nuif6"]
+script = ExtResource("3_4fb80")
+status = ExtResource("4_pd73q")
+
+[sub_resource type="Resource" id="Resource_snjnr"]
+script = ExtResource("5_uhc6x")
+query = SubResource("Resource_nuif6")
+field = 14
+
+[sub_resource type="Resource" id="Resource_bk0su"]
+script = ExtResource("2_ku13f")
+test = 4
+value = SubResource("Resource_snjnr")
+threshold = 0.0
+
+[sub_resource type="Resource" id="Resource_exrdr"]
+script = ExtResource("6_o33b5")
+condition = SubResource("Resource_bk0su")
+
+[sub_resource type="Resource" id="Resource_duc0q"]
+script = ExtResource("5_uhc6x")
+
+[sub_resource type="Resource" id="Resource_imgcd"]
+script = ExtResource("2_ku13f")
+value = SubResource("Resource_duc0q")
+threshold = 50.0
+
+[sub_resource type="Resource" id="Resource_va6ja"]
+script = ExtResource("6_o33b5")
+condition = SubResource("Resource_imgcd")
+
+[sub_resource type="Resource" id="Resource_1l31e"]
+script = ExtResource("7_ygntb")
+
+[resource]
+script = ExtResource("8_dpjeb")
+skill = ExtResource("9_ksosm")
+conditions = Array[ExtResource("1_mi2j7")]([SubResource("Resource_exrdr"), SubResource("Resource_va6ja")])
+rankings = Array[ExtResource("7_ygntb")]([SubResource("Resource_1l31e")])

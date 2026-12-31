@@ -4,11 +4,23 @@
 [ext_resource type="Resource" path="res://content/skills/rally.tres" id="skill"]
 [ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="ctype"]
 [ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="ranking"]
-[ext_resource type="Script" path="res://combat/ai/health_condition.gd" id="c0"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="value"]
+[ext_resource type="Script" path="res://combat/definitions/combat_condition.gd" id="check"]
+[ext_resource type="Script" path="res://combat/ai/combat_condition_adapter.gd" id="c0"]
+
+[sub_resource type="Resource" id="Ratio"]
+script = ExtResource("value")
+field = 3
+
+[sub_resource type="Resource" id="Threshold"]
+script = ExtResource("check")
+test = 2
+value = SubResource("Ratio")
+threshold = 0.85
 
 [sub_resource type="Resource" id="C0"]
 script = ExtResource("c0")
-maximum = 0.85
+condition = SubResource("Threshold")
 
 [sub_resource type="Resource" id="Focus"]
 script = ExtResource("ranking")

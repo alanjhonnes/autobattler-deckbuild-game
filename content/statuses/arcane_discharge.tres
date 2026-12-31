@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_xhoog"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_jw7rf"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_fjt1s"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="4_nesi6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="5_xwhpt"]
+[ext_resource type="Script" path="res://combat/effects/indirect_damage_effect.gd" id="6_v4kmp"]
+[ext_resource type="Script" path="res://combat/effects/targeted_effect.gd" id="7_4oqoc"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="8_3cpv0"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="9_p80cp"]
+[ext_resource type="Resource" path="res://content/visuals/arcane_discharge.tres" id="10_gemli"]
+
+[sub_resource type="Resource" id="Resource_2rpn7"]
+script = ExtResource("3_fjt1s")
+weights = Dictionary[StringName, float]({
+&"Channeling": 1.0
+})
+add_per_step = 1.0
+
+[sub_resource type="Resource" id="Resource_gqm7v"]
+script = ExtResource("2_jw7rf")
+base = 20.0
+scaling = SubResource("Resource_2rpn7")
+
+[sub_resource type="Resource" id="Resource_5mb4y"]
+script = ExtResource("2_jw7rf")
+base = 25.0
+
+[sub_resource type="Resource" id="Resource_vli30"]
+script = ExtResource("6_v4kmp")
+amount_parameter = SubResource("Resource_5mb4y")
+
+[sub_resource type="Resource" id="Resource_5iwrh"]
+script = ExtResource("7_4oqoc")
+selection = 2
+effects = Array[ExtResource("5_xwhpt")]([SubResource("Resource_vli30")])
+
+[sub_resource type="Resource" id="Resource_f5vsp"]
+script = ExtResource("4_nesi6")
+self_end_only = true
+key = &"trigger_0"
+trigger = 9
+side = 2
+effects = Array[ExtResource("5_xwhpt")]([SubResource("Resource_5iwrh")])
+
+[sub_resource type="Resource" id="Resource_gljun"]
+script = ExtResource("9_p80cp")
+stat = 5
+value_parameter = SubResource("Resource_gqm7v")
+value = 20.0
+
+[resource]
+script = ExtResource("8_3cpv0")
+stat_modifiers = Array[ExtResource("9_p80cp")]([SubResource("Resource_gljun")])
+visual = ExtResource("10_gemli")
+id = &"arcane_discharge"
+title = "Arcane Discharge"
+description_template = "Gain {0} armor. When this ends, deal 25 damage to your current enemy."
+description_values = Array[ExtResource("2_jw7rf")]([SubResource("Resource_gqm7v")])
+description = "Gain 20 armor. When this ends, deal 25 damage to your current enemy."
+category = 1
+stacking = 1
+duration = 4.0
+prominent = true
+tint = Color(0.67058825, 0.6039216, 1, 1)
+icon = &"barrier"
+report_expiry = true
+reactions = Array[ExtResource("4_nesi6")]([SubResource("Resource_f5vsp")])

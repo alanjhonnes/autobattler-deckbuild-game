@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_ql2ju"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_mqxxq"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_31fxk"]
+[ext_resource type="Script" path="res://combat/effects/apply_status_effect.gd" id="4_nirsn"]
+[ext_resource type="Resource" path="res://content/statuses/barbed_arrows.tres" id="5_p17an"]
+[ext_resource type="Resource" path="res://content/professions/ranger.tres" id="6_ho5td"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="7_uxuc8"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="8_b3vti"]
+[ext_resource type="Resource" path="res://content/visuals/barbed_arrows.tres" id="9_uu26g"]
+
+[sub_resource type="Resource" id="Resource_vdas5"]
+script = ExtResource("1_ql2ju")
+
+[sub_resource type="Resource" id="Resource_axmjg"]
+script = ExtResource("1_ql2ju")
+base = 1.5
+
+[sub_resource type="Resource" id="Resource_a0fye"]
+script = ExtResource("1_ql2ju")
+base = 22.0
+
+[sub_resource type="Resource" id="Resource_gcqbl"]
+script = ExtResource("3_31fxk")
+weights = Dictionary[StringName, float]({
+&"Wilderness Survival": 1.0
+})
+add_per_step = 0.25
+integer = false
+
+[sub_resource type="Resource" id="Resource_2665l"]
+script = ExtResource("1_ql2ju")
+base = -1.0
+scaling = SubResource("Resource_gcqbl")
+
+[sub_resource type="Resource" id="Resource_8lkmp"]
+script = ExtResource("1_ql2ju")
+
+[sub_resource type="Resource" id="Resource_147x5"]
+script = ExtResource("1_ql2ju")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_ogc18"]
+script = ExtResource("4_nirsn")
+status = ExtResource("5_p17an")
+stack_count_parameter = SubResource("Resource_147x5")
+potency_parameter = SubResource("Resource_8lkmp")
+duration_parameter = SubResource("Resource_2665l")
+
+[sub_resource type="Resource" id="Resource_jxw4h"]
+script = ExtResource("1_ql2ju")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_roo7l"]
+script = ExtResource("8_b3vti")
+pattern = 3
+
+[resource]
+script = ExtResource("7_uxuc8")
+targeting = SubResource("Resource_roo7l")
+id = &"barbed_arrows"
+profession = ExtResource("6_ho5td")
+title = "Barbed Arrows"
+targets_ally = true
+timing = 1
+cast_time_parameter = SubResource("Resource_axmjg")
+cooldown_parameter = SubResource("Resource_a0fye")
+aftercast = 0.35
+energy_cost_parameter = SubResource("Resource_jxw4h")
+adrenaline_cost_parameter = SubResource("Resource_vdas5")
+visual = ExtResource("9_uu26g")
+type_flags = 64
+effects = Array[ExtResource("2_mqxxq")]([SubResource("Resource_ogc18")])

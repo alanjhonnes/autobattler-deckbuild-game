@@ -203,8 +203,11 @@ func relationships() -> Dictionary:
 ## Payloads are prepared and inspected, but never become direct skill effects
 ## or contribute action tags and activation requirements.
 func all_effects(include_reactions := false) -> Array[SkillEffect]:
+	return collect_effects(effects,include_reactions)
+
+static func collect_effects(roots: Array[SkillEffect], include_reactions := false) -> Array[SkillEffect]:
 	var result: Array[SkillEffect] = []
-	var pending: Array[SkillEffect] = effects.duplicate()
+	var pending: Array[SkillEffect] = roots.duplicate()
 	# Keep preview binding indices stable by visiting all direct effects first.
 	var payloads: Array[SkillEffect] = []
 	while not pending.is_empty() or not payloads.is_empty():

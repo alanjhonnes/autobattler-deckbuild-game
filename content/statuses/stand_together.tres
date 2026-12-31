@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="StatusDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/effects/status_behavior.gd" id="1_5tyrv"]
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="2_8xctg"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="3_86kqo"]
+[ext_resource type="Script" path="res://combat/definitions/triggered_reaction.gd" id="4_cjywa"]
+[ext_resource type="Script" path="res://combat/definitions/status_definition.gd" id="5_ynp8s"]
+[ext_resource type="Script" path="res://combat/definitions/stat_modifier.gd" id="6_ukost"]
+[ext_resource type="Resource" path="res://content/visuals/stand_together.tres" id="7_gjobv"]
+
+[sub_resource type="Resource" id="Resource_x62iv"]
+script = ExtResource("3_86kqo")
+weights = Dictionary[StringName, float]({
+&"Inspiration": 1.0
+})
+add_per_step = 1.0
+
+[sub_resource type="Resource" id="Resource_d5t16"]
+script = ExtResource("2_8xctg")
+base = 25.0
+scaling = SubResource("Resource_x62iv")
+
+[sub_resource type="Resource" id="Resource_ir7ej"]
+script = ExtResource("6_ukost")
+stat = 5
+value_parameter = SubResource("Resource_d5t16")
+value = 25.0
+
+[resource]
+script = ExtResource("5_ynp8s")
+stat_modifiers = Array[ExtResource("6_ukost")]([SubResource("Resource_ir7ej")])
+visual = ExtResource("7_gjobv")
+id = &"stand_together"
+title = "Stand Together!"
+description_template = "Enchanted allies gain {0} armor."
+description_values = Array[ExtResource("2_8xctg")]([SubResource("Resource_d5t16")])
+description = "Enchanted allies gain 25 armor."
+category = 1
+stacking = 1
+duration = 5.0
+prominent = true
+tint = Color(1, 0.8392157, 0.53333336, 1)
+icon = &"rampart"
+report_expiry = true

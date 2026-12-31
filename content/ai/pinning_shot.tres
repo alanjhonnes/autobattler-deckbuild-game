@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillRule" format=3]
+
+[ext_resource type="Script" path="res://combat/ai/ai_condition.gd" id="1_jcqmk"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="2_4mk4w"]
+[ext_resource type="Resource" path="res://content/statuses/mark.tres" id="3_w0col"]
+[ext_resource type="Script" path="res://combat/ai/status_window.gd" id="4_omdbe"]
+[ext_resource type="Script" path="res://combat/ai/target_ranking.gd" id="5_vg2om"]
+[ext_resource type="Script" path="res://combat/ai/skill_rule.gd" id="6_67s2m"]
+[ext_resource type="Resource" path="res://content/skills/pinning_shot.tres" id="7_axita"]
+
+[sub_resource type="Resource" id="Resource_l7ufn"]
+script = ExtResource("2_4mk4w")
+status = ExtResource("3_w0col")
+
+[sub_resource type="Resource" id="Resource_tv6my"]
+script = ExtResource("4_omdbe")
+query = SubResource("Resource_l7ufn")
+
+[sub_resource type="Resource" id="Resource_eit2i"]
+script = ExtResource("2_4mk4w")
+status = ExtResource("3_w0col")
+
+[sub_resource type="Resource" id="Resource_o5a7f"]
+script = ExtResource("5_vg2om")
+query = SubResource("Resource_eit2i")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_ggapw"]
+script = ExtResource("5_vg2om")
+
+[resource]
+script = ExtResource("6_67s2m")
+skill = ExtResource("7_axita")
+conditions = Array[ExtResource("1_jcqmk")]([SubResource("Resource_tv6my")])
+rankings = Array[ExtResource("5_vg2om")]([SubResource("Resource_o5a7f"), SubResource("Resource_ggapw")])

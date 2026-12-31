@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/definitions/scalable_parameter.gd" id="1_28rk6"]
+[ext_resource type="Script" path="res://combat/effects/skill_effect.gd" id="2_pu8ix"]
+[ext_resource type="Script" path="res://combat/definitions/effect_formula.gd" id="3_j13xv"]
+[ext_resource type="Script" path="res://combat/definitions/formula_term.gd" id="4_qpxwb"]
+[ext_resource type="Script" path="res://combat/definitions/status_query.gd" id="5_bdqhs"]
+[ext_resource type="Script" path="res://combat/definitions/combat_value.gd" id="6_hfheb"]
+[ext_resource type="Script" path="res://combat/definitions/attribute_scaling.gd" id="7_ki64q"]
+[ext_resource type="Script" path="res://combat/effects/damage_effect.gd" id="8_q4h43"]
+[ext_resource type="Resource" path="res://content/professions/paladin.tres" id="9_o80yw"]
+[ext_resource type="Script" path="res://combat/definitions/skill_definition.gd" id="10_d1etk"]
+[ext_resource type="Script" path="res://combat/definitions/target_selector.gd" id="11_4d22b"]
+[ext_resource type="Resource" path="res://content/visuals/judgment.tres" id="12_6scne"]
+
+[sub_resource type="Resource" id="Resource_vr3x7"]
+script = ExtResource("1_28rk6")
+
+[sub_resource type="Resource" id="Resource_jgqe7"]
+script = ExtResource("1_28rk6")
+base = 1.0
+
+[sub_resource type="Resource" id="Resource_5ixti"]
+script = ExtResource("1_28rk6")
+base = 7.0
+
+[sub_resource type="Resource" id="Resource_ibu2x"]
+script = ExtResource("5_bdqhs")
+count_limit = 3
+required_types = Array[StringName]([&"enchantment"])
+
+[sub_resource type="Resource" id="Resource_vprmj"]
+script = ExtResource("6_hfheb")
+query = SubResource("Resource_ibu2x")
+field = 14
+caster = true
+
+[sub_resource type="Resource" id="Resource_kq348"]
+script = ExtResource("4_qpxwb")
+value = SubResource("Resource_vprmj")
+operation = 1
+coefficient = 0.25
+
+[sub_resource type="Resource" id="Resource_p3krq"]
+script = ExtResource("3_j13xv")
+terms = Array[ExtResource("4_qpxwb")]([SubResource("Resource_kq348")])
+
+[sub_resource type="Resource" id="Resource_jf86f"]
+script = ExtResource("7_ki64q")
+weights = Dictionary[StringName, float]({
+&"Valor": 1.0
+})
+add_per_step = 4.0
+
+[sub_resource type="Resource" id="Resource_n6ctr"]
+script = ExtResource("1_28rk6")
+base = 160.0
+scaling = SubResource("Resource_jf86f")
+formula = SubResource("Resource_p3krq")
+
+[sub_resource type="Resource" id="Resource_flpq1"]
+script = ExtResource("1_28rk6")
+
+[sub_resource type="Resource" id="Resource_lhl5d"]
+script = ExtResource("8_q4h43")
+weapon_mode = true
+amount_parameter = SubResource("Resource_n6ctr")
+bonus_parameter = SubResource("Resource_flpq1")
+
+[sub_resource type="Resource" id="Resource_fpbbg"]
+script = ExtResource("1_28rk6")
+base = 6.0
+
+[sub_resource type="Resource" id="Resource_e31f1"]
+script = ExtResource("11_4d22b")
+
+[resource]
+script = ExtResource("10_d1etk")
+targeting = SubResource("Resource_e31f1")
+id = &"judgment"
+profession = ExtResource("9_o80yw")
+title = "Judgment"
+cast_time_parameter = SubResource("Resource_jgqe7")
+cooldown_parameter = SubResource("Resource_5ixti")
+energy_cost_parameter = SubResource("Resource_fpbbg")
+adrenaline_cost_parameter = SubResource("Resource_vr3x7")
+visual = ExtResource("12_6scne")
+type_flags = 1
+effects = Array[ExtResource("2_pu8ix")]([SubResource("Resource_lhl5d")])

@@ -50,6 +50,8 @@ func _init(base: SkillDefinition, build: Build, stats: CombatantState.Stats) -> 
 		var bindings: Array[Value] = by_effect[effect] if needs_links else effect.scalable_values()
 		if not effect is HitEffect:
 			var line: String = effect.summary() if effect is InterruptActivationEffect else effect.describe_for(attack)
+			# The flat traversal below already prints each child effect.
+			if effect is TargetedEffect: line = effect.target_label()
 			if effect in recovery and effect is HealEffect and effect.basis == HealEffect.HealBasis.FLAT and not effect.amount_formula:
 				line = "Heal self for %d HP on a damaging hit" % effect.amount
 			if effect is DamageEffect and not effect.amount_formula:
