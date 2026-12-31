@@ -4,6 +4,7 @@ const Region = preload("res://content/story/greenvale.gd")
 const Progression = preload("res://story/progression.gd")
 const SAVE_VERSION := 3
 const ACTIVE_SLOTS := 8
+const CHEAT_GOLD := 1000
 const Setup = preload("res://party/party_setup.gd")
 const Store = preload("res://app/save_store.gd")
 const HERO := "Hero"
@@ -163,18 +164,35 @@ func quest() -> void:
 	elif "road" in data.cleared and "returned" not in data.quests:
 		data.quests.append("returned")
 		data.gold += Region.QUEST_GOLD
-		_recruit("Mira")
-		data.message = "Road cleared   ·   +%d gold   ·   Mira joined. Train a skill before Alderwood." % Region.QUEST_GOLD
+		var joined := _recruit("Mira")
+		data.message = "Road cleared   ·   +%d gold   ·   " % Region.QUEST_GOLD
+		if joined:
+			data.message += "Mira joined. "
+		data.message += "Train a skill before Alderwood."
 	elif "wood" in data.cleared and "Rowan" not in data.heroes:
 		_recruit("Rowan")
 	else:
 		return
 	save()
 
-func _recruit(id: String) -> void:
+func _recruit(id: String) -> bool:
+	if id in data.heroes:
+		return false
 	var info: Array = Region.COMPANIONS[id]
 	_join(id,info[0],info[1])
 	data.message = id + " joined the party."
+	return true
+
+func recruit_all() -> void:
+	if dirty or data.is_empty() or data.site:
+		return
+	var joined := PackedStringArray()
+	for id in Region.COMPANIONS:
+		if _recruit(id):
+			joined.append(id)
+	if not joined.is_empty():
+		data.message = "Recruited " + ", ".join(joined)
+		save()
 
 func training_lock(key: String, id: String) -> String:
 	if data.is_empty() or id not in data.heroes or not eligible(build_for(id),key):
@@ -198,6 +216,27 @@ func buy(key: String, id := HERO) -> bool:
 	data.message = "Learned %s. Equip it in Party." % rules[key].skill.title
 	save()
 	return true
+
+func unlock_all_skills() -> void:
+	if dirty or data.is_empty() or data.site:
+		return
+	for key in rules:
+		if key not in data.learned:
+			data.learned.append(key)
+	save()
+
+func level_up_all() -> void:
+	if dirty or data.is_empty() or data.site:
+		return
+	for id in data.roster:
+		data.heroes[id].xp += Progression.needed(level(id))
+	save()
+
+func gain_gold() -> void:
+	if dirty or data.is_empty() or data.site:
+		return
+	data.gold += CHEAT_GOLD
+	save()
 
 func toggle(id: String, key: String, manual := false) -> void:
 	if dirty or data.site or id not in data.heroes or key not in data.learned:
@@ -350,9 +389,8 @@ func resolve(attempt: int, state: BattleState) -> bool:
 				data.side_wins.append(data.site+"/"+data.mission)
 		elif data.site not in data.cleared:
 			data.cleared.append(data.site)
-			if data.site == "mine":
-				var report: String = data.message
-				_recruit("Garrick")
+			var report: String = data.message
+			if data.site == "mine" and _recruit("Garrick"):
 				victory.recruit = "Garrick"
 				data.message += "   " + report
 		var route := Region.route(data.site,data.mission)

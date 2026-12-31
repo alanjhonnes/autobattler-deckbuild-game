@@ -126,20 +126,57 @@ func _render() -> void:
 	var d := game.data
 	_mark("Treasure",967,42)
 	_text("%d gold" % d.gold,992,26,104,17,GOLD)
-	var x := 330
-	for section in ["Village","World map","Party","Trainer"]:
-		button(canvas,section.replace(" ",""),section,Rect2(x,21,140,44),_go.bind(section),tab==section)
-		x += 148
+	var x := 280
+	for section in ["Village","World map","Party","Trainer","Cheats"]:
+		button(canvas,section.replace(" ",""),section,Rect2(x,21,122,44),_go.bind(section),tab==section)
+		x += 130
 	match tab:
 		"Village": _village()
 		"World map": _map()
 		"Party","Trainer": _skills()
 		"Deploy": _deploy()
+		"Cheats": _cheats()
 	if tab == "Party" and party_tab == "Build":
 		return
 	_panel(Rect2(36,714,1208,62))
 	_mark("Event",70,745,MINT,24)
 	_text(d.message,99,729,1125,16,MINT)
+
+func _cheats() -> void:
+	_panel(Rect2(240,120,800,550))
+	_text("Story cheats",280,146,700,30,PAPER,true)
+	_text("Changes are saved immediately to this campaign.",280,200,720,17,GOLD)
+	var count: int = game.data.roster.size() - 1
+	var full := count == Region.COMPANIONS.size()
+	_text("%d of %d companions recruited" % [count,Region.COMPANIONS.size()],280,268,430,20)
+	var recruit_title := "All heroes recruited" if full else "Recruit all heroes"
+	var recruit := button(canvas,"RecruitAll",recruit_title,Rect2(750,260,250,50),_apply_cheat.bind(game.recruit_all),not full)
+	recruit.disabled = full
+	var learned: int = game.data.learned.size()
+	_text("%d of %d skills learned" % [learned,game.rules.size()],280,347,430,20)
+	_text("Class and equipment requirements still apply.",280,384,450,16,MUTED)
+	var complete := learned == game.rules.size()
+	var title := "All skills unlocked" if complete else "Unlock all skills"
+	var unlock := button(canvas,"UnlockAllSkills",title,Rect2(750,354,250,50),_apply_cheat.bind(game.unlock_all_skills),not complete)
+	unlock.disabled = complete
+	_text("Balance    ·    %d gold" % game.data.gold,280,467,430,20)
+	button(canvas,"GainGold","Gain %d gold" % Campaign.CHEAT_GOLD,Rect2(750,460,250,50),_apply_cheat.bind(game.gain_gold),true)
+	var levels := PackedStringArray()
+	var capped := true
+	for id in game.data.roster:
+		var current := game.level(id)
+		levels.append("%s Lv %d" % [id,current])
+		if current < Progression.TABLE.max_level:
+			capped = false
+	_text("Party levels",280,546,430,20)
+	_text("   ·   ".join(levels),280,583,455,16,MUTED)
+	var level_title := "All heroes at max level" if capped else "Level up all heroes"
+	var level_button := button(canvas,"LevelUpAll",level_title,Rect2(750,555,250,50),_apply_cheat.bind(game.level_up_all),not capped)
+	level_button.disabled = capped
+
+func _apply_cheat(action: Callable) -> void:
+	action.call()
+	_render()
 
 func _retry() -> void:
 	if game.save():
@@ -181,6 +218,9 @@ func _village() -> void:
 		title = "Safe passage"
 		summary = "The road is open. Mira offers her healing skills to your company. The warden has 15 gold for you."
 		action = "Claim reward and recruit Mira"
+		if "Mira" in d.heroes:
+			summary = "The road is open. The warden has 15 gold for you."
+			action = "Claim reward"
 		callback = _quest
 	if "returned" in d.quests:
 		title = "Alderwood patrol"
@@ -192,9 +232,11 @@ func _village() -> void:
 		summary = "Rowan has followed the raiders to the Ember Mines. Invite the ranger to join your party."
 		action = "Recruit Rowan"
 		callback = _quest
-	if "Rowan" in d.heroes:
+	if "wood" in d.cleared and "Rowan" in d.heroes:
 		title = "Into the mines"
 		summary = "Rescue Garrick in the first five fights of the Ember Mines. Your party will recover before the lower shaft."
+		if "Garrick" in d.heroes:
+			summary = "Clear the Ember Mines. Your party will recover before the lower shaft."
 		action = "Open world map"
 		callback = _go.bind("World map")
 	if "mine" in d.cleared:

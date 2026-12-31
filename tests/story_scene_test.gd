@@ -82,6 +82,23 @@ func run() -> void:
 	await capture("start")
 	press("Warrior")
 	await capture("village")
+	var fresh: Dictionary = flow.game.data.duplicate(true)
+	press("Cheats")
+	press("RecruitAll")
+	_check(flow.game.data.roster==["Hero","Mira","Rowan","Garrick"],"recruit all companions")
+	_check(flow.page.canvas.get_node("RecruitAll").disabled,"recruit disabled when full")
+	press("Village")
+	press("Quest")
+	_check("accepted" in flow.game.data.quests,"early recruitment preserves first quest")
+	flow.game.data.cleared.append("road")
+	flow.game.data.heroes.Mira.xp = 150
+	press("Cheats")
+	press("Village")
+	press("Quest")
+	_check("returned" in flow.game.data.quests and flow.game.data.heroes.Mira.xp==150 and flow.game.valid(flow.game.data),"reward preserves recruited Mira")
+	flow.game.data = fresh
+	press("Cheats")
+	press("Village")
 	press("Quest")
 	press("Worldmap")
 	await capture("map")
@@ -231,5 +248,26 @@ func run() -> void:
 			hero.xp = flow.game.Progression.start_xp(20)-1
 		press("Village")
 		await capture("late")
+	var gold: int = flow.game.data.gold
+	var bar: Array = flow.game.data.heroes.Hero.bar.duplicate()
+	press("Cheats")
+	press("UnlockAllSkills")
+	_check(flow.game.data.learned.size()==flow.game.rules.size(),"all skills learned")
+	_check(flow.page.canvas.get_node("UnlockAllSkills").disabled,"unlock disabled once complete")
+	_check(flow.game.data.heroes.Hero.bar==bar,"unlock preserves equipped skills")
+	press("GainGold")
+	press("GainGold")
+	_check(flow.game.data.gold==gold+2000,"repeatable gold cheat")
+	var cap: int = flow.game.Progression.TABLE.max_level
+	for hero in flow.game.data.heroes.values():
+		hero.xp = flow.game.Progression.start_xp(cap-2)+10
+	flow.game.data.heroes.Hero.xp = flow.game.Progression.start_xp(cap)
+	press("LevelUpAll")
+	for id in flow.game.data.roster:
+		var expected: int = flow.game.Progression.start_xp(cap) if id=="Hero" else flow.game.Progression.start_xp(cap-1)+10
+		_check(flow.game.data.heroes[id].xp==expected,"level up preserves progress and respects cap for "+id)
+	press("LevelUpAll")
+	_check(flow.page.canvas.get_node("LevelUpAll").disabled,"level cheat disabled at cap")
+	_check(flow.game.valid(flow.game.data),"cheats preserve valid campaign")
 	print("Story region failed = ",failed)
 	quit(int(failed))
