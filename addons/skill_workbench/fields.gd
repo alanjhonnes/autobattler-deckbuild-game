@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const Help = preload("field_help.gd")
 const Session = preload("session.gd")
 const Document = Session.Document
 const Slots = Document.Slots
@@ -77,11 +78,21 @@ func heading(text: String) -> void:
 	label.add_theme_color_override("font_color", Color("7ad6ce"))
 	_body.add_child(label)
 
-func note(text: String) -> void:
+# Labels ignore the mouse by default. PASS enables hover without blocking scrolling.
+static func explain(control: Control, hint: String) -> void:
+	if not hint: return
+	control.tooltip_text = hint
+	if control is Label: control.mouse_filter = Control.MOUSE_FILTER_PASS
+	if control is Container:
+		for child in control.get_children():
+			if child is Control and not child.tooltip_text: explain(child,hint)
+
+func note(text: String, hint := "") -> void:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.modulate.a = 0.84
+	explain(label,hint)
 	_body.add_child(label)
 
 func row(title := "") -> HBoxContainer:
@@ -91,7 +102,6 @@ func row(title := "") -> HBoxContainer:
 		var label := Label.new()
 		label.text = title
 		label.custom_minimum_size.x = 126 * scale_factor
-		label.tooltip_text = title
 		box.add_child(label)
 	return box
 
@@ -221,12 +231,12 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 			if field == &"weapon_speed" and node.timing != Session.Timing.WEAPON: continue
 			if field == &"cast_time_parameter" and node.timing != Session.Timing.CAST and node.cast_time_parameter and not node.cast_time_parameter.formula: continue
 			if field == &"id":
-				note("ID   " + String(node.id))
+				note("ID   " + String(node.id), Help.describe(node,field))
 				continue
 			if field == &"energy_cost_parameter" and node.type_flags & Types.bit(&"signet"):
 				note("Signet costs must be zero, with no formulas.")
 		if node is StatusDefinition and field == &"id":
-			note("Status ID   " + String(node.id))
+			note("Status ID   " + String(node.id), Help.describe(node,field))
 			continue
 		if node is ApplyStatusEffect and field == &"status_types" and not node.override_types: continue
 		var value: Variant = node.get(field)
@@ -240,7 +250,7 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 		if value is ScalableParameter:
 			var box := row(title)
 			_text(box, value.base, func(v): _write(value, &"base", v))
-			button(box, "Scaling •" if value.scaling or value.formula else "Scaling", _toggle.bind(key))
+			button(box, "Scaling •" if value.scaling or value.formula else "Scaling", _toggle.bind(key)).tooltip_text = "Edit attribute scaling and combat formulas. A dot indicates an existing rule."
 			if expanded.get(key, false):
 				_nested(func():
 					heading(title + "  /  Scaling and formula")
@@ -264,6 +274,10 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 			_dictionary(node, field, title, value)
 		else:
 			_scalar(node, field, title, value, info)
+		var hint := Help.describe(node,field)
+		for i in range(first,_body.get_child_count()):
+			var item := _body.get_child(i)
+			if item is HBoxContainer or item is Label: explain(item,hint)
 		if _matches(key) and not highlighted and _body.get_child_count() > first: mark(_body.get_child(first))
 
 func _scalar(node: Resource, field: StringName, title: String, value: Variant, info: Dictionary) -> void:
@@ -279,7 +293,10 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 		for entry in info.hint_string.split(","):
 			names.append(entry.get_slice(":", 0).capitalize())
 			values.append(int(entry.get_slice(":", 1)) if ":" in entry else values.size())
-		picker(box, names, values.find(value), func(i): _write(node, field, values[i]))
+		var options := picker(box, names, values.find(value), func(i): _write(node, field, values[i]))
+		if node is CombatValue and field == &"field":
+			for i in values.size():
+				options.get_popup().set_item_tooltip(i, Help.FIELD_HINTS.get(values[i], ""))
 	elif info.hint == PROPERTY_HINT_FLAGS:
 		var flags := HFlowContainer.new()
 		flags.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -331,6 +348,10 @@ func _ramp(node: Resource, field: StringName, title: String, value: Resource, gr
 
 func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	var box := row(title)
+	_object_controls(box,node,field,title,key,value)
+	explain(box,Help.describe(node,field))
+
+func _object_controls(box: HBoxContainer, node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	if _matches(key):
 		if requested == key or not value or Graph.external(value): mark(box)
 		else: expanded[key] = true
@@ -431,6 +452,7 @@ func _entries(node: Resource, field: StringName, title: String, key: String, val
 			copy.remove_at(i)
 			_write(node, field, copy)
 		)
+		explain(line, Help.describe(node,field))
 		if item is Resource and expanded.get(sub, false): _nested(_properties.bind(item, sub))
 
 func _append(node: Resource, field: StringName, values: Array, item: Variant) -> void:

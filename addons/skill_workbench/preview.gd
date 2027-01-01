@@ -46,7 +46,8 @@ func _ready() -> void:
 	play = Fields.button(buttons,"Pause",_toggle)
 	Fields.button(buttons,"Restart",func(): seek(0); _pause(false))
 	Fields.button(buttons,"+1 tick",func(): _pause(true); seek(floorf(tick)+1))
-	Fields.picker(buttons,["0.1×","0.25×","0.5×","1×","2×"],3,func(i): speed = SPEEDS[i])
+	Fields.picker(buttons,["0.1×","0.25×","0.5×","1×","2×"],3,func(i): speed = SPEEDS[i]).tooltip_text = "Change preview speed without modifying the saved timing."
+	loop.tooltip_text = "Restart the preview automatically when it reaches the end."
 	loop.text = "Loop"
 	loop.button_pressed = true
 	buttons.add_child(loop)

@@ -62,6 +62,7 @@ func _ready() -> void:
 	add_child(split)
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	var left := _column(split, "LIBRARY", 216)
+	search.tooltip_text = "Filter the library by name, gameplay tag or related status."
 	search.placeholder_text = "Find skill, tag, status…"
 	search.clear_button_enabled = true
 	search.text_changed.connect(_filter)
@@ -268,6 +269,7 @@ func _branch(parent: TreeItem, path: String, doc: Doc, node: Resource, label: St
 		var sub := path + "." + slot.field
 		var group := _item(item, sub, slot.label, {"doc":doc,"owner":node,"slot":slot})
 		group.set_custom_color(0, Color("a0b4d2"))
+		group.set_tooltip_text(0, Fields.Help.describe(node,slot.field) + "\n" + sub)
 		var value: Variant = node.get(slot.field)
 		var children: Array = value if slot.many else [value]
 		for i in children.size():
@@ -640,10 +642,12 @@ func _new_dialog(copy: bool) -> void:
 	body.size_flags_horizontal = SIZE_EXPAND_FILL
 	content.add_child(body)
 	var name_field := LineEdit.new()
+	name_field.tooltip_text = "Name shown in the skill library and in combat. Editing it also suggests a file ID."
 	name_field.placeholder_text = "Skill title"
 	if copy: name_field.text = session.skill.draft.title + " Copy"
 	body.add_child(name_field)
 	var id := LineEdit.new()
+	id.tooltip_text = "Unique lowercase identifier used for the skill and AI filenames. Use underscores between words."
 	id.placeholder_text = "File ID, e.g. leeching_venom"
 	id.text = name_field.text.to_snake_case()
 	body.add_child(id)
@@ -653,6 +657,7 @@ func _new_dialog(copy: bool) -> void:
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var picker := Fields.picker(body, types, 0, func(i): hint.text = Session.hint(Types.IDS[i-1] if i else &""))
+	picker.tooltip_text = "Choose a starting skill type to populate compatible settings and effects."
 	picker.visible = not copy
 	hint.text = "Copies mechanics and AI. External assets stay linked." if copy else Session.hint(&"")
 	body.add_child(hint)

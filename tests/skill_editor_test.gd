@@ -194,6 +194,7 @@ func _screen(t) -> void:
 	screen._remove(screen.records[screen.chosen])
 	screen._render()
 	t.check(doc.draft.effects == parts and doc.undo() and doc.draft.effects[1] == null and doc.redo() and doc.draft.effects == parts,"Remove missing entry and restore with undo")
+	_field_help(t,screen)
 	_condition_visibility(t)
 	_nested_fields(t,screen)
 	_review_links(t,screen)
@@ -203,6 +204,43 @@ func _guides(form: Control) -> Array:
 	return form.find_children("*","MarginContainer",true,false).filter(
 		func(guide): return guide.get_child_count() == 1 and guide.get_child(0) is VBoxContainer
 	)
+
+func _field_help(t, screen: Screen) -> void:
+	var term := FormulaTerm.new()
+	term.value = CombatValue.new()
+	var doc := Session.Document.new(term)
+	var form := Screen.Fields.new()
+	form.expanded[str(doc.draft.get_instance_id()) + ".value"] = true
+	form.show_node(doc,doc.draft,{"statuses":[],"attributes":[]})
+	var seen := []
+	for row in form.find_children("*","HBoxContainer",true,false):
+		if not row.get_child(0) is Label or row.get_child(0).text != "Field": continue
+		var options: OptionButton = row.get_child(1)
+		t.check(options.tooltip_text == row.get_child(0).tooltip_text, "Term Field label and selector share help")
+		for i in options.item_count:
+			doc.draft.value.field = CombatValue.Field.values()[i]
+			var tip := options.get_popup().get_item_tooltip(i)
+			t.check(tip.length() > 20 and tip not in seen and tip == Screen.Fields.Help.describe(doc.draft.value,&"field"), "Distinct menu and selected help for " + options.get_item_text(i))
+			seen.append(tip)
+	t.check(seen.size() == CombatValue.Field.size(), "Every formula Field has a dropdown tooltip")
+	form.free()
+	var scripts := [SkillDefinition, TargetSelector, SkillRule, TargetRanking, CombatCondition, CombatValue,
+		StatusQuery, StatusDefinition, StatusDefinition.Modifier, TriggeredReaction, EmpowermentDefinition,
+		EmpowermentModifier, PeriodicDamageBehavior, MitigationBehavior, AttributeScaling, ScalableParameter,
+		EffectFormula, FormulaTerm, SkillVisual, SkillVisual.Cue, VisualPhase, ProjectileProfile]
+	scripts.append_array(screen._scripts("effects", SkillEffect))
+	scripts.append_array(screen._scripts("ai", AICondition))
+	scripts.append_array(screen._scripts("view/vfx", VisualComponent))
+	for script: Script in scripts:
+		var node: Resource = script.new()
+		for info in node.get_property_list():
+			if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
+			var hint := Screen.Fields.Help.describe(node,info.name)
+			t.check(hint.length() > 12, "Missing field help for %s.%s" % [script.resource_path,info.name])
+	var damage := DamageEffect.new()
+	var flat := Screen.Fields.Help.describe(damage,&"amount_parameter")
+	damage.weapon_mode = true
+	t.check(flat != Screen.Fields.Help.describe(damage,&"amount_parameter"), "Damage help changes with weapon mode")
 
 func _condition_rows(doc: Session.Document) -> Dictionary:
 	var form := Screen.Fields.new()
@@ -228,6 +266,10 @@ func _condition_visibility(t) -> void:
 	var ui := _condition_rows(doc)
 	t.check("Threshold" in ui.names and "Children" not in ui.names and "Caster" in ui.names and "Subject" not in ui.names, "AI comparisons show a unit value and threshold")
 	t.check("Query" not in ui.names and "Measure" not in ui.names and "Status" not in ui.names,"HP hides query and status inputs")
+	for title in ["Test","Threshold","Field","Caster","Value"]:
+		var label: Label = ui.rows[title].get_child(0)
+		var input: Control = ui.rows[title].get_child(1)
+		t.check(label.mouse_filter != Control.MOUSE_FILTER_IGNORE and label.tooltip_text.length() > 12 and label.tooltip_text == input.tooltip_text,"Hover label and control for " + title)
 	ui.rows.Field.get_child(1).item_selected.emit(CombatValue.Field.QUERY)
 	ui.form.free()
 	ui = _condition_rows(doc)

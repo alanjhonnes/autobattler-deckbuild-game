@@ -29,7 +29,9 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 		button(actions,"Remove",_move.bind(0))
 		button(actions,"+ Add",_add.bind(null))
 	if not cue: return
-	picker(row("Sample"),Probe.CASES,variant,sample_case.emit)
+	var sample := row("Sample")
+	picker(sample,Probe.CASES,variant,sample_case.emit)
+	explain(sample,"Preview this event scenario without changing the cue or gameplay.")
 	if probe and probe.sample:
 		# The dispatcher runs on a detached projection. Match by occurrence.
 		var played := probe.fired(index)
@@ -53,7 +55,9 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 	var delay := row("Visual delay (s)")
 	if requested == "delay": mark(delay)
 	_text(delay,cue.delay,func(value): _write(cue,&"delay",value))
+	explain(delay,Help.describe(cue,&"delay"))
 	var replace := CheckBox.new()
+	replace.tooltip_text = Help.describe(cue,&"replace_default")
 	replace.text = "Replace default visual"
 	replace.button_pressed = cue.replace_default
 	replace.toggled.connect(func(on): _write(cue,&"replace_default",on))
@@ -65,6 +69,7 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 	if requested.begins_with("conditions"): mark(chips)
 	for id in Cue.Condition.values():
 		var chip := button(chips,String(Cue.Condition.find_key(id)).capitalize(),_condition.bind(cue,id))
+		chip.tooltip_text = Help.describe(cue,&"conditions")
 		chip.toggle_mode = true
 		chip.button_pressed = id in cue.conditions
 		if chip.button_pressed: chip.modulate = Color("76d7c8")
@@ -81,12 +86,14 @@ func _choice(cue: Cue, property: StringName, label: String, values: Array) -> vo
 	var box := row(label)
 	if requested == property: mark(box)
 	picker(box,labels,values.find(cue.get(property)),func(i): _write(cue,property,values[i]))
+	explain(box,Help.describe(cue,property))
 
 func _enum(cue: Cue, property: StringName, label: String, options: Dictionary) -> void:
 	var labels := options.keys().map(func(id): return String(id).capitalize())
 	var box := row(label)
 	if requested == property: mark(box)
 	picker(box,labels,options.values().find(cue.get(property)),func(i): _write(cue,property,options.values()[i]))
+	explain(box,Help.describe(cue,property))
 
 func _condition(cue: Cue, id: int) -> void:
 	var values := cue.conditions.duplicate()
@@ -111,6 +118,7 @@ func _visual(cue: Cue) -> void:
 	picker(box,labels,0,func(i):
 		if i: _write(cue,&"visual",load(paths[i-1]))
 	)
+	explain(box,Help.describe(cue,&"visual"))
 	if not cue.visual: return
 	button(box,"Unlink",_write.bind(cue,&"visual",null))
 	if Graph.external(cue.visual):
@@ -126,6 +134,7 @@ func _visual(cue: Cue) -> void:
 		color.size_flags_horizontal = SIZE_EXPAND_FILL
 		color.popup_closed.connect(func(): _write(cue.visual,&"tint",color.color))
 		shade.add_child(color)
+		explain(shade,Help.describe(cue.visual,&"tint"))
 		button(self,"Edit response components",inspect_response.emit)
 	if not cue.visual.impact: note("No impact phase. Battle playback uses the event fallback.")
 

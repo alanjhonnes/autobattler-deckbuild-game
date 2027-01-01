@@ -45,6 +45,7 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 194 * scale_factor
 	add_child(left)
+	picker.tooltip_text = "Choose the skill, status or empowerment whose visuals you want to inspect."
 	picker.fit_to_longest_item = false
 	picker.item_selected.connect(_target)
 	left.add_child(picker)
@@ -130,7 +131,7 @@ func render(active: Session, components: Array) -> void:
 				choice = item
 				if not data or index >= data.components.size(): index = -1
 			if not data: continue
-			item.set_tooltip_text(0,data.resource_path if Graph.external(data) else "Local phase")
+			item.set_tooltip_text(0,Fields.Help.describe(style,SLOTS[i]) + "\n" + (data.resource_path if Graph.external(data) else "Local phase"))
 			for j in data.components.size():
 				var part := data.components[j]
 				var label := String(part.key).capitalize() if part and part.key else _name(part.get_script()) if part else "Missing"
@@ -153,7 +154,11 @@ func _row(parent: TreeItem, label: String, i: int, j := -1) -> TreeItem:
 	var item := tree.create_item(parent)
 	item.set_text(0,label)
 	item.set_metadata(0,[i,j])
-	if j < 0: item.set_custom_color(0,ACCENT)
+	if j < 0:
+		item.set_custom_color(0,ACCENT)
+		if i == CUES: item.set_tooltip_text(0,Fields.Help.describe(style,&"cues"))
+		elif i >= 0: item.set_tooltip_text(0,Fields.Help.describe(style,SLOTS[i]))
+		else: item.set_tooltip_text(0,"Select the visual profile to edit its appearance, sound and linked phases.")
 	return item
 
 func _select() -> void:
@@ -327,6 +332,7 @@ func _link_options(doc: Doc, node: Resource, property: StringName, folder: Strin
 			var data := ResourceLoader.load(paths[i-1],"",ResourceLoader.CACHE_MODE_IGNORE)
 			if data: _replace(doc,node,property,data)
 	)
+	Fields.explain(box,Fields.Help.describe(node,property))
 	if node.get(property): Fields.button(box,"Unlink",_replace.bind(doc,node,property,null))
 
 func _replace(doc: Doc, node: Resource, property: StringName, value: Resource) -> void:
@@ -358,6 +364,7 @@ func _palette() -> void:
 	Fields.picker(form,names,0,func(i):
 		if i: _add(choices[i-1].new())
 	)
+	form.get_child(-1).tooltip_text = "Add a visual component compatible with the selected phase."
 
 func _component(file: Doc) -> void:
 	var part := phase.components[index]
