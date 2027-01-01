@@ -194,6 +194,7 @@ func _screen(t) -> void:
 	screen._remove(screen.records[screen.chosen])
 	screen._render()
 	t.check(doc.draft.effects == parts and doc.undo() and doc.draft.effects[1] == null and doc.redo() and doc.draft.effects == parts,"Remove missing entry and restore with undo")
+	_condition_visibility(t)
 	_nested_fields(t,screen)
 	_review_links(t,screen)
 	screen.free()
@@ -202,6 +203,65 @@ func _guides(form: Control) -> Array:
 	return form.find_children("*","MarginContainer",true,false).filter(
 		func(guide): return guide.get_child_count() == 1 and guide.get_child(0) is VBoxContainer
 	)
+
+func _condition_rows(doc: Session.Document) -> Dictionary:
+	var form := Screen.Fields.new()
+	var key := str(doc.draft.get_instance_id()) + ".condition"
+	form.expanded = {key:true, key+".value":true}
+	form.show_node(doc,doc.draft,{"statuses":[]})
+	var rows := {}
+	for box in form.find_children("*","HBoxContainer",true,false):
+		if box.get_child_count() and box.get_child(0) is Label:
+			rows[box.get_child(0).text] = box
+	var names := rows.keys()
+	return {"form":form,"rows":rows,"names":names}
+
+func _condition_visibility(t) -> void:
+	var adapter := CombatConditionAdapter.new()
+	adapter.condition = CombatCondition.new()
+	adapter.condition.value = CombatValue.new()
+	var doc := Session.Document.new(adapter)
+	var condition: CombatCondition = doc.draft.condition
+	var value := condition.value
+	value.query = StatusQuery.new()
+	var query := value.query
+	var ui := _condition_rows(doc)
+	t.check("Threshold" in ui.names and "Children" not in ui.names and "Caster" in ui.names and "Subject" not in ui.names, "AI comparisons show a unit value and threshold")
+	t.check("Query" not in ui.names and "Measure" not in ui.names and "Status" not in ui.names,"HP hides query and status inputs")
+	ui.rows.Field.get_child(1).item_selected.emit(CombatValue.Field.QUERY)
+	ui.form.free()
+	ui = _condition_rows(doc)
+	t.check("Query" in ui.names and "Measure" in ui.names and "Status" not in ui.names and ui.names.find("Field") < ui.names.find("Query"), "Query selector reveals query and measure below it")
+	ui.form.free()
+	t.check(doc.undo() and value.field == CombatValue.Field.HP and value.query == query and doc.redo() and value.query == query,"Undo and redo preserve hidden query")
+	for field in [CombatValue.Field.STACKS, CombatValue.Field.SHORTEST, CombatValue.Field.LONGEST]:
+		value.field = field
+		ui = _condition_rows(doc)
+		t.check("Status" in ui.names and "Measure" not in ui.names and "Query" not in ui.names,"Status inputs for " + CombatValue.Field.keys()[field])
+		ui.form.free()
+	value.field = CombatValue.Field.EVENT_AMOUNT
+	ui = _condition_rows(doc)
+	t.check("Caster" not in ui.names and "Subject" not in ui.names, "Event amount has no unit selector")
+	ui.rows.Test.get_child(1).item_selected.emit(CombatCondition.Test.ALL)
+	ui.form.free()
+	for test in [CombatCondition.Test.ALL, CombatCondition.Test.ANY, CombatCondition.Test.NOT]:
+		t.check(condition.test == test, "Test selection applied")
+		ui = _condition_rows(doc)
+		t.check("Children" in ui.names and "Value" not in ui.names and "Threshold" not in ui.names and condition.value == value,"Group hides and preserves comparison")
+		ui.rows.Test.get_child(1).item_selected.emit(test + 1 if test != CombatCondition.Test.NOT else CombatCondition.Test.AT_LEAST)
+		ui.form.free()
+	t.check(condition.test == CombatCondition.Test.AT_LEAST and condition.value == value and value.query == query,"Switching back preserves inputs")
+	var reaction := TriggeredReaction.new()
+	reaction.condition = condition
+	var trigger := Session.Document.new(reaction)
+	trigger.draft.condition.value.field = CombatValue.Field.HP
+	ui = _condition_rows(trigger)
+	t.check("Subject" in ui.names and "Caster" in ui.names,"Trigger conditions support explicit subjects")
+	ui.form.free()
+	trigger.draft.condition.value.subject = TriggeredReaction.Role.OWNER
+	ui = _condition_rows(trigger)
+	t.check("Subject" in ui.names and "Caster" not in ui.names,"An explicit subject overrides caster selection")
+	ui.form.free()
 
 func _nested_fields(t, screen: Screen) -> void:
 	var adapter := CombatConditionAdapter.new()

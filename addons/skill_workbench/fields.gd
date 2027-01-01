@@ -183,11 +183,36 @@ static func field_label(node: Resource, field: StringName) -> String:
 	if node is ScalableParameter and field == &"scaling": title = "Attribute"
 	return title
 
-func _properties(node: Resource, path: String) -> void:
+# Presentation only. Switching a selector must not clear the previous inputs.
+func _condition_fields(node: Resource, owner: Resource, skip: Array) -> void:
+	if node is CombatCondition:
+		if node.test in [CombatCondition.Test.ALL, CombatCondition.Test.ANY, CombatCondition.Test.NOT]:
+			skip.append_array([&"value", &"threshold"])
+		elif not node.children:
+			skip.append(&"children")
+	elif node is CombatValue and owner is CombatCondition:
+		if node.field != CombatValue.Field.QUERY:
+			skip.append_array([&"query", &"measure"])
+		if node.field not in [CombatValue.Field.STACKS, CombatValue.Field.SHORTEST, CombatValue.Field.LONGEST]:
+			skip.append(&"status")
+		var unit_field: bool = node.field not in [CombatValue.Field.ENERGY_PAID, CombatValue.Field.ADRENALINE_PAID,
+			CombatValue.Field.EVENT_AMOUNT, CombatValue.Field.CONSUMED_COUNT]
+		if not unit_field or node.subject != -1: skip.append(&"caster")
+		# Preserve a way to reset an invalid subject on an existing draft.
+		if node.subject == -1 and (not unit_field or not current is TriggeredReaction):
+			skip.append(&"subject")
+
+func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 	var skip := [&"type_flags", &"skill"]
+	_condition_fields(node, owner, skip)
 	if node is SkillDefinition and node.targeting: skip.append(&"targeting")
 	for slot in Slots.for_owner(node): skip.append(slot.field)
-	for info in node.get_property_list():
+	var properties := node.get_property_list()
+	if node is CombatValue and owner is CombatCondition:
+		# Keep the selector above the fields it reveals.
+		var selector := properties.find_custom(func(info): return info.name == "field")
+		if selector >= 0: properties.push_front(properties.pop_at(selector))
+	for info in properties:
 		var field := StringName(info.name)
 		if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
 		if field in skip: continue
@@ -339,7 +364,7 @@ func _object(node: Resource, field: StringName, title: String, key: String, valu
 		if expanded.get(key, false) and not Graph.external(value):
 			_nested(func():
 				heading(title)
-				_properties(value, key)
+				_properties(value, key, node)
 			)
 	elif field in FACTORIES or String(field).ends_with("_parameter"):
 		button(box, "+ Add", func():
@@ -372,6 +397,10 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 		picker(box, labels, 0, func(i):
 			if i > 0 and not values.has(i-1): _append(node, field, values, i-1)
 		)
+	elif node is CombatCondition and field == &"children" and node.test < CombatCondition.Test.ALL:
+		note("Comparisons cannot have children. Remove these entries or choose All, Any or Not.")
+	elif node is CombatCondition and node.test == CombatCondition.Test.NOT and values:
+		if values.size() > 1: note("Not requires exactly one child. Remove the extra entries.")
 	elif field in ARRAYS:
 		button(box, "+ Add", func(): _append(node, field, values, ARRAYS[field].new()))
 	elif field == &"behaviors":
