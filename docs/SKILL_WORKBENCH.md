@@ -13,6 +13,12 @@ Open the project in Godot 4.8 and select **Skills** in the main workspace. The [
 
 **Review & save** keeps new files unregistered. Use **Register statuses…** for a reviewed status catalog change. Skill availability remains a separate [content authoring](CONTENT_AUTHORING.md) step.
 
+### Previewing attribute scaling
+
+Open **Scaling** beside a skill, reaction or status value. For a fixed status amount, choose **Use scaling** first. Add **Attribute**, then choose at least one entry under **Weights**. The same chart used by the story party build panel appears below the rule. Each curve varies one attribute from zero to the progression cap while holding the others at their preview ranks. Change **Preview rank** to move the gold marker and see how the other curves respond. These ranks are local to the editor and never enter the draft or undo history.
+
+The chart uses the parameter's authored units. Weapon damage shows a percentage because there is no equipped weapon in the editor. Duration can inherit the linked status default. A formula's base and its individual term coefficients have separate curves. Final damage, healing and other combat-dependent outcomes still require a battle context.
+
 ### Registering statuses
 
 1. Open a standalone status or the skill using it. **Register statuses…** works both before and after saving. If a registered skill now points to a new status, use this action to save both changes together.
@@ -24,6 +30,10 @@ Open the project in Godot 4.8 and select **Skills** in the main workspace. The [
 
 Switch the library from **Skills** to **Statuses**, or open a status file from Godot's FileSystem. Search by title, ID, category or referencing file. For example, searching for `stance_dancing` finds Dancing Strike through its passive. **Saved references** shows direct file and property paths from saved skills, AI rules, passives and statuses. It includes serialized references even when a condition is inactive. It does not track unsaved edits or predict combat execution.
 
+- Select a **Saved reference** to open its skill, status reaction or AI rule at the matching field. Passive references open the nested resource in Godot's Inspector. Switching files prompts before discarding pending edits.
+- **Rename status ID…** checks for conflicts and validates the proposed catalog. It keeps the filename and resource links intact. Check any scripts or external data that use the old ID as text. Undo restores the previous ID.
+- Status pickers filter incompatible options for specialized effects while keeping the current selection available for repair. **Clear inactive** removes the listed unused inputs from the current resource in one undoable edit. Switching modes alone preserves those inputs.
+- **Review & save** lists changes to status settings, registered consumers and catalog validation results. The consumer list includes indirect links and preserved settings. It describes possible impact, not which effects will fire in battle. Registration shows this check before applying the selected additions, then validates the final selection on save.
 - **New status** starts a general status or an empowerment with the Sigil starter bonus. **Duplicate** copies the active document with its internal parameter links intact. Shared assets keep their existing paths.
 - On a status picker, **New** creates and attaches a draft to an empty field. **Fork** copies the current definition and changes just that field. **Edit** opens the shared definition in this session. Unsaved statuses remain selectable after unlinking. Review detached changes before saving.
 - For dynamic text, enter a **Description Template** such as `Deal {0} damage.` and choose the matching parameter under **+ Bind {0}**. The preview follows its base value. Removing a mechanic can leave a broken binding. Follow the review link to replace it or remove the binding and update the template. Without bindings, use **Description** directly.

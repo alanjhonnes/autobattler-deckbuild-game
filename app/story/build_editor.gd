@@ -440,7 +440,11 @@ func _inspect(info: Preview, index: int, keys: Array) -> void:
 		var row: Control = attributes[attr]
 		row.modulate.a = 1. if attr in keys else .4
 		if attr in keys: row.add_theme_stylebox_override("panel",frame(Color("204b4c"),MINT))
-	chart = Chart.new(info,index,keys)
+	var curves := {}
+	for key in keys: curves[key] = info.series(index,key)
+	chart = Chart.new()
+	chart.configure(info.skill.title+" · "+info.label(index),curves,info.ranks)
+	chart.z_index = 20
 	page.add_child(chart)
 	var y := page.get_local_mouse_position().y
 	chart.position = Vector2(857,clampf(y-chart.size.y/2,0,size.y-chart.size.y))

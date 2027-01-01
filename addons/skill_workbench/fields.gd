@@ -26,6 +26,8 @@ signal review_types(mask: int)
 signal notice(message: String)
 var doc: Document
 var assets: Dictionary
+var preview_ranks := {}
+const ScalingPreview = preload("scaling_preview.gd")
 var expanded := {}
 var current: Resource
 var scale_factor := 1.0
@@ -168,6 +170,7 @@ func show_node(document: Document, node: Resource, references: Dictionary, secti
 		note("On hit requires a surviving target. Caster recovery requires HP damage and still runs on a killing blow.")
 	elif node is TriggeredReaction:
 		note("The owner holds the status. Source and recipient choose who performs and receives the payload.")
+		_inactive(node)
 		for group in StatusForms.REACTION:
 			heading(group)
 			_properties(node,path,null,StatusForms.REACTION[group])
@@ -248,7 +251,7 @@ func _properties(node: Resource, path: String, owner: Resource = null, order: Ar
 	for info in properties:
 		var field := StringName(info.name)
 		if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
-		if field in skip: continue
+		if field in skip and not ((node is CombatValue or node is CombatCondition) and _matches(path+"."+field)): continue
 		if not StatusForms.visible_field(node,field) and not _matches(path+"."+field): continue
 		var parameter := StatusForms.parameter_for(node)
 		var fixed := &"attack_bonus" if node is StatusDefinition else &"value"
@@ -292,6 +295,7 @@ func _properties(node: Resource, path: String, owner: Resource = null, order: Ar
 				_nested(func():
 					heading(title + "  /  Scaling")
 					_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
+					if value.scaling: _curve(node,value,title)
 					if not parameter or node is StatusDefinition or value.formula:
 						_object(value, &"formula", "Formula", key + ".formula", value.formula)
 				)
@@ -319,6 +323,32 @@ func _properties(node: Resource, path: String, owner: Resource = null, order: Ar
 		if parameter and field == parameter and requested in [path+"."+fixed,key+".base"]: mark(_body.get_child(first))
 		if parameter and field == fixed and _matches(path+"."+parameter): mark(_body.get_child(first))
 		if _matches(key) and not highlighted and _body.get_child_count() > first: mark(_body.get_child(first))
+
+	if node is FormulaTerm and node.scaling: _curve(owner,node,"Coefficient")
+	if not order: _inactive(node)
+
+func _curve(owner: Resource, source: Resource, title: String) -> void:
+	if not source.scaling.weights:
+		note("Add an attribute weight to preview scaling.")
+		return
+	var preview := ScalingPreview.new()
+	_body.add_child(preview)
+	preview.setup(owner,source,title,preview_ranks)
+
+func _inactive(node: Resource) -> void:
+	var changes := []
+	var labels := PackedStringArray()
+	for field in Graph.fields(node):
+		if Session.Links.Usage.reads(node,field): continue
+		var value: Variant = node.get(field)
+		if value is Resource or (value is Array and value):
+			labels.append(field_label(node,field))
+			changes.append([node,field,null if value is Resource else value.slice(0,0)])
+	if changes:
+		button(row(),"Clear inactive: " + ", ".join(labels),func():
+			doc.apply_changes("Clear inactive settings",changes)
+			refresh.emit()
+		).tooltip_text = "Detach only the listed inputs ignored by this selection. Undo restores their original links."
 
 func _enable_scaling(node: Resource, fixed: StringName, parameter: StringName, key: String) -> void:
 	var factor := 1.0 if node is StatusDefinition.Modifier else 100.0
@@ -422,6 +452,7 @@ func _object_controls(box: HBoxContainer, node: Resource, field: StringName, tit
 			labels.append(_asset_name(value))
 		for asset in assets[kind]:
 			if value and asset.resource_path == value.resource_path: continue
+			if kind == "statuses" and not compatible(node,asset,current): continue
 			choices.append(asset)
 			labels.append(_asset_name(asset))
 		var hints := []
@@ -450,6 +481,18 @@ func _object_controls(box: HBoxContainer, node: Resource, field: StringName, tit
 		)
 	else:
 		note("No linked resource")
+
+static func compatible(receiver: Resource, status: StatusDefinition, context: Resource = null) -> bool:
+	if receiver is GrantEmpowermentEffect: return status is EmpowermentDefinition
+	if receiver is Session.Stance: return status.category == StatusDefinition.Category.STANCE
+	if receiver is DamageOverTimeEffect:
+		if status.damage_per_second and (receiver.potency or receiver.potency_parameter.scaling or receiver.amount_formula): return false
+		return status.behaviors.any(func(b): return b is PeriodicDamageBehavior)
+	if receiver is ConditionalEffect and receiver.consume: return status.category == StatusDefinition.Category.AILMENT
+	if receiver is AilmentOperationEffect: return receiver._valid_ailment(status)
+	if context is AilmentOperationEffect and receiver == context.destination:
+		return context._valid_ailment(status) and (not context.ailment or context.ailment.resource_path != status.resource_path)
+	return true
 
 func _asset_name(asset: Resource) -> String:
 	if asset is SkillVisual: return asset.resource_path.get_file().get_basename().capitalize() if asset.resource_path else "Local visual"

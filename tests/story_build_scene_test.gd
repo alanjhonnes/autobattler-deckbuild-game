@@ -83,6 +83,9 @@ func run() -> void:
 	check(editor.rows[0][2].text.contains("12 → 13"),"restore next rank on exit")
 	check(not is_instance_valid(editor.tips.preview),"effect chart is unobstructed")
 	check(is_instance_valid(editor.chart),"scaling chart on hover")
+	if is_instance_valid(editor.chart):
+		var curve: PackedFloat32Array = editor.chart.series["Marksmanship"]
+		check(curve[0] == 12 and curve[1] == 13 and editor.chart.ranks.get("Marksmanship",0) == 0,"Story chart keeps attack-adjusted damage and build rank")
 	check(editor.attributes.Marksmanship.modulate.a > editor.attributes.Strength.modulate.a,"highlight governing attribute")
 	var attr: Control = editor.attributes["Wilderness Survival"]
 	motion(attr.get_global_rect().get_center(),Vector2.ZERO)
@@ -121,10 +124,15 @@ func run() -> void:
 	await drag(editor.library.find_child("Availablewild_strikes",true,false),editor.find_child("Slot-1",true,false))
 	check(hero.passive=="wild_strikes","equip passive by drag")
 	editor._filter(0)
+	var expected := []
+	for card in editor.library.get_child(0).get_children():
+		var id := String(card.name).trim_prefix("Available")
+		if game.rules.has(id) and game.rules[id].skill.title.containsn("venom"): expected.append(card.name)
 	editor._advanced()
 	editor.modal.find_children("*","LineEdit",true,false)[0].text = "venom"
 	editor.modal.find_child("Apply",true,false).pressed.emit()
-	check(editor.library.get_child(0).get_child_count()==1,"advanced name filter")
+	var matches: Array = editor.library.get_child(0).get_children().map(func(card): return card.name)
+	check("Availablevenom_dart" in expected and matches == expected,"advanced name filter returns every available Venom skill")
 	for skill_id in game.data.learned:
 		if hero.bar.size()==8: break
 		if skill_id not in hero.bar: game.place_skill("Hero",skill_id,hero.bar.size())

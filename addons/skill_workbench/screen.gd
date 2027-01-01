@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const Session = preload("session.gd")
+const Impact = preload("res://tools/workbench/status_impact.gd")
 const Route = preload("issue_route.gd")
 const Visuals = preload("visuals.gd")
 const Fields = preload("fields.gd")
@@ -20,6 +21,8 @@ var library: Array[Dictionary] = []
 var registered := {}
 var status_library: Array[Dictionary] = []
 var references := {}
+var preview_ranks := {}
+var origins := {}
 var library_mode: OptionButton
 var create_button: Button
 var commands := HBoxContainer.new()
@@ -164,6 +167,7 @@ func _index() -> void:
 	library.clear()
 	status_library.clear()
 	references.clear()
+	origins.clear()
 	registered.clear()
 	if not catalog: return
 	for status in catalog.statuses:
@@ -213,6 +217,8 @@ func _index_references(source: Resource) -> void:
 		if not ref is StatusDefinition: continue
 		var file := ref.resource_path
 		if not references.has(file): references[file] = []
+		if not origins.has(file): origins[file] = []
+		origins[file].append([source.resource_path,path])
 		references[file].append(("Inactive" if inactive.has(path) else "Active") + "   " + source.resource_path.trim_prefix("res://content/") + "  " + path)
 
 func _library_mode(index: int) -> void:
@@ -373,6 +379,7 @@ func _inspect(keep_scroll: bool) -> void:
 	form.scale_factor = scale_factor
 	form.size_flags_horizontal = SIZE_EXPAND_FILL
 	form.refresh.connect(_schedule)
+	form.preview_ranks = preview_ranks
 	form.notice.connect(_message)
 	form.fork_status.connect(_fork)
 	form.edit_status.connect(_edit_status)
@@ -403,7 +410,13 @@ func _inspect(keep_scroll: bool) -> void:
 			if entry.node is StatusDefinition and not entry.has("section"):
 				var users: Array = references.get(current_doc.path,[])
 				form.heading("Saved references  /  %d" % users.size())
-				for user in users: form.note(user)
+				for i in users.size():
+					var where: Array = origins[current_doc.path][i]
+					var link := Fields.button(form,users[i],_reference.bind(where[0],where[1]))
+					link.alignment = HORIZONTAL_ALIGNMENT_LEFT
+					link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+					link.tooltip_text = "Open saved reference at " + users[i]
+				Fields.button(form,"Rename status ID…",_rename_status.bind(current_doc)).tooltip_text = "Check dependencies and change this status ID without moving its file."
 			for slot: Slots in Slots.for_owner(entry.node):
 				Fields.button(actions, "+ " + slot.label, _select_path.bind(chosen + "." + slot.field))
 	elif entry.has("slot"):
@@ -643,10 +656,92 @@ func _preview() -> void:
 		summary.add_text("AI    " + ("Manual only" if rule.manual_only else rule.describe() if rule.describe() else "Use when eligible"))
 	if draft and draft.scaling_description(): summary.add_text("\nScaling    " + draft.scaling_description())
 
+func _reference(file: String, path: String) -> void:
+	for doc in session.documents():
+		if doc.path == file:
+			_focus_reference(doc,path)
+			return
+	var source := ResourceLoader.load(file,"",ResourceLoader.CACHE_MODE_IGNORE)
+	if not source: return
+	if not (source is SkillDefinition or source is SkillRule or source is StatusDefinition):
+		# Passives have no workbench document. Inspect the exact nested owner.
+		var owner: Resource = source
+		for part in path.trim_prefix("$.").split("."):
+			var child: Variant = owner.get(part.get_slice("[",0))
+			if "[" in part:
+				var index := part.get_slice("[",1).to_int()
+				if not child is Array or index >= child.size():
+					_message("Saved reference moved. Refresh the library.")
+					return
+				child = child[index]
+			if child is StatusDefinition: break
+			if child is Resource: owner = child
+		if Engine.is_editor_hint(): EditorInterface.edit_resource(owner)
+		_message(file + "  " + path + "  ·  Opened in Inspector")
+		return
+	if session.dirty():
+		_confirm("Leave current draft?","Discard unsaved edits and open " + file + "?",_open_reference.bind(source,path),"Discard & open")
+	else: _open_reference(source,path)
+
+func _open_reference(source: Resource, path: String) -> void:
+	var next := Session.new()
+	if source is SkillRule:
+		if not source.skill or not Graph.external(source.skill):
+			_message("The rule has no external skill.")
+			return
+		next.open_file(source.skill.resource_path,catalog)
+		next.rule = Doc.new(source)
+	else: next.open_file(source.resource_path,catalog)
+	if not next.primary(): return
+	session = next
+	_activate()
+	_focus_reference(next.rule if source is SkillRule else next.primary(),path)
+
+func _focus_reference(doc: Doc, path: String) -> void:
+	if pending: _render()
+	_follow_issue({"session":session,"doc":doc,"revision":doc.revision,"path":path})
+
+func _review_text(dialog: Node, text: String) -> RichTextLabel:
+	var label := RichTextLabel.new()
+	label.custom_minimum_size = (Vector2(660,300)*scale_factor).min(get_viewport_rect().size*Vector2(.82,.48))
+	label.selection_enabled = true
+	label.text = text
+	dialog.add_child(label)
+	return label
+
+func _rename_status(doc: Doc) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Rename status ID"
+	dialog.ok_button_text = "Rename in draft"
+	dialog.dialog_hide_on_ok = false
+	var box := VBoxContainer.new()
+	dialog.add_child(box)
+	var id := LineEdit.new()
+	id.text = String(doc.draft.id)
+	id.tooltip_text = "Change the gameplay ID. Existing file paths and resource references stay intact."
+	box.add_child(id)
+	var report := _review_text(box,"")
+	var info := "File stays at " + doc.path + "\nCheck any scripts or external data using the old ID as text.\nSaved references\n" + "\n".join(references.get(doc.path,[]))
+	report.text = info
+	dialog.confirmed.connect(func():
+		var problem := Impact.rename_problem(doc,id.text,session.status_choices(assets.statuses),catalog,session.documents(true))
+		if problem:
+			report.text = problem + "\n\n" + info
+			report.scroll_to_line(0)
+			return
+		doc.edit(doc.draft,&"id",StringName(id.text))
+		dialog.queue_free()
+		_render()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
 func _confirm(caption: String, text: String, callback: Callable, action := "Apply") -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = caption
-	dialog.dialog_text = text
+	if text.length() > 450 or text.count("\n") > 8: _review_text(dialog,text)
+	else: dialog.dialog_text = text
 	dialog.ok_button_text = action
 	add_child(dialog)
 	dialog.confirmed.connect(callback)
@@ -852,6 +947,8 @@ func _register_dialog() -> void:
 			dialog.get_ok_button().disabled = not issues.is_empty()
 			warning.text = "\n".join(issues)
 		)
+	var impact := Impact.report(catalog,session.documents())
+	if impact: body.note(impact)
 	body.heading("Files to write")
 	body.note("\n".join(review.writes) + ("\n" if review.writes else "") + Session.CATALOG)
 	if review.writes: body.note("All linked edits will be saved, including unchecked drafts. Only checked statuses will be registered.")
@@ -875,8 +972,9 @@ func _save_dialog() -> void:
 	for doc in docs:
 		if doc.dirty(): paths.append(doc.path)
 	var detached := session.detached_edits()
+	var impact := Impact.report(catalog,docs)
 	if not detached:
-		_confirm("Review files", "\n".join(paths) + "\n\nCatalog registration and starting availability stay unchanged.", _save.bind(paths), "Save files")
+		_confirm("Review files", "\n".join(paths) + "\n\n" + impact + "\nCatalog registration and starting availability stay unchanged.", _save.bind(paths), "Save files")
 		return
 	var extra := PackedStringArray()
 	var problems := PackedStringArray()
@@ -892,6 +990,12 @@ func _save_dialog() -> void:
 	if problems:
 		dialog.dialog_text += "\n\nResolve before saving all\n" + "\n".join(problems)
 		dialog.get_ok_button().disabled = true
+	if not problems:
+		var all := Impact.report(catalog,session.documents(true))
+		if all != impact: impact += "\n\nIf saving all files\n" + all
+	if impact:
+		_review_text(dialog,dialog.dialog_text + "\n\n" + impact)
+		dialog.dialog_text = ""
 	dialog.ok_button_text = "Save all listed files"
 	dialog.confirmed.connect(_save.bind(paths + extra,true))
 	if paths:

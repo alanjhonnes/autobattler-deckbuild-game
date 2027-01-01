@@ -47,6 +47,15 @@ func run(t, exercise_controls := true) -> bool:
 	var clone := document.copy_branch(document.draft.effects[0]) as HitEffect
 	t.check(clone.key == &"branch_2" and clone.hit.key == &"impact_3" and clone.on_hit[0].key == &"impact_2_2","Nested copy avoids reserved suffixes")
 	t.check(clone.on_hit[0] == clone.on_hit[1] and clone.hit != document.draft.effects[0].hit,"Copy preserves internal aliases")
+	var curve := Screen.Fields.ScalingPreview.new()
+	var hit := DamageEffect.new()
+	hit.weapon_mode = true
+	hit.amount_parameter.base = 12.5
+	hit.amount_parameter.scaling = AttributeScaling.new()
+	hit.amount_parameter.scaling.weights = {&"Strength":1.0}
+	curve.setup(hit,hit.amount_parameter,"Weapon damage (%)",{})
+	t.check(curve.chart.series.Strength.size() == Screen.Fields.ScalingPreview.Progression.prices.size()+1 and is_equal_approx(curve.chart.series.Strength[1],13.75),"Editor and runtime chart preserve weapon percentages through max rank")
+	curve.free()
 	_status_schema(t)
 	preload("status_registration_test.gd").new().run(t)
 	_status_foundations(t)
@@ -297,7 +306,58 @@ func _screen(t) -> void:
 	_status_controls(t,screen)
 	_status_pages(t,screen)
 	_combined_status_review(t,screen)
+	_status_workflow(t,screen)
 	screen.free()
+
+func _status_workflow(t, screen: Screen) -> void:
+	var poison: StatusDefinition = Venom.effects[0].on_hit[0].status
+	screen._load(poison.resource_path)
+	var doc := screen.current_doc
+	var status: StatusDefinition = doc.draft
+	doc.edit(status,&"duration",status.duration + 3.0)
+	var report := Screen.Impact.report(screen.catalog,[doc])
+	t.check("skills/venom_strike.tres" in report and "Duration" in report and "Catalog validation passed" in report,"Review registered poison users and changed values " + report.left(180))
+	t.check(status.duration == poison.duration + 3.0 and doc.undo(),"Impact review does not mutate drafts or saved definitions")
+	t.check(Screen.Impact.rename_problem(doc,"Bad ID",[],screen.catalog,[doc]) != "","Reject malformed status IDs")
+	var other := screen.catalog.statuses.filter(func(s): return s.id != status.id)[0] as StatusDefinition
+	t.check("already used" in Screen.Impact.rename_problem(doc,other.id,[],screen.catalog,[doc]),"Check registered status IDs before renaming")
+	screen._rename_status(doc)
+	var dialog := screen.get_child(-1) as ConfirmationDialog
+	var field := dialog.find_children("*","LineEdit",true,false)[0] as LineEdit
+	field.text = "renamed_poison"
+	dialog.confirmed.emit()
+	t.check(status.id == &"renamed_poison" and status.resource_path == poison.resource_path and doc.undo() and status.id == poison.id,"Rename with dependency validation preserves file and undo")
+	var opened := false
+	for button in screen.form.find_children("*","Button",true,false):
+		if "skills/venom_strike.tres" in button.text:
+			button.pressed.emit()
+			opened = true
+			break
+	t.check(opened and screen.current_doc == screen.session.skill and screen.form.highlighted and screen.form.highlighted.get_child(0).text == "Status","Saved reference selects the applying effect field")
+	var dot := DamageOverTimeEffect.new()
+	t.check(Screen.Fields.compatible(dot,poison) and not Screen.Fields.compatible(dot,StatusDefinition.new()),"Periodic status filter")
+	t.check(Screen.Fields.compatible(GrantEmpowermentEffect.new(),Session.starter_empowerment()) and not Screen.Fields.compatible(GrantEmpowermentEffect.new(),poison),"Empowerment filter")
+	t.check(not Screen.Fields.compatible(Session.Stance.new(),poison) and Screen.Fields.compatible(ApplyStatusEffect.new(),poison),"Stance filtering leaves generic applications alone")
+	var effect := ApplyStatusEffect.new()
+	effect.status = poison
+	var parameter := effect.duration_parameter
+	parameter.scaling = AttributeScaling.new()
+	parameter.scaling.weights = {&"Strength":1.0,&"Magic":0.5}
+	var preview := Screen.Fields.ScalingPreview.new()
+	screen.add_child(preview)
+	preview.setup(effect,parameter,"Duration (s)",{})
+	preview.inputs.Strength.value = 3
+	var expected := effect.scalable_values()[1].at_ranks({"Strength":3,"Magic":4})
+	t.check(preview.chart.series.Magic[4] == expected and preview.chart.ranks.Strength == 3 and parameter.base == -1,"Chart inherits duration and holds the other preview rank fixed")
+	preview.free()
+	var term := FormulaTerm.new()
+	term.scaling_mode = FormulaTerm.ScalingMode.FIXED
+	term.scaling = parameter.scaling
+	preview = Screen.Fields.ScalingPreview.new()
+	screen.add_child(preview)
+	preview.setup(null,term,"Coefficient",{})
+	t.check(is_equal_approx(preview.chart.series.Strength[3],1.3) and term.coefficient == 1,"Fixed coefficients retain precision without tuning the draft")
+	preview.free()
 
 func _combined_status_review(t, screen: Screen) -> void:
 	var prefix := "res://.godot/linked-%d-%d-" % [OS.get_process_id(),Time.get_ticks_usec()]
@@ -393,6 +453,14 @@ func _status_pages(t, screen: Screen) -> void:
 	rows = _row_map(screen.form)
 	t.check(bonus.percent_parameter.base == 20.0 and "Value (%)" in rows and "Value" not in rows and "Formula" not in rows,"Convert fractional bonus to percentage points")
 	var parameter := bonus.percent_parameter
+	var scaling := AttributeScaling.new()
+	scaling.weights = {&"Magic":1.0}
+	doc.edit(parameter,&"scaling",scaling)
+	screen._render()
+	var charts := screen.form.find_children("*","Control",true,false).filter(func(c): return c is Screen.Fields.ScalingPreview.Chart)
+	t.check(charts.size() == 1 and charts[0].series.Magic[5] == 30,"Empowerment percentage chart appears in the scaling form")
+	doc.undo()
+	screen._render()
 	doc.edit(parameter,&"base",35.0)
 	screen._render()
 	_row_map(screen.form)["Value (%)"].get_child(-1).pressed.emit()
@@ -575,6 +643,9 @@ func _condition_visibility(t) -> void:
 	var ui := _condition_rows(doc)
 	t.check("Threshold" in ui.names and "Children" not in ui.names and "Caster" in ui.names and "Subject" not in ui.names, "AI comparisons show a unit value and threshold")
 	t.check("Query" not in ui.names and "Measure" not in ui.names and "Status" not in ui.names,"HP hides query and status inputs")
+	var clear: Array = ui.form.find_children("*","Button",true,false).filter(func(b): return b.text.begins_with("Clear inactive"))
+	if clear: clear[0].pressed.emit()
+	t.check(not value.query and doc.undo() and value.query == query,"Explicit cleanup removes and restores the hidden query")
 	for title in ["Test","Threshold","Field","Caster","Value"]:
 		var label: Label = ui.rows[title].get_child(0)
 		var input: Control = ui.rows[title].get_child(1)
