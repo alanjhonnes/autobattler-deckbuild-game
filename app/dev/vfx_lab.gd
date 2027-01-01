@@ -33,6 +33,8 @@ var field = view.get_node("Field")
 var stage := Control.new()
 var bar := Control.new()
 var top := Control.new()
+var draft: SkillDefinition
+var pool: Array[SkillDefinition] = []
 var skills: Array[SkillDefinition] = []
 var search := LineEdit.new()
 var effect_filter: OptionButton
@@ -154,14 +156,17 @@ func _slider(title: String, x: int, property: String, minimum: float) -> void:
 func _controls() -> void:
 	button(top,"Back","‹  Tools",Rect2(0,0,94,38),closed.emit)
 	caption(top,"VFX & Game Feel",Rect2(116,0,250,38),GOLD,24,true)
-	skills.assign(CATALOG.skills)
+	for skill in CATALOG.skills:
+		if not draft or skill.id != draft.id: pool.append(skill)
+	if draft: pool.append(draft)
+	skills.assign(pool)
 	skills.sort_custom(func(a,b): return a.title < b.title)
 	previous = button(top,"Previous","‹",Rect2(355,0,38,38),_cycle.bind(-1))
 	skill_picker = _picker(top,399,245,skills.map(func(s): return s.title))
 	next = button(top,"Next","›",Rect2(650,0,38,38),_cycle.bind(1))
 	previous.tooltip_text = "Previous matching skill  ["
 	next.tooltip_text = "Next matching skill  ]"
-	skill_picker.select(skills.find(preload("res://content/skills/fireball.tres")))
+	skill_picker.select(skills.find(draft if draft else preload("res://content/skills/fireball.tres")))
 	mode = _picker(top,702,235,["Single target","Three targets","Enemy defeat","Hero defeat","Combat simulation"])
 	_filters()
 	for file in ResourceLoader.list_directory("res://content/arenas"):
@@ -268,12 +273,14 @@ func _components() -> void:
 		if not data or seen.has(data): continue
 		seen[data] = true
 		for cue in data.cues: styles.append(cue.visual)
-		for phase: VisualPhase in [data.casting,data.projectile,data.impact,data.persistent]:
+		for property in [&"casting",&"projectile",&"impact",&"persistent"]:
+			var phase: VisualPhase = data.get(property)
 			if not phase: continue
 			for part in phase.components:
 				if part in parts: continue
 				parts.append(part)
-				solo.add_item("%s  /  %s" % [phase.resource_path.get_file().get_basename(),part.key])
+				var label := phase.resource_path.get_file().get_basename() if not phase.is_built_in() else String(property).capitalize()
+				solo.add_item("%s  /  %s" % [label,part.key])
 	var index := parts.find(previous)
 	solo.select(index+1)
 	if index < 0: field.runtime.solo = null
@@ -360,7 +367,7 @@ func _matches(skill: SkillDefinition) -> bool:
 		4: if pattern not in [TargetSelector.Pattern.ALL,TargetSelector.Pattern.REAR]: return false
 		5: if pattern != TargetSelector.Pattern.REAR: return false
 	var caster := _caster(skill)
-	var shared := not skill.profession and (skill == preload("res://content/skills/basic_attack.tres") or CATALOG.collectibles.any(func(rule): return rule.skill == skill))
+	var shared := not skill.profession and (_same(skill,preload("res://content/skills/basic_attack.tres")) or CATALOG.collectibles.any(func(rule): return _same(skill,rule.skill)))
 	match profession_filter.selected:
 		0: pass
 		1: if not shared: return false
@@ -377,12 +384,12 @@ func _matches(skill: SkillDefinition) -> bool:
 
 func _filter(_index := 0) -> void:
 	var current := skills[skill_picker.selected] if not skills.is_empty() else action.skill
-	skills.assign(CATALOG.skills.filter(_matches))
+	skills.assign(pool.filter(_matches))
 	skills.sort_custom(func(a,b): return a.title < b.title)
 	skill_picker.clear()
 	for skill in skills:
 		skill_picker.add_item(skill.title)
-	match_count.text = "%d / %d" % [skills.size(),CATALOG.skills.size()]
+	match_count.text = "%d / %d" % [skills.size(),pool.size()]
 	previous.disabled = skills.size() < 2
 	next.disabled = previous.disabled
 	empty.visible = skills.is_empty()
@@ -408,12 +415,16 @@ func _cycle(direction: int) -> void:
 		_play()
 
 
+func _same(skill: SkillDefinition, original: SkillDefinition) -> bool:
+	return skill == original or (skill == draft and original != null and original.id == skill.id)
+
+
 func _caster(skill: SkillDefinition) -> CombatantDefinition:
-	if skill == preload("res://content/skills/basic_attack.tres"):
+	if _same(skill,preload("res://content/skills/basic_attack.tres")):
 		return preload("res://content/units/warrior.tres")
 	for unit in CATALOG.units:
 		for rule in unit.priorities:
-			if rule.skill == skill:
+			if _same(skill,rule.skill):
 				return unit
 	for unit in CATALOG.units:
 		if unit.primary == skill.profession and (not skill.weapon or unit.equipment == skill.weapon):
@@ -537,7 +548,17 @@ func _preview(at_impact := false) -> void:
 		_simulate(skill,at_impact)
 		return
 	var encounter := EncounterDefinition.new()
-	encounter.party.append(_caster(skill))
+	var caster := _caster(skill)
+	if skill == draft:
+		# Bind the draft and its status dependencies before the dispatcher indexes the loadout.
+		caster = caster.duplicate()
+		if _same(skill,caster.basic_attack):
+			caster.basic_attack = draft
+		else:
+			var rule := SkillRule.new()
+			rule.skill = draft
+			caster.priorities = [rule]
+	encounter.party.append(caster)
 	for i in (3 if mode.selected == Mode.TRIPLE else 1):
 		encounter.enemies.append(preload("res://content/units/warden.tres"))
 	state = BattleState.new(encounter)

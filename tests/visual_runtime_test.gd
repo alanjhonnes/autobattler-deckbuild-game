@@ -210,7 +210,37 @@ func _stacked_visuals(view) -> void:
 	check(field.persistent.size() == 1 and field.persistent[0].style.icon == &"brand","removing the coating leaves the Imbuement")
 	await process_frame
 
+func _workbench_snapshot() -> void:
+	var source := preload("res://content/skills/fireball.tres")
+	var draft := source.duplicate() as SkillDefinition
+	draft.visual = source.visual.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)
+	draft.visual.tint = Color.CYAN
+	var extra := ApplyStatusEffect.new()
+	extra.status = preload("res://content/statuses/blind.tres").duplicate()
+	draft.effects = source.effects.duplicate()
+	draft.effects.append(extra)
+	var lab := Lab.new()
+	lab.draft = draft
+	root.add_child(lab)
+	lab.set_process(false)
+	check(lab.action.skill == draft and source not in lab.skills,"Draft replaces only its catalog entry")
+	check(lab.field.dispatcher.statuses.get(extra.status.id) == extra.status,"Draft status registered before playback")
+	check(lab.field.profiles[0][draft.id] == draft.visual and source.visual.tint != Color.CYAN,"Draft bound without mutating the catalog")
+	lab.search.text = "fireball"
+	lab._filter()
+	check(lab.skills.has(draft) and not lab.skills.has(source),"Filtering keeps draft")
+	lab._impact()
+	check(lab.field.pulses.any(func(p): return p.profile == draft.visual.impact),"Draft impact through real dispatcher")
+	lab.mode.select(Lab.Mode.SIMULATION)
+	lab._play()
+	check(lab.field.profiles[0][draft.id] == draft.visual,"Simulation rebinds the draft")
+	lab.view.feedback.stop_combat()
+	lab.queue_free()
+	await process_frame
+
+
 func _run() -> void:
+	await _workbench_snapshot()
 	_resources()
 	_pools()
 	var lab := Lab.new()

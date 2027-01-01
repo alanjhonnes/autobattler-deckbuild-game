@@ -152,7 +152,8 @@ func _properties(node: Resource, path: String) -> void:
 		var value: Variant = node.get(field)
 		var key := path + "." + field
 		var title := String(field).trim_suffix("_parameter").capitalize()
-		if field in [&"cooldown_parameter", &"cast_time_parameter", &"duration_parameter", &"duration", &"cooldown", &"aftercast"]: title += " (s)"
+		if field in [&"cooldown_parameter", &"cast_time_parameter", &"duration_parameter", &"duration", &"cooldown", &"aftercast", &"delay"]: title += " (s)"
+		if field == &"rotation" and node is VisualComponent: title += " (rad)"
 		if node is HealEffect and field == &"amount_parameter" and node.basis == HealEffect.HealBasis.HIT_DAMAGE_PERCENT: title = "Damage healed (%)"
 		if node is DamageEffect and field == &"amount_parameter" and node.weapon_mode: title = "Weapon damage (%)"
 		if node is DamageOverTimeEffect and field == &"potency_parameter" and node.status and node.status.damage_per_second:
@@ -166,6 +167,15 @@ func _properties(node: Resource, path: String) -> void:
 				heading(title + "  /  Scaling and formula")
 				_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
 				_object(value, &"formula", "Formula", key + ".formula", value.formula)
+		elif node is SkillVisual and field in [&"icon", &"audio_family"] or node is VisualComponent and field == &"symbol":
+			var symbols := preload("res://combat/view/vfx/insignia.gd").PATHS.keys()
+			var options := symbols
+			if field == &"icon": options = SkillVisual.ICONS + symbols
+			if field == &"audio_family": options = SkillVisual.AUDIO
+			var labels := options.map(func(id): return String(id).capitalize() if id else "None")
+			picker(row(title), labels, options.find(value), func(i): _write(node, field, options[i]))
+		elif info.type == TYPE_OBJECT and info.hint_string in ["Curve", "Gradient"]:
+			_ramp(node, field, title, value, info.hint_string == "Gradient")
 		elif info.type == TYPE_OBJECT:
 			_object(node, field, title, key, value)
 		elif value is Array:
@@ -200,6 +210,9 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 			toggle.toggle_mode = true
 			toggle.button_pressed = bool(value & bit)
 			index += 1
+	elif value is Vector2:
+		_text(box, value.x, func(x): _write(node, field, Vector2(x, value.y)))
+		_text(box, value.y, func(y): _write(node, field, Vector2(value.x, y)))
 	elif value is Color:
 		var color := ColorPickerButton.new()
 		color.custom_minimum_size.x = 90
@@ -208,6 +221,27 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 		box.add_child(color)
 	else:
 		_text(box, value, func(v): _write(node, field, v))
+
+func _ramp(node: Resource, field: StringName, title: String, value: Resource, gradient: bool) -> void:
+	var choices := ["None", "Fade out", "Fade in", "Pulse"] if gradient else ["None", "Linear", "Ease in", "Ease out", "Arc"]
+	if value: choices.append("Current")
+	picker(row(title), choices, choices.size()-1 if value else 0, func(i):
+		if not i: _write(node, field, null)
+		elif value and i == choices.size()-1: return
+		elif gradient:
+			var ramp := Gradient.new()
+			var clear := Color(Color.WHITE, 0)
+			ramp.set_color(0, Color.WHITE if i == 1 else clear)
+			ramp.set_color(1, Color.WHITE if i == 2 else clear)
+			if i == 3: ramp.add_point(.5, Color.WHITE)
+			_write(node, field, ramp)
+		else:
+			var curve := Curve.new()
+			curve.add_point(Vector2.ZERO, 0, [0,1,0,2,4][i])
+			if i == 4: curve.add_point(Vector2(.5,1))
+			curve.add_point(Vector2(1,0 if i == 4 else 1), [0,1,2,0,-4][i])
+			_write(node, field, curve)
+	)
 
 func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	var box := row(title)

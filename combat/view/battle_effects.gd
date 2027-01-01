@@ -338,10 +338,8 @@ func _charge(unit: CombatantState) -> void:
 	c.casting = cast
 	var travel_ticks := style.projectile.flight_ticks(duration) if style.projectile else 0
 	var flying := travel_ticks > 0 and left <= travel_ticks
-	c.strength = smoothstep(0,.33,c.progress) * (.65+.35*c.progress) if cast else 1.0-smoothstep(0,17,left-travel_ticks)
-	if flying:
-		c.strength *= smoothstep(0,1,float(left)/travel_ticks)
-	elif cards[unit.id].actor.weapon and cards[unit.id].actor.weapon.shape == WeaponDefinition.Shape.BOW:
+	c.strength = c.charge_strength(left,travel_ticks)
+	if not flying and cards[unit.id].actor.weapon and cards[unit.id].actor.weapon.shape == WeaponDefinition.Shape.BOW:
 		cards[unit.id].actor.draw_bow = smoothstep(0,.75,c.progress)
 	c.tip = cards[unit.id].actor.weapon_tip()
 	c.grip = cards[unit.id].actor.weapon_grip()

@@ -11,7 +11,19 @@ Open the project in Godot 4.8 and select **Skills** in the main workspace. The [
 5. **AI** exposes manual-only, automatic conditions and ordered target preferences. The screen uses the first matching external collectible or reserve rule, then checks a same-named AI file for the correct skill. Unit-specific variants remain outside this workflow. Check AI choices in the battle sandbox.
 6. **Review & save** lists dirty files and uses the [shared document store](WORKBENCH_INFRASTRUCTURE.md). Undo and redo act on the selected file. Resolve problems shown below the forms before saving. The preview is generated from resource descriptions, not a simulation. Save before leaving the editor.
 
-New files are unregistered. Publishing remains a separate [content authoring](CONTENT_AUTHORING.md) step. Existing catalog references must validate, so a registered skill cannot switch to an unregistered status without a catalog change. Visuals can be linked in this screen. Visual component editing and rendered preview belong to the VFX phase.
+New files are unregistered. Publishing remains a separate [content authoring](CONTENT_AUTHORING.md) step. Existing catalog references must validate, so a registered skill cannot switch to an unregistered status without a catalog change.
+
+## Editing visuals
+
+Select a skill and click **Visuals**. Use **Mechanics** to return to the library. Both views use the same drafts, undo histories and save review. The selector above the tree includes the skill, status documents opened or created in Mechanics, and empowered visuals when available.
+
+1. **Full profile** shows the motif, tint, power, icon and audio settings. Select Casting, Flight, Impact or Persistent to inspect a phase. **New** creates an embedded profile or phase. **Link existing…** connects an existing file. **Unlink** clears the slot. A skill needs a profile to save.
+2. Shared files open read-only. **Make local copy** on a component copies the profile and the selected phase into the selected skill or status. Other external phases remain linked. If you want to change the phase for everyone, choose **Edit shared file…** and confirm its path. Review the destination files before saving. Undo and redo operate on the selected file.
+3. Select a phase and use **Add component…**. The palette follows the phase's supported types. For example, only Flight accepts Trail and Projectile Body. Select a numbered component to edit, reorder, copy or remove it. **Unique** separates a shared occurrence. Copies get new keys. The two vector fields are X and Y. Commit text with Enter or by leaving the field. Picking a curve or gradient preset replaces that resource and can be undone.
+4. **Full profile** plays a sequence. Select a phase to loop it alone, or a component and **Solo** to isolate it. Drag the slider to pause and scrub. **+1 tick** advances 1/60 second. Edits refresh the paused frame. The silent preview uses fixed actor anchors, a sample hit, approximate light halos and a one-second wind-up for weapon and instant actions. It shows persistent artwork on demand. Battle persistence depends on an active status.
+5. **Open VFX Lab** starts the normal game renderer in a separate window with a snapshot of the unsaved skill. Use **Combat simulation** for triggers, weapon visuals, timings and status effects. Check audio, budgets and layer isolation there. Reopen the Lab to take a new snapshot after editing. Its other skills and stress scenarios still use the catalog. Event cues are preserved, with cue authoring outside this phase.
+
+To try it, open Fireball → Visuals → Impact → Explosion. Make a local copy, pause and scrub to tick 5. Change Radius and compare with Solo off and on. Use Discard to leave the original content untouched.
 
 ## Try a two-branch skill
 

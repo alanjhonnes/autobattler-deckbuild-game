@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const Session = preload("session.gd")
+const Visuals = preload("visuals.gd")
 const Fields = preload("fields.gd")
 const Doc = Session.Document
 const Slots = Doc.Slots
@@ -32,6 +33,9 @@ var rebuilding := false
 var pending := false
 var scale_factor := 1.0
 var available := {}
+var split := HSplitContainer.new()
+var visuals := Visuals.new()
+var switch_view: Button
 
 func _ready() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
@@ -40,6 +44,7 @@ func _ready() -> void:
 	add_child(commands)
 	Fields.button(commands, "+ New skill", _new_dialog.bind(false))
 	Fields.button(commands, "Duplicate", _new_dialog.bind(true))
+	switch_view = Fields.button(commands,"Visuals",_toggle_visuals)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -50,7 +55,6 @@ func _ready() -> void:
 	Fields.button(commands, "Discard", _discard)
 	var save := Fields.button(commands, "Review & save", _save_dialog)
 	save.modulate = ACCENT
-	var split := HSplitContainer.new()
 	add_child(split)
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	var left := _column(split, "LIBRARY", 216)
@@ -77,6 +81,13 @@ func _ready() -> void:
 	details.size_flags_vertical = SIZE_EXPAND_FILL
 	details.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(details)
+	visuals.scale_factor = scale_factor
+	visuals.hide()
+	visuals.refresh.connect(_schedule)
+	visuals.selected.connect(func(doc): current_doc = doc)
+	visuals.notice.connect(_message)
+	visuals.confirm.connect(_confirm)
+	add_child(visuals)
 	summary.custom_minimum_size.y = 86 * scale_factor
 	summary.selection_enabled = true
 	add_child(summary)
@@ -88,6 +99,14 @@ func _ready() -> void:
 	# independently of the plugin's _make_visible callback.
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
+
+func _toggle_visuals() -> void:
+	visuals.visible = not visuals.visible
+	split.visible = not visuals.visible
+	switch_view.text = "Mechanics" if visuals.visible else "Visuals"
+	summary.custom_minimum_size.y = (48 if visuals.visible else 86) * scale_factor
+	_message("Select a phase to edit components. Full profile plays the sequence." if visuals.visible else "Select a branch to add effects.")
+	_render()
 
 func _on_visibility_changed() -> void:
 	if is_visible_in_tree(): ensure_library()
@@ -208,6 +227,11 @@ func _render() -> void:
 	var skill: SkillDefinition = session.skill.draft
 	title.text = ("*  " if session.dirty() else "") + skill.title + ("    /    Unregistered" if not registered.has(session.skill.path) else "")
 	title.tooltip_text = session.skill.path
+	if visuals.visible:
+		visuals.render(session,_scripts("view/vfx",VisualComponent))
+		rebuilding = false
+		_preview()
+		return
 	_branch(root, "Skill", session.skill, skill, "Skill  /  " + (Types.labels(skill.type_flags) if skill.type_flags else "Untyped"))
 	for doc in session.documents():
 		if doc.draft is StatusDefinition: _branch(root, "Status " + String(doc.draft.id), doc, doc.draft, "Status  /  " + doc.draft.title)
@@ -412,7 +436,7 @@ func _copy(entry: Dictionary) -> void:
 func _history(forward: bool) -> void:
 	if not current_doc: return
 	if current_doc.redo() if forward else current_doc.undo():
-		chosen = current_doc.selection
+		if not visuals.visible: chosen = current_doc.selection
 		_schedule()
 	else: _message("No more changes in " + current_doc.path.get_file())
 
@@ -422,6 +446,15 @@ func _preview() -> void:
 	for doc in session.documents():
 		for problem in doc.problems():
 			issues.append("%s   %s   %s" % [doc.path.get_file(), problem.path, problem.message])
+	if visuals.visible:
+		var style := visuals.preview.frame.style
+		if visuals.style and not style:
+			for problem in Session.Store.Diagnostics.inspect_root(visuals.style):
+				issues.append(problem.path + "   " + problem.message)
+		visuals.preview.lab.disabled = not issues.is_empty()
+		if not issues:
+			summary.add_text("Silent preview with reference targets. Open the Lab for battle timing, weapon overrides, status triggers and audio.")
+			return
 	if issues:
 		summary.push_color(Color("ffbf83"))
 		summary.add_text("Review before saving\n" + "\n".join(issues))

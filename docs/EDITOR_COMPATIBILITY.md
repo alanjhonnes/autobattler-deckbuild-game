@@ -23,7 +23,7 @@ The digest covers selected outputs. Original and final annotated runtime suites 
 Phase 2 enabled the 103 scripts from the successful probe, including two already annotated. This is a tested set, not a proven minimum. The [harness](../tools/audit_editor_compatibility.ps1) now runs against the actual project with no added annotations.
 
 - **Skill forms** need live instances for effect bases and subclasses, nested conditions, queries, scalable parameters, formulas, status behaviors, reactions and AI resources. Keep PriorityAI and combat/simulation outside. Testing SkillRule descriptions does not exercise decisions.
-- **Visual forms** use SkillVisual, presentation cues, phases, projectile profiles, components and VisualEffectContext. The test excluded the runtime, dispatcher and budget. Static tag, stat and insignia helpers also stayed unchanged.
+- **Visual forms** use SkillVisual, presentation cues, phases, projectile profiles, components and VisualEffectContext. Phase 4 also enables EffectCanvas, VisualEffectRuntime, VisualEffectBudget and the BattleEvent data object for the [sampled preview](../addons/skill_workbench/preview_frame.gd). The simulator, dispatcher, audio and VFX Lab run only in game mode. [Open VFX Lab](../tools/preview_vfx.gd) reads a temporary snapshot under .godot and removes it after loading. Static tag, stat and insignia helpers stay unchanged.
 - **Publication** reaches beyond skills. [ContentCatalog.validate()](../combat/definitions/content_catalog.gd) calls weapon and encounter validation, scouting references, profession passives, loadout and progression methods and reads computed combatant equipment. Those dependencies are part of the selection.
 - **False positive to guard against.** With WeaponDefinition outside the selection, catalog validation raised a missing-method error yet returned an apparently clean result. Even the digest and process exit code agreed. The harness checks script errors independently. Never accept an empty error list alone.
 
@@ -43,4 +43,4 @@ From an imported project root in PowerShell 7, run the following commands.
 Godot_v4.8-stable_win64_console.exe --headless --path . --script tests/run_tests.gd
 ~~~
 
-The harness imports the project and compares the same [probe](../tools/editor_compatibility.gd) and workbench tests in runtime and editor mode. It checks both log files for script errors. Scratch files and logs live under .godot. No plugin is installed.
+The harness imports the project and compares the same [probe](../tools/editor_compatibility.gd) and workbench tests in runtime and editor mode. It checks both log files for script errors. Scratch files and logs live under .godot. The regular test suite also exercises the workbench controls. Run `Godot_v4.8-stable_win64_console.exe --headless --path . --script tests/visual_runtime_test.gd` for the full Lab playback checks.

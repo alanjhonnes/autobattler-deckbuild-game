@@ -1,3 +1,4 @@
+@tool
 extends Node2D
 
 ## Both field layers use the same logical coordinates as projected feet.

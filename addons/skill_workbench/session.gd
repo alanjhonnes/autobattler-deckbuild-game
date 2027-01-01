@@ -15,6 +15,7 @@ const CATALOG := "res://content/catalog.tres"
 var skill: Document
 var rule: Document
 var statuses: Array[Document] = []
+var visuals := {} # File path → explicitly opened visual or phase document.
 var folder := "res://content/"
 
 func open_file(path: String, catalog: ContentCatalog) -> void:
@@ -32,7 +33,35 @@ func documents() -> Array[Document]:
 	var docs: Array[Document] = [skill]
 	if rule: docs.append(rule)
 	# Undoing a fork also removes that file from the save set.
-	if statuses.is_empty(): return docs
+	if not statuses.is_empty(): _collect_statuses(docs)
+	if visuals:
+		for doc in docs.duplicate():
+			if doc == rule: continue
+			_collect_visual(doc.draft.visual, docs)
+			if doc.draft is EmpowermentDefinition: _collect_visual(doc.draft.empowered_visual, docs)
+	return docs
+
+func _collect_visual(style: SkillVisual, docs: Array[Document]) -> void:
+	if not style: return
+	var linked: Document = visuals.get(style.resource_path)
+	if linked:
+		style = linked.draft
+		if linked not in docs: docs.append(linked)
+	for phase in [style.casting, style.projectile, style.impact, style.persistent]:
+		if not phase: continue
+		var file: Document = visuals.get(phase.resource_path)
+		if file and file not in docs: docs.append(file)
+
+func open_visual(source: Resource) -> Document:
+	if not (source is SkillVisual or source is VisualPhase) or not Graph.external(source): return null
+	var path := source.resource_path
+	if not visuals.has(path):
+		var file: Document = Document.open(path)
+		if not file or file.draft.get_script() != source.get_script(): return null
+		visuals[path] = file
+	return visuals[path]
+
+func _collect_statuses(docs: Array[Document]) -> void:
 	var linked := {}
 	for doc in statuses: linked[doc.path] = doc
 	var effects: Array[SkillEffect] = skill.draft.all_effects()
@@ -43,11 +72,23 @@ func documents() -> Array[Document]:
 		docs.append(doc)
 		for reaction in doc.draft.reactions:
 			if reaction: effects.append_array(SkillDefinition.collect_effects(reaction.effects))
-	return docs
 
 func preview_skill() -> SkillDefinition:
-	if not statuses: return skill.draft
-	return Store.project(skill.draft, statuses) as SkillDefinition
+	if not statuses and not visuals: return skill.draft
+	return Store.project(skill.draft, documents()) as SkillDefinition
+
+func snapshot(path: String) -> String:
+	var docs := documents()
+	for doc in docs:
+		if doc.problems(): return "Resolve the listed problems before opening the Lab."
+	var copy := Store.project(skill.draft,docs) as SkillDefinition
+	# The Lab resolves caster equipment and profession by identity.
+	copy.profession = skill.draft.profession
+	copy.weapon = skill.draft.weapon
+	if Store.Diagnostics.inspect_root(copy): return "The combined draft is invalid."
+	var result := ResourceSaver.save(copy,path)
+	if result != OK: return "Could not create a Lab snapshot: " + error_string(result)
+	return ""
 
 func dirty() -> bool:
 	for doc in documents():

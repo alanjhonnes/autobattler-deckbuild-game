@@ -31,6 +31,8 @@ func _initialize() -> void:
 	print("AUDIT workbench checks=", checks)
 	complete = preload("res://tests/skill_editor_test.gd").new().run(self, false) == true and complete
 	print("AUDIT including skill editor models=", checks)
+	complete = preload("res://tests/vfx_editor_test.gd").new().run(self, false) == true and complete
+	print("AUDIT including VFX editor models=", checks)
 	print("AUDIT rows=", rows.size(), " hash=", "\n".join(rows).sha256_text(), " issues=", failures, " samples=", complete)
 	quit(0 if complete and failures == 0 else 1)
 

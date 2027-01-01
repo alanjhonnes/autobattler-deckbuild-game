@@ -77,5 +77,11 @@ func colors(data: SkillVisual) -> void:
 	tint = data.tint
 	power = data.power
 
+func charge_strength(left: float, travel_ticks: int) -> float:
+	var intensity := smoothstep(0,.33,progress) * (.65+.35*progress) if casting else 1.0-smoothstep(0,17,left-travel_ticks)
+	if travel_ticks > 0 and left <= travel_ticks:
+		intensity *= smoothstep(0,1,left/travel_ticks)
+	return intensity
+
 func bonus() -> bool:
 	return event != null and event.bonus > 0
