@@ -29,6 +29,40 @@ var scale_factor := 1.0
 var read_only := false
 var requested := ""
 var highlighted: Control
+var _body: VBoxContainer = self
+
+func _nested(build: Callable) -> void:
+	var parent := _body
+	var guide := MarginContainer.new()
+	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guide.add_theme_constant_override("margin_left", roundi(24 * scale_factor))
+	parent.add_child(guide)
+	_body = VBoxContainer.new()
+	guide.add_child(_body)
+	guide.draw.connect(_draw_guide.bind(guide, _body))
+	_body.sort_children.connect(guide.queue_redraw)
+	build.call()
+	_body = parent
+
+# Measure the actual gutter after layout. Nested groups draw their own branches.
+static func guide_segments(body: VBoxContainer) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var x := body.position.x * 0.5
+	for child in body.get_children():
+		if child is MarginContainer or not child.visible: continue
+		var y: float = body.position.y + child.position.y + child.size.y * 0.5
+		points.append(Vector2(x, y))
+		points.append(Vector2(body.position.x, y))
+	if points:
+		var end := points[-2]
+		points.append(Vector2(x, 0))
+		points.append(end)
+	return points
+
+func _draw_guide(guide: MarginContainer, body: VBoxContainer) -> void:
+	var points := guide_segments(body)
+	if points:
+		guide.draw_multiline(points, Color("7ad6ce99"), maxf(1.0, roundf(1.5 * scale_factor)))
 
 func mark(control: Control) -> void:
 	highlighted = control
@@ -41,18 +75,18 @@ func heading(text: String) -> void:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_color_override("font_color", Color("7ad6ce"))
-	add_child(label)
+	_body.add_child(label)
 
 func note(text: String) -> void:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.modulate.a = 0.84
-	add_child(label)
+	_body.add_child(label)
 
 func row(title := "") -> HBoxContainer:
 	var box := HBoxContainer.new()
-	add_child(box)
+	_body.add_child(box)
 	if title:
 		var label := Label.new()
 		label.text = title
@@ -110,7 +144,7 @@ func show_node(document: Document, node: Resource, references: Dictionary) -> vo
 	if node is SkillDefinition:
 		_types(node)
 		heading("Activation")
-		if node.targeting: _properties(node.targeting, "targeting")
+		if node.targeting: _nested(_properties.bind(node.targeting, "targeting"))
 	elif node is HitEffect:
 		note("On hit requires a surviving target. Caster recovery requires HP damage and still runs on a killing blow.")
 	elif node is TriggeredReaction:
@@ -173,7 +207,7 @@ func _properties(node: Resource, path: String) -> void:
 		var value: Variant = node.get(field)
 		var key := path + "." + field
 		var title := field_label(node,field)
-		var first := get_child_count()
+		var first := _body.get_child_count()
 		if _matches(key) and requested != key: expanded[key] = true
 		if node is DamageOverTimeEffect and field == &"potency_parameter" and node.status and node.status.damage_per_second:
 			note("Rate   %s/s per stack from %s" % [node.status.damage_per_second, node.status.title])
@@ -183,9 +217,11 @@ func _properties(node: Resource, path: String) -> void:
 			_text(box, value.base, func(v): _write(value, &"base", v))
 			button(box, "Scaling •" if value.scaling or value.formula else "Scaling", _toggle.bind(key))
 			if expanded.get(key, false):
-				heading(title + "  /  Scaling and formula")
-				_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
-				_object(value, &"formula", "Formula", key + ".formula", value.formula)
+				_nested(func():
+					heading(title + "  /  Scaling and formula")
+					_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
+					_object(value, &"formula", "Formula", key + ".formula", value.formula)
+				)
 		elif node is SkillVisual and field in [&"icon", &"audio_family"] or node is VisualComponent and field == &"symbol":
 			var symbols := preload("res://combat/view/vfx/insignia.gd").PATHS.keys()
 			var options := symbols
@@ -203,7 +239,7 @@ func _properties(node: Resource, path: String) -> void:
 			_dictionary(node, field, title, value)
 		else:
 			_scalar(node, field, title, value, info)
-		if _matches(key) and not highlighted and get_child_count() > first: mark(get_child(first))
+		if _matches(key) and not highlighted and _body.get_child_count() > first: mark(_body.get_child(first))
 
 func _scalar(node: Resource, field: StringName, title: String, value: Variant, info: Dictionary) -> void:
 	var box := row(title)
@@ -266,7 +302,7 @@ func _ramp(node: Resource, field: StringName, title: String, value: Resource, gr
 		var track := preload("key_track.gd").new()
 		track.bind(value,scale_factor)
 		track.changed.connect(func(after): _write(node,field,after))
-		add_child(track)
+		_nested(func(): _body.add_child(track))
 
 func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	var box := row(title)
@@ -301,8 +337,10 @@ func _object(node: Resource, field: StringName, title: String, key: String, valu
 			button(box, "Close" if expanded.get(key, false) else "Edit", _toggle.bind(key))
 		button(box, "Remove", _write.bind(node, field, null))
 		if expanded.get(key, false) and not Graph.external(value):
-			heading(title)
-			_properties(value, key)
+			_nested(func():
+				heading(title)
+				_properties(value, key)
+			)
 	elif field in FACTORIES or String(field).ends_with("_parameter"):
 		button(box, "+ Add", func():
 			expanded[key] = true
@@ -343,6 +381,9 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 	else:
 		note("Preserved • " + str(values.size()) + " entries")
 		return
+	if values: _nested(_entries.bind(node, field, title, key, values))
+
+func _entries(node: Resource, field: StringName, title: String, key: String, values: Array) -> void:
 	for i in values.size():
 		var item: Variant = values[i]
 		var line := row()
@@ -361,7 +402,7 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 			copy.remove_at(i)
 			_write(node, field, copy)
 		)
-		if item is Resource and expanded.get(sub, false): _properties(item, sub)
+		if item is Resource and expanded.get(sub, false): _nested(_properties.bind(item, sub))
 
 func _append(node: Resource, field: StringName, values: Array, item: Variant) -> void:
 	var copy := values.duplicate()

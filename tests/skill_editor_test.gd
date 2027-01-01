@@ -194,8 +194,50 @@ func _screen(t) -> void:
 	screen._remove(screen.records[screen.chosen])
 	screen._render()
 	t.check(doc.draft.effects == parts and doc.undo() and doc.draft.effects[1] == null and doc.redo() and doc.draft.effects == parts,"Remove missing entry and restore with undo")
+	_nested_fields(t,screen)
 	_review_links(t,screen)
 	screen.free()
+
+func _guides(form: Control) -> Array:
+	return form.find_children("*","MarginContainer",true,false).filter(
+		func(guide): return guide.get_child_count() == 1 and guide.get_child(0) is VBoxContainer
+	)
+
+func _nested_fields(t, screen: Screen) -> void:
+	var adapter := CombatConditionAdapter.new()
+	adapter.condition = CombatCondition.new()
+	adapter.condition.test = CombatCondition.Test.ALL
+	adapter.condition.children = [CombatCondition.new(), CombatCondition.new()]
+	var rule := screen.session.rule
+	rule.draft.conditions.assign([adapter])
+	screen._render()
+	var path := "$.conditions[0].condition.children[0].value"
+	var matches := screen.review_links.filter(func(link): return link.path == path)
+	t.check(matches.size() == 1, "Nested AI condition has a Value link")
+	if not matches: return
+	screen.summary.meta_clicked.emit(matches[0])
+	var panel := screen.form
+	var target := panel.highlighted
+	t.check(target and target.get_child(0).text == "Value", "Validation selects the actual nested row")
+	if not target: return
+	var branch := target.get_parent().get_parent()
+	var guides := _guides(panel)
+	t.check(guides.size() == 3 and branch == guides.back(), "Condition, children list and expanded child have separate guides")
+	for guide in guides:
+		t.check(guide.get_theme_constant("margin_left") == roundi(24 * panel.scale_factor), "Guide reserves the scaled gutter")
+	var entries := branch.get_parent()
+	# Simulate sorted positions in this synchronous test.
+	entries.position.x = 24
+	entries.get_child(0).size.y = 32
+	entries.get_child(-1).position.y = 120
+	entries.get_child(-1).size.y = 32
+	var lines := Screen.Fields.guide_segments(entries)
+	t.check(lines == PackedVector2Array([Vector2(12,16),Vector2(24,16),Vector2(12,136),Vector2(24,136),Vector2(12,0),Vector2(12,136)]), "Centered trunk joins direct rows only and ends at the last child")
+	var sibling := entries.get_child(-1)
+	t.check(sibling.get_child(0).text == "Children 2" and not branch.is_ancestor_of(sibling), "Child guide stops before its next sibling")
+	entries.get_child(0).get_child(0).pressed.emit()
+	screen._render()
+	t.check(_guides(screen.form).size() == 2, "Collapsing a child removes its guide only")
 
 func _review_links(t, screen: Screen) -> void:
 	screen.start_draft("test_power_strike","Power Strike",SkillTypeRegistry.bit(&"attack"),false)
@@ -212,6 +254,7 @@ func _review_links(t, screen: Screen) -> void:
 	var revision := doc.revision
 	screen.summary.meta_clicked.emit(link)
 	t.check(screen.chosen == "Skill.effects[0].hit.value" and screen.form.highlighted and screen.form.highlighted.get_child(0).text == "Terms" and revision == doc.revision,"Navigate into producer and expand formula without edits")
+	t.check(_guides(screen.form).size() == 2, "Scaling and formula have distinct guides")
 	var term := FormulaTerm.new()
 	formula.terms.append(term)
 	screen._render()
