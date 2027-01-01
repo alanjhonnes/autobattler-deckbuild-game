@@ -34,6 +34,7 @@ var stage := Control.new()
 var bar := Control.new()
 var top := Control.new()
 var draft: SkillDefinition
+var draft_end := 0
 var pool: Array[SkillDefinition] = []
 var skills: Array[SkillDefinition] = []
 var search := LineEdit.new()
@@ -445,7 +446,7 @@ func _play(_index := 0) -> void:
 
 func _end_tick() -> int:
 	if scenario.selected: return 12 * BattleState.HZ
-	return action.due + (10 * BattleState.HZ if simulation else 70)
+	return maxi(draft_end,action.due + (10 * BattleState.HZ if simulation else 70))
 
 func _prepare(skill: SkillDefinition, actor: CombatantState, target: CombatantState, duration: float) -> void:
 	for effect in skill.occurrences():
@@ -536,6 +537,7 @@ func _next_contact() -> void:
 
 
 func _preview(at_impact := false) -> void:
+	draft_end = 0
 	# A fresh preview owns its combat voices and event cursor, as on battle restart.
 	view.feedback.stop_combat()
 	events = []
@@ -623,6 +625,9 @@ func _refresh() -> void:
 		card.show_flash = flash.button_pressed
 		card.show_numbers = numbers.button_pressed
 	view.refresh(events,false)
+	# A workbench cue can start after the normal single-shot loop has ended.
+	if draft and action.skill == draft and not simulation:
+		for pulse in field.pulses: draft_end = maxi(draft_end,pulse.start + pulse.lifetime)
 	if scenario.selected:
 		progress.value = 100.0*elapsed/_end_tick()
 		view.position = -arena.position*view.scale
@@ -636,7 +641,7 @@ func _refresh() -> void:
 	view.position = (offset-arena.position)*view.scale
 	progress.value = 100.0*elapsed/(_end_tick())
 	var phase := "Impact" if resolved else ("Flight" if field.shots else "Wind-up")
-	if age >= 49:
+	if age >= 49 and elapsed >= draft_end:
 		phase = "Complete"
 	var visual: SkillVisual = field.styles[0][action.skill.id]
 	readout.text = "%s   ·   %s   /   %s      %s   ·   Tick %d   ·   Impact at %d" % [

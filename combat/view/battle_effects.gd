@@ -4,14 +4,11 @@ extends Control
 ## the action is live. Only a recorded resolution can leave an impact behind.
 const Visual = preload("res://combat/view/skill_visual.gd")
 const MAX_LIGHTS := 8
-const MAX_TAIL := 42
+const ContactProfile = preload("res://combat/view/vfx/contact_profile.gd")
+const MAX_TAIL := ContactProfile.MAX_TAIL
 const REVIVAL_SECONDS := 1.1
 const SOUL := Color("bc9aff")
-const RETURN_LIGHT := Color("73ffcc")
-const PERIODIC = preload("res://content/vfx/impact/periodic.tres")
-const HEALING = preload("res://content/vfx/impact/healing.tres")
-const STATUS = preload("res://content/vfx/impact/status.tres")
-const CONTACT = preload("res://content/vfx/impact/cut.tres")
+const RETURN_LIGHT := ContactProfile.RETURN_LIGHT
 const Phase = VisualEffectContext.Phase
 const Layer = VisualComponent.Layer
 var runtime := VisualEffectRuntime.new()
@@ -144,30 +141,10 @@ func contact(event: BattleEvent, style: SkillVisual, anchor: int, source: int, d
 	p.target = cards[event.target_id].actor.chest() if event.target_id >= 0 else p.point
 	p.original = cards[event.anchor_id].actor.chest() if event.anchor_id >= 0 else p.target
 	if event.transfer_source >= 0: p.source = cards[event.transfer_source].actor.chest()
-	p.duration = 28 if event.bonus or event.kind != BattleEvent.HIT else 19
-	if style and style.impact:
-		p.colors(style)
-		p.profile = style.impact
-	elif event.kind == BattleEvent.PERIODIC_DAMAGE:
-		p.profile = PERIODIC
-		p.duration = 17
-		p.tint = event.status_tint if event.status_icon else Color("aeed68")
-	elif event.kind == BattleEvent.HEAL:
-		p.profile = HEALING
-		p.tint = RETURN_LIGHT
-	elif event.kind == BattleEvent.HIT:
-		p.profile = CONTACT
-		p.tint = Color("adeaff")
-	else:
-		p.profile = STATUS
-		p.tint = Color("ffd578")
-	if event.kind == BattleEvent.DEFEAT:
-		p.profile = null
-		p.duration = MAX_TAIL
-	elif event.origin == BattleEvent.Origin.SKILL:
+	ContactProfile.configure(p,style)
+	if event.kind != BattleEvent.DEFEAT and event.origin == BattleEvent.Origin.SKILL:
 		dispatcher.attach(p,p.key)
 	if p.profile:
-		if p.profile.seconds: p.duration = maxi(1,BattleState.ticks(p.profile.seconds))
 		if p.profile.overlap_offset:
 			var overlap := 0
 			for other in pulses:

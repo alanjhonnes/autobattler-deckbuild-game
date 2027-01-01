@@ -4,6 +4,11 @@ extends Resource
 enum Anchor { TARGET, CASTER, ORIGINAL_TARGET, GRANTER, REACTION_OWNER }
 enum Scope { EVENT, ACTIVATION, RECIPIENT, APPLICATION, TICK_RECIPIENT }
 enum Condition { LANDED, DAMAGE, BONUS, LETHAL, ABSORBED, BLOCKED, MISSED, INTERRUPTED, APPLIED, REFRESHED, REJECTED, CONSUMED, EXPIRED }
+const EVENTS := [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.INTERRUPT,BattleEvent.PROTECT,BattleEvent.STATUS,
+		BattleEvent.APPLY_STACK,BattleEvent.PERIODIC_DAMAGE,BattleEvent.CLEANSE,BattleEvent.GRANT,BattleEvent.REFRESH,
+		BattleEvent.CONSUME,BattleEvent.GRANT_EXPIRED,BattleEvent.EXPIRE,BattleEvent.PASSIVE,BattleEvent.START,BattleEvent.CANCEL,
+		BattleEvent.DEFEAT,BattleEvent.INDIRECT_DAMAGE,BattleEvent.STACKS_CONSUMED]
+
 @export var event := BattleEvent.HEAL
 @export var anchor := Anchor.TARGET
 @export var source := Anchor.CASTER
@@ -46,8 +51,5 @@ func unit(e: BattleEvent, role: Anchor) -> int:
 func valid() -> bool:
 	for test in conditions:
 		if test not in Condition.values(): return false
-	return event in [BattleEvent.HIT,BattleEvent.HEAL,BattleEvent.INTERRUPT,BattleEvent.PROTECT,BattleEvent.STATUS,
-		BattleEvent.APPLY_STACK,BattleEvent.PERIODIC_DAMAGE,BattleEvent.CLEANSE,BattleEvent.GRANT,BattleEvent.REFRESH,
-		BattleEvent.CONSUME,BattleEvent.GRANT_EXPIRED,BattleEvent.EXPIRE,BattleEvent.PASSIVE,BattleEvent.START,BattleEvent.CANCEL,
-		BattleEvent.DEFEAT,BattleEvent.INDIRECT_DAMAGE,BattleEvent.STACKS_CONSUMED] and anchor in Anchor.values() and source in Anchor.values() and scope in Scope.values() and (
+	return event in EVENTS and anchor in Anchor.values() and source in Anchor.values() and scope in Scope.values() and (
 		is_finite(delay) and delay >= 0 and (visual or audio_family) and (not visual or visual.valid_style()) and audio_family in SkillVisual.AUDIO)

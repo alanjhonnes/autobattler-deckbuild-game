@@ -26,6 +26,7 @@ var assets: Dictionary
 var expanded := {}
 var current: Resource
 var scale_factor := 1.0
+var read_only := false
 
 func heading(text: String) -> void:
 	var label := Label.new()
@@ -242,6 +243,11 @@ func _ramp(node: Resource, field: StringName, title: String, value: Resource, gr
 			curve.add_point(Vector2(1,0 if i == 4 else 1), [0,1,2,0,-4][i])
 			_write(node, field, curve)
 	)
+	if value and not read_only:
+		var track := preload("key_track.gd").new()
+		track.bind(value,scale_factor)
+		track.changed.connect(func(after): _write(node,field,after))
+		add_child(track)
 
 func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	var box := row(title)

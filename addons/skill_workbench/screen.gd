@@ -9,6 +9,7 @@ const Slots = Doc.Slots
 const Types = Session.Types
 const Graph = Session.Graph
 const ACCENT := Color("76d7c8")
+const TIMELINE_HINT := "Drag the ruler to scrub, a bar to move it or its right edge to resize a component. Audio plays in the Lab."
 signal saved(paths: PackedStringArray)
 var session: Session
 var catalog: ContentCatalog
@@ -105,7 +106,7 @@ func _toggle_visuals() -> void:
 	split.visible = not visuals.visible
 	switch_view.text = "Mechanics" if visuals.visible else "Visuals"
 	summary.custom_minimum_size.y = (48 if visuals.visible else 86) * scale_factor
-	_message("Select a phase to edit components. Full profile plays the sequence." if visuals.visible else "Select a branch to add effects.")
+	_message(TIMELINE_HINT if visuals.visible else "Select a branch to add effects.")
 	_render()
 
 func _on_visibility_changed() -> void:
@@ -206,7 +207,7 @@ func _activate() -> void:
 	open_fields.clear()
 	current_doc = session.skill
 	_filter(search.text)
-	_message("Select a branch to add effects. Changes stay in drafts until you save.")
+	_message(TIMELINE_HINT if visuals.visible else "Select a branch to add effects. Changes stay in drafts until you save.")
 	_render()
 
 func _message(text: String) -> void:
@@ -442,6 +443,7 @@ func _history(forward: bool) -> void:
 
 func _preview() -> void:
 	summary.clear()
+	summary.show()
 	var issues := PackedStringArray()
 	for doc in session.documents():
 		for problem in doc.problems():
@@ -453,7 +455,7 @@ func _preview() -> void:
 				issues.append(problem.path + "   " + problem.message)
 		visuals.preview.lab.disabled = not issues.is_empty()
 		if not issues:
-			summary.add_text("Silent preview with reference targets. Open the Lab for battle timing, weapon overrides, status triggers and audio.")
+			summary.hide()
 			return
 	if issues:
 		summary.push_color(Color("ffbf83"))

@@ -6,6 +6,9 @@ const Doc = Session.Document
 const Graph = Session.Graph
 const Fields = preload("fields.gd")
 const Preview = preload("preview.gd")
+const CueFields = preload("cue_fields.gd")
+const CUES = Preview.Frame.CUES
+const CONTACT = VisualEffectContext.Phase.CONTACT
 const SLOTS = Preview.Frame.SLOTS
 const LABELS := ["Casting", "Flight", "Impact", "Persistent"]
 const FOLDERS := ["cast", "flight", "impact", "aura"]
@@ -21,6 +24,9 @@ var scripts: Array
 var target: Doc
 var field := &"visual"
 var style: SkillVisual
+var root_style: SkillVisual
+var response := -1
+var back: Button
 var phase: VisualPhase
 var focus := -1
 var index := -1
@@ -41,6 +47,8 @@ func _ready() -> void:
 	picker.fit_to_longest_item = false
 	picker.item_selected.connect(_target)
 	left.add_child(picker)
+	back = Fields.button(left,"‹ Back to event cue",_back)
+	back.hide()
 	tree.hide_root = true
 	tree.size_flags_vertical = SIZE_EXPAND_FILL
 	tree.item_selected.connect(_select)
@@ -57,11 +65,16 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	work.add_child(scroll)
 	preview.launch.connect(_launch)
+	preview.timeline.unit = scale_factor
+	preview.timeline.select_track.connect(_select_track)
+	preview.timeline.retime.connect(_retime)
 
 func _target(i: int) -> void:
 	var choice: Array = picker.get_item_metadata(i)
 	target = choice[0]
 	field = choice[1]
+	response = -1
+	preview.variant = 0
 	focus = -1
 	index = -1
 	refresh.emit()
@@ -81,6 +94,8 @@ func render(active: Session, components: Array) -> void:
 		focus = -1
 		index = -1
 		preview.tick = 0
+		preview.variant = 0
+		response = -1
 	scripts = components
 	picker.clear()
 	_option("Skill visual",session.skill,&"visual")
@@ -88,15 +103,26 @@ func render(active: Session, components: Array) -> void:
 		if not doc.draft is StatusDefinition: continue
 		_option(doc.draft.title + " • Status",doc,&"visual")
 		if doc.draft is EmpowermentDefinition: _option(doc.draft.title + " • Empowered",doc,&"empowered_visual")
-	style = _resolve(target.draft.get(field))
+	root_style = _resolve(target.draft.get(field))
+	style = root_style
+	if response >= 0:
+		var cue := style.cues[response] if style and response < style.cues.size() else null
+		if cue and cue.visual and not Graph.external(cue.visual) and _document(style,target):
+			style = cue.visual
+		else:
+			focus = CUES
+			index = response
+			response = -1
+	back.visible = response >= 0
 	if not style: focus = -1
-	if focus < 0: index = -1
+	if focus == -1 or (focus == CUES and index >= style.cues.size()): index = -1
 	rebuilding = true
 	tree.clear()
 	var root := tree.create_item()
-	var choice := _row(root,"Full profile",-1)
+	var choice := _row(root,"Full profile",-1) if response < 0 else null
 	if style:
 		for i in SLOTS.size():
+			if response >= 0 and i != CONTACT: continue
 			var data: VisualPhase = _resolve(style.get(SLOTS[i]))
 			var item := _row(root,LABELS[i] + ("   +" if not data else ""),i)
 			if focus == i:
@@ -109,6 +135,14 @@ func render(active: Session, components: Array) -> void:
 				var label := String(part.key).capitalize() if part and part.key else _name(part.get_script()) if part else "Missing"
 				var child := _row(item,"%d   %s" % [j+1,label],i,j)
 				if i == focus and j == index: choice = child
+		if response < 0:
+			var group := _row(root,"Event cues   " + str(style.cues.size()),CUES)
+			if focus == CUES: choice = group
+			for j in style.cues.size():
+				var cue := style.cues[j]
+				var label := String(cue.event).capitalize() if cue else "Missing"
+				var child := _row(group,"%d   %s" % [j+1,label],CUES,j)
+				if focus == CUES and index == j: choice = child
 	choice.select(0)
 	tree.scroll_to_item(choice)
 	rebuilding = false
@@ -124,9 +158,48 @@ func _row(parent: TreeItem, label: String, i: int, j := -1) -> TreeItem:
 func _select() -> void:
 	if rebuilding or not tree.get_selected(): return
 	var path: Array = tree.get_selected().get_metadata(0)
+	if path[0] != focus or path[1] != index: preview.variant = 0
 	focus = path[0]
 	index = path[1]
 	_inspect(false)
+
+func _select_track(section: int, occurrence: int) -> void:
+	for row in tree.get_root().get_children():
+		if row.get_metadata(0)[0] != section: continue
+		var item: TreeItem = row if occurrence < 0 else row.get_child(occurrence)
+		if item:
+			row.collapsed = false
+			item.select(0)
+			tree.scroll_to_item(item)
+		return
+
+func _retime(occurrence: int, property: StringName, ticks: int) -> void:
+	if not preview.timeline.editable: return
+	var data: Resource = style.cues[occurrence] if focus == CUES else phase.components[occurrence]
+	if not data or Graph.external(data):
+		notice.emit("Make this occurrence local to change its timing.")
+		return
+	if current.edit(data,property,float(ticks)/BattleState.HZ):
+		index = occurrence
+		preview._pause(true)
+		refresh.emit()
+
+func _cue_selected(at: int) -> void:
+	index = at
+	preview.variant = 0
+	refresh.emit()
+
+func _inspect_response() -> void:
+	response = index
+	focus = CONTACT
+	index = -1
+	refresh.emit()
+
+func _back() -> void:
+	focus = CUES
+	index = response
+	response = -1
+	refresh.emit()
 
 func _resolve(data: Resource) -> Resource:
 	if data and session.visuals.has(data.resource_path): return session.visuals[data.resource_path].draft
@@ -141,20 +214,29 @@ func _inspect(keep_scroll: bool) -> void:
 	if form:
 		scroll.remove_child(form)
 		form.queue_free()
-	form = Fields.new()
+	form = CueFields.new() if focus == CUES else Fields.new()
 	form.scale_factor = scale_factor
 	form.size_flags_horizontal = SIZE_EXPAND_FILL
 	form.refresh.connect(refresh.emit)
 	form.notice.connect(notice.emit)
 	scroll.add_child(form)
 	scroll.set_deferred("scroll_vertical",y)
-	var profile_doc := _document(style,target)
+	var profile_doc := _document(root_style,target)
 	phase = _resolve(style.get(SLOTS[focus])) if focus >= 0 else null
 	var file := _document(phase,profile_doc)
 	current = file if file else profile_doc if profile_doc else target
 	selected.emit(current)
 	var snapshot: SkillVisual = Session.Store.project(style,session.documents()) if style else null
-	preview.bind(snapshot,session.skill.draft,focus,index)
+	preview.bind(snapshot,session.skill.draft,focus,index,file != null)
+	if focus == CUES:
+		form.heading("Event cues" if index < 0 else "Cue %d" % (index+1))
+		_locked(style,profile_doc)
+		var cues := form as CueFields
+		cues.choose.connect(_cue_selected)
+		cues.inspect_response.connect(_inspect_response)
+		cues.sample_case.connect(func(i): preview.variant = i; refresh.emit())
+		cues.display(profile_doc,style,index,preview.frame.event_preview,preview.variant)
+		return
 	if focus < 0:
 		form.heading("Visual profile")
 		_link_options(target,target.draft,field,"visuals",SkillVisual.new)
@@ -162,7 +244,7 @@ func _inspect(keep_scroll: bool) -> void:
 		if _locked(style,profile_doc):
 			_read_only(style)
 			return
-		form.note("%d event cues preserved. Use the Lab to check battle triggers." % style.cues.size())
+		form.note("Select Event cues to edit triggers and sample their responses.")
 		form.show_node(profile_doc,style,{})
 		return
 	form.heading(LABELS[focus] + ("  /  " + _name(phase.components[index].get_script()) if index >= 0 and phase.components[index] else ""))
@@ -186,6 +268,7 @@ func _read_only(data: Resource) -> void:
 	if not data: return
 	var controls := Fields.new()
 	controls.scale_factor = scale_factor
+	controls.read_only = true
 	form.add_child(controls)
 	controls.show_node(target,data,{})
 	for child in controls.find_children("*","BaseButton",true,false): child.disabled = true
@@ -208,6 +291,17 @@ func _open(link: Resource) -> void:
 
 # Copy only the selected branch, preserving all other phase and cue links.
 func _local() -> void:
+	if response >= 0:
+		var owner := _document(root_style,target)
+		if owner and phase:
+			var local := phase.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+			if owner == target:
+				if owner.edit(style,&"impact",local): refresh.emit()
+			else:
+				var profile: SkillVisual = root_style.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+				profile.cues[response].visual.impact = local
+				if target.edit(target.draft,field,profile): refresh.emit()
+		return
 	var copy: SkillVisual = style.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
 	if phase: copy.set(SLOTS[focus],phase.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL))
 	if target.edit(target.draft,field,copy): refresh.emit()

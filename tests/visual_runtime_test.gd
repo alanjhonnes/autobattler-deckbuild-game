@@ -215,6 +215,12 @@ func _workbench_snapshot() -> void:
 	var draft := source.duplicate() as SkillDefinition
 	draft.visual = source.visual.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)
 	draft.visual.tint = Color.CYAN
+	var delayed := Cue.new()
+	delayed.event = BattleEvent.HIT
+	delayed.visual = preload("res://content/vfx/recovery.tres")
+	delayed.delay = 2.0
+	delayed.replace_default = false
+	draft.visual.cues.append(delayed)
 	var extra := ApplyStatusEffect.new()
 	extra.status = preload("res://content/statuses/blind.tres").duplicate()
 	draft.effects = source.effects.duplicate()
@@ -231,9 +237,13 @@ func _workbench_snapshot() -> void:
 	check(lab.skills.has(draft) and not lab.skills.has(source),"Filtering keeps draft")
 	lab._impact()
 	check(lab.field.pulses.any(func(p): return p.profile == draft.visual.impact),"Draft impact through real dispatcher")
+	check(lab._end_tick() > lab.action.due + 120,"Lab retains delayed workbench cues past the ordinary loop")
+	lab.elapsed = lab.action.due + 121
+	lab._refresh()
+	check(lab.field.pulses.any(func(p): return p.profile == delayed.visual.impact and p.elapsed == 1),"Delayed cue becomes visible on its authored tick")
 	lab.mode.select(Lab.Mode.SIMULATION)
 	lab._play()
-	check(lab.field.profiles[0][draft.id] == draft.visual,"Simulation rebinds the draft")
+	check(lab.field.profiles[0][draft.id] == draft.visual and lab.draft_end == 0,"Simulation rebinds the draft and resets the isolated timeline")
 	lab.view.feedback.stop_combat()
 	lab.queue_free()
 	await process_frame

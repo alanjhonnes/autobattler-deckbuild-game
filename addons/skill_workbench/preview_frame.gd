@@ -2,6 +2,9 @@
 extends RefCounted
 
 ## Sample arbitrary ticks without running a battle or accumulating simulation state.
+const CUES := -2
+const EventPreview = preload("event_preview.gd")
+var event_preview: EventPreview
 const Phase = VisualEffectContext.Phase
 const SOURCE := Vector2(140, 408)
 const TARGET := Vector2(490, 390)
@@ -20,14 +23,22 @@ var length := 0
 var casting := true
 var hit := BattleEvent.new(0,0,1,"Preview",BattleEvent.HIT)
 
-func bind(data: SkillVisual, skill: SkillDefinition, phase: int, solo: int) -> void:
-	runtime.clear(contexts)
+func bind(data: SkillVisual, skill: SkillDefinition, phase: int, solo: int, cue_index := -1, variant := 0) -> void:
+	if event_preview:
+		contexts.clear()
+		event_preview = null
+	else: runtime.clear(contexts)
 	runtime.begin(0,1)
 	runtime.solo = null
 	style = data if data and data.valid_style() else null
 	focus = phase
 	length = 0
 	if not style: return
+	if focus == CUES:
+		event_preview = EventPreview.new()
+		event_preview.build(style,cue_index,variant)
+		length = event_preview.length
+		return
 	if focus >= 0:
 		var profile: VisualPhase = style.get(SLOTS[focus])
 		if not profile: return
@@ -50,8 +61,12 @@ func bind(data: SkillVisual, skill: SkillDefinition, phase: int, solo: int) -> v
 			length = activation + maxi(tail, style.persistent.lifetime(period) if style.persistent else 0)
 
 func sample(tick: float) -> void:
-	runtime.clear(contexts)
 	runtime.begin(tick / BattleState.HZ,1)
+	if event_preview:
+		contexts.clear()
+		event_preview.draw_at(tick,contexts,runtime)
+		return
+	runtime.clear(contexts)
 	if not length: return
 	var at := clampf(tick,0,length-.001)
 	if focus == Phase.FLIGHT: at += activation-travel

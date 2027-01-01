@@ -10,7 +10,8 @@ var frame := Frame.new()
 var canvas := Canvas.new()
 var stage := ColorRect.new()
 var readout := Label.new()
-var slider := HSlider.new()
+var timeline := preload("timeline.gd").new()
+var variant := 0
 var solo := CheckBox.new()
 var loop := CheckBox.new()
 var play: Button
@@ -30,6 +31,7 @@ func _ready() -> void:
 	lab = Fields.button(header,"Open VFX Lab",launch.emit)
 	lab.tooltip_text = "Run this draft in a separate game window with battle visuals and audio."
 	stage.color = Color("101928")
+	stage.tooltip_text = "Silent reference actors. Use the Lab for battle timing, weapon overrides and audio."
 	stage.clip_contents = true
 	stage.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(stage)
@@ -37,9 +39,8 @@ func _ready() -> void:
 	canvas.runtime = frame.runtime
 	canvas.draw.connect(_paint)
 	stage.resized.connect(_fit)
-	slider.step = .01
-	slider.value_changed.connect(func(v): _pause(true); seek(v))
-	add_child(slider)
+	timeline.scrub.connect(func(v): _pause(true); seek(v))
+	add_child(timeline)
 	var buttons := HFlowContainer.new()
 	add_child(buttons)
 	play = Fields.button(buttons,"Pause",_toggle)
@@ -67,14 +68,13 @@ func _isolate(enabled: bool) -> void:
 		frame.runtime.solo = frame.style.get(Frame.SLOTS[frame.focus]).components[selected]
 	seek(tick)
 
-func bind(style: SkillVisual, skill: SkillDefinition, phase: int, index: int) -> void:
+func bind(style: SkillVisual, skill: SkillDefinition, phase: int, index: int, unlocked := false) -> void:
 	var reset := phase != frame.focus or not frame.length
-	selected = index
+	selected = index if phase >= 0 else -1
 	solo.disabled = selected < 0
 	if solo.disabled: solo.set_pressed_no_signal(false)
-	frame.bind(style,skill,phase,selected if solo.button_pressed else -1)
-	slider.max_value = maxi(0,frame.length-1)
-	slider.editable = frame.length > 0
+	frame.bind(style,skill,phase,selected if solo.button_pressed else -1,index,variant)
+	timeline.bind(frame,index,unlocked)
 	seek(0 if reset else tick)
 	_update_clock()
 
@@ -102,7 +102,8 @@ func _process(delta: float) -> void:
 func seek(value: float) -> void:
 	# Preserve fractions of the final tick so slow playback can wrap.
 	tick = clampf(value,0,maxf(0,frame.length-.001))
-	slider.set_value_no_signal(tick)
+	timeline.cursor = tick
+	timeline.queue_redraw()
 	frame.sample(tick)
 	readout.text = "Tick %d / %d   ·   %.2f s" % [tick,frame.length,tick/BattleState.HZ] if frame.length else "No playable phase"
 	canvas.queue_redraw()
@@ -115,10 +116,23 @@ func _paint() -> void:
 	for ctx in frame.contexts: canvas.paint(ctx,VisualComponent.Layer.GROUND)
 	_marker(Frame.SOURCE,Color("6ed4c7"),1)
 	_marker(Frame.TARGET,Color("e2ac87"),-1)
+	if frame.event_preview:
+		var seen := {}
+		for ctx in frame.contexts:
+			for foot in [ctx.foot,ctx.source-Frame.CHEST]:
+				if foot in [Frame.SOURCE,Frame.TARGET] or seen.has(foot): continue
+				seen[foot] = true
+				_marker(foot,Color("afa3e2"),1 if foot.x < 315 else -1)
 	for i in frame.runtime.lit:
 		var lamp := frame.runtime.lamps[i]
 		canvas.glow(lamp.point,lamp.radius,lamp.tint,minf(.7,lamp.energy*.45))
-	for ctx in frame.contexts: canvas.paint(ctx,VisualComponent.Layer.FOREGROUND)
+	for ctx in frame.contexts:
+		if ctx.event and ctx.event.kind == BattleEvent.DEFEAT:
+			canvas.defeat(ctx.point,ctx.age)
+			continue
+		canvas.paint(ctx,VisualComponent.Layer.FOREGROUND)
+		if ctx.event and ctx.event.blocked and not frame.runtime.solo:
+			canvas._shield(ctx.point-Vector2(49,0),24,canvas.GOLD,1-smoothstep(.42,1,ctx.age))
 
 func _marker(foot: Vector2, shade: Color, facing: int) -> void:
 	canvas._ring(foot,32,Color(shade,.6),2,.28)

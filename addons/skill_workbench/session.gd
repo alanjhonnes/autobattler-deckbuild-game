@@ -41,12 +41,16 @@ func documents() -> Array[Document]:
 			if doc.draft is EmpowermentDefinition: _collect_visual(doc.draft.empowered_visual, docs)
 	return docs
 
-func _collect_visual(style: SkillVisual, docs: Array[Document]) -> void:
+func _collect_visual(style: SkillVisual, docs: Array[Document], seen := {}) -> void:
 	if not style: return
 	var linked: Document = visuals.get(style.resource_path)
 	if linked:
 		style = linked.draft
 		if linked not in docs: docs.append(linked)
+	if seen.has(style): return
+	seen[style] = true
+	for cue in style.cues:
+		if cue: _collect_visual(cue.visual,docs,seen)
 	for phase in [style.casting, style.projectile, style.impact, style.persistent]:
 		if not phase: continue
 		var file: Document = visuals.get(phase.resource_path)

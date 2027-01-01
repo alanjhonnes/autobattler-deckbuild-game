@@ -39,8 +39,7 @@ static func inspect_root(root: Resource) -> Array[Dictionary]:
 			if not valid: _problem(issues, "ranking", "$.rankings[%d]" % i, "Invalid target ranking")
 		return issues
 	elif root is SkillVisual:
-		for field in [&"casting", &"projectile", &"impact", &"persistent"]:
-			if root.get(field): _phase(root.get(field), "$." + field, issues)
+		_visual(root, "$", issues)
 	elif root is VisualPhase:
 		_phase(root, "$", issues)
 		return issues
@@ -50,8 +49,25 @@ static func inspect_root(root: Resource) -> Array[Dictionary]:
 	else:
 		_problem(issues, "unsupported", "$", "Unsupported document type")
 		return issues
+	if root is SkillDefinition or root is StatusDefinition:
+		if root.visual: _visual(root.visual, "$.visual", issues)
+		if root is EmpowermentDefinition and root.empowered_visual: _visual(root.empowered_visual, "$.empowered_visual", issues)
 	if issues.is_empty(): _errors(root.validate(), "$", issues)
 	return issues
+
+static func _visual(style: SkillVisual, path: String, issues: Array) -> void:
+	for field in [&"casting", &"projectile", &"impact", &"persistent"]:
+		if style.get(field): _phase(style.get(field),path+"."+field,issues)
+	var seen := {}
+	for i in style.cues.size():
+		var cue := style.cues[i]
+		var at := path + ".cues[%d]" % i
+		if seen.has(cue): _problem(issues,"duplicate",at,"Copy the cue before repeating it")
+		seen[cue] = true
+		if not cue.visual and not cue.audio_family: _problem(issues,"cue",at,"Choose a visual or audio family")
+		if not is_finite(cue.delay) or cue.delay < 0: _problem(issues,"cue",at+".delay","Use a nonnegative visual delay")
+		if cue.visual and cue.visual.impact: _phase(cue.visual.impact,at+".visual.impact",issues)
+		if not cue.valid() and issues.is_empty(): _problem(issues,"cue",at,"Invalid event, condition, role, scope, audio or visual")
 
 static func _phase(phase: VisualPhase, path: String, issues: Array) -> void:
 	var keys := {}
