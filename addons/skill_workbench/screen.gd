@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const Session = preload("session.gd")
+const Route = preload("issue_route.gd")
 const Visuals = preload("visuals.gd")
 const Fields = preload("fields.gd")
 const Doc = Session.Document
@@ -23,6 +24,8 @@ var outline := Tree.new()
 var details := ScrollContainer.new()
 var feedback := Label.new()
 var summary := RichTextLabel.new()
+var review_links := []
+var requested := ""
 var title := Label.new()
 var actions := HFlowContainer.new()
 var records := {}
@@ -91,6 +94,7 @@ func _ready() -> void:
 	add_child(visuals)
 	summary.custom_minimum_size.y = 86 * scale_factor
 	summary.selection_enabled = true
+	summary.meta_clicked.connect(_follow_issue)
 	add_child(summary)
 	feedback.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	feedback.modulate = ACCENT
@@ -296,6 +300,8 @@ func _inspect(keep_scroll: bool) -> void:
 		form.queue_free()
 	form = Fields.new()
 	form.expanded = open_fields
+	form.requested = requested
+	requested = ""
 	form.scale_factor = scale_factor
 	form.size_flags_horizontal = SIZE_EXPAND_FILL
 	form.refresh.connect(_schedule)
@@ -451,27 +457,78 @@ func _history(forward: bool) -> void:
 		_schedule()
 	else: _message("No more changes in " + current_doc.path.get_file())
 
+func _show_problems(doc: Doc, problems: Array, detached := false) -> void:
+	for problem in problems:
+		if not review_links: summary.add_text("\nReview before saving" if summary.get_parsed_text() else "Review before saving")
+		summary.push_color(Color("ffbf83"))
+		summary.add_text("\n" + doc.path.get_file() + "   " + problem.message)
+		summary.pop()
+		if detached: summary.add_text("  Detached. Undo the unlink or relink to edit.")
+		for path in problem.paths:
+			var route := Route.new()
+			route.resolve(session,doc,path,visuals.target)
+			var link := {"doc":doc,"revision":doc.revision,"path":path,"session":session}
+			review_links.append(link)
+			summary.add_text("\n    ")
+			summary.push_meta(link)
+			summary.push_color(ACCENT)
+			summary.add_text(" → ".join(route.labels))
+			summary.pop()
+			summary.pop()
+			summary.add_text("   " + doc.path + "  " + path)
+			if route.file != doc.path: summary.add_text("   → " + route.file)
+			if route.fallback: summary.add_text("  " + route.fallback.strip_edges())
+
+func _follow_issue(link: Dictionary) -> void:
+	var doc: Doc = link.doc
+	if pending or link.session != session or doc.revision != link.revision or doc not in session.documents():
+		_render()
+		_message("Review refreshed. Choose a current link, or relink detached edits first.")
+		return
+	var route := Route.new()
+	route.resolve(session,doc,link.path,visuals.target)
+	visuals.visible = not route.field.is_empty()
+	split.visible = not visuals.visible
+	switch_view.text = "Mechanics" if visuals.visible else "Visuals"
+	if visuals.visible:
+		visuals.session = session
+		visuals.target = route.target
+		visuals.field = route.field
+		visuals.focus = route.focus
+		visuals.index = route.index
+		visuals.response = route.response
+		visuals.requested = route.requested
+		visuals.preview.variant = 0
+	else:
+		chosen = route.outline
+		requested = route.requested
+	_render()
+	var panel := visuals.form if visuals.visible else form
+	var scroll := visuals.scroll if visuals.visible else details
+	if not visuals.visible: outline.scroll_to_item(records[chosen].item)
+	var hint := route.fallback
+	if not panel.highlighted and panel.get_child_count():
+		panel.mark(panel.get_child(0))
+		if route.requested and not hint: hint = "Field unavailable here. Inspect the file at the listed path."
+	_message((hint + "  " if hint else "") + route.file + "  " + link.path)
+	if panel.highlighted and is_inside_tree():
+		await get_tree().process_frame
+		if is_instance_valid(panel) and panel.is_inside_tree() and panel.highlighted:
+			scroll.ensure_control_visible(panel.highlighted)
+
 func _preview() -> void:
 	summary.clear()
+	review_links.clear()
 	summary.show()
-	var issues := PackedStringArray()
-	for doc in session.documents():
-		for problem in doc.problems():
-			issues.append("%s   %s   %s" % [doc.path.get_file(), problem.path, problem.message])
+	for doc in session.documents(): _show_problems(doc,doc.problems())
+	var blocked := not review_links.is_empty()
+	for doc in session.detached_edits(): _show_problems(doc,doc.problems(),true)
+	summary.custom_minimum_size.y = (118 if review_links else 48 if visuals.visible else 86) * scale_factor
 	if visuals.visible:
-		var style := visuals.preview.frame.style
-		if visuals.style and not style:
-			for problem in Session.Store.Diagnostics.inspect_root(visuals.style):
-				issues.append(problem.path + "   " + problem.message)
-		visuals.preview.lab.disabled = not issues.is_empty()
-		if not issues:
-			summary.hide()
-			return
-	if issues:
-		summary.push_color(Color("ffbf83"))
-		summary.add_text("Review before saving\n" + "\n".join(issues))
-		summary.pop()
+		visuals.preview.lab.disabled = blocked or (visuals.style != null and not visuals.preview.frame.style)
+		if not review_links: summary.hide()
 		return
+	if review_links: return
 	var draft := session.preview_skill()
 	var lines := PackedStringArray()
 	for effect in draft.effects: lines.append(effect.describe())
@@ -639,6 +696,7 @@ func _save_dialog() -> void:
 	var paths := PackedStringArray()
 	for doc in session.documents():
 		if doc.problems():
+			_preview()
 			_message("Resolve the listed problems before saving.")
 			return
 		if doc.dirty(): paths.append(doc.path)
@@ -650,7 +708,7 @@ func _save_dialog() -> void:
 	var problems := PackedStringArray()
 	for doc in detached:
 		extra.append(doc.path)
-		for issue in doc.problems(): problems.append(doc.path.get_file() + "  " + issue.message)
+		for issue in doc.problems(): problems.append(doc.path + "  " + ", ".join(issue.paths) + "  " + issue.message)
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Review detached edits"
 	dialog.dialog_text = ("Linked changes\n" + "\n".join(paths) + "\n\n" if paths else "")
@@ -676,7 +734,13 @@ func _save(paths: PackedStringArray, include_detached := false) -> void:
 	if errors:
 		_message(errors[0])
 		summary.clear()
-		summary.add_text("\n".join(errors))
+		review_links.clear()
+		summary.show()
+		summary.custom_minimum_size.y = 118 * scale_factor
+		summary.add_text("Save failed\n" + "\n".join(errors))
+		summary.add_text("\nCheck the listed files and permissions. If a file changed, compare it with your draft before reopening.")
+		for doc in session.documents(include_detached): _show_problems(doc,doc.problems(),doc in session.detached_edits())
+		summary.scroll_to_line(0)
 		return
 	saved.emit(paths)
 	_index()

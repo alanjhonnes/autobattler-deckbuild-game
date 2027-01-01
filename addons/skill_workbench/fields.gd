@@ -27,6 +27,15 @@ var expanded := {}
 var current: Resource
 var scale_factor := 1.0
 var read_only := false
+var requested := ""
+var highlighted: Control
+
+func mark(control: Control) -> void:
+	highlighted = control
+	control.modulate = Color("ffbf83")
+
+func _matches(key: String) -> bool:
+	return requested == key or requested.begins_with(key + ".") or requested.begins_with(key + "[")
 
 func heading(text: String) -> void:
 	var label := Label.new()
@@ -116,6 +125,7 @@ func _types(skill: SkillDefinition) -> void:
 	heading("Skill types")
 	var chips := HFlowContainer.new()
 	add_child(chips)
+	if requested == str(skill.get_instance_id()) + ".type_flags": mark(chips)
 	for kind in Types.IDS:
 		var bit := Types.bit(kind)
 		var item := button(chips, String(kind).capitalize(), review_types.emit.bind(skill.type_flags ^ bit))
@@ -128,6 +138,16 @@ func _types(skill: SkillDefinition) -> void:
 	if inherited: note("Inherited   " + inherited)
 	for kind in Types.selected(skill.type_flags): note(Session.hint(kind))
 	if not skill.type_flags: note(Session.hint(&""))
+
+static func field_label(node: Resource, field: StringName) -> String:
+	var title := String(field).trim_suffix("_parameter").capitalize()
+	if field in [&"cooldown_parameter", &"cast_time_parameter", &"duration_parameter", &"duration", &"cooldown", &"aftercast", &"delay"]: title += " (s)"
+	if field == &"rotation" and node is VisualComponent: title += " (rad)"
+	if node is HealEffect and field == &"amount_parameter" and node.basis == HealEffect.HealBasis.HIT_DAMAGE_PERCENT: title = "Damage healed (%)"
+	if node is DamageEffect and field == &"amount_parameter" and node.weapon_mode: title = "Weapon damage (%)"
+	if node is SkillVisual.Cue: title = {"scope":"Repeat scope","delay":"Visual delay (s)"}.get(field,title)
+	if node is ScalableParameter and field == &"scaling": title = "Attribute"
+	return title
 
 func _properties(node: Resource, path: String) -> void:
 	var skip := [&"type_flags", &"skill"]
@@ -152,11 +172,9 @@ func _properties(node: Resource, path: String) -> void:
 		if node is ApplyStatusEffect and field == &"status_types" and not node.override_types: continue
 		var value: Variant = node.get(field)
 		var key := path + "." + field
-		var title := String(field).trim_suffix("_parameter").capitalize()
-		if field in [&"cooldown_parameter", &"cast_time_parameter", &"duration_parameter", &"duration", &"cooldown", &"aftercast", &"delay"]: title += " (s)"
-		if field == &"rotation" and node is VisualComponent: title += " (rad)"
-		if node is HealEffect and field == &"amount_parameter" and node.basis == HealEffect.HealBasis.HIT_DAMAGE_PERCENT: title = "Damage healed (%)"
-		if node is DamageEffect and field == &"amount_parameter" and node.weapon_mode: title = "Weapon damage (%)"
+		var title := field_label(node,field)
+		var first := get_child_count()
+		if _matches(key) and requested != key: expanded[key] = true
 		if node is DamageOverTimeEffect and field == &"potency_parameter" and node.status and node.status.damage_per_second:
 			note("Rate   %s/s per stack from %s" % [node.status.damage_per_second, node.status.title])
 			if value and not value.base and not value.formula and not value.scaling: continue
@@ -185,6 +203,7 @@ func _properties(node: Resource, path: String) -> void:
 			_dictionary(node, field, title, value)
 		else:
 			_scalar(node, field, title, value, info)
+		if _matches(key) and not highlighted and get_child_count() > first: mark(get_child(first))
 
 func _scalar(node: Resource, field: StringName, title: String, value: Variant, info: Dictionary) -> void:
 	var box := row(title)
@@ -251,6 +270,9 @@ func _ramp(node: Resource, field: StringName, title: String, value: Resource, gr
 
 func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
 	var box := row(title)
+	if _matches(key):
+		if requested == key or not value or Graph.external(value): mark(box)
+		else: expanded[key] = true
 	var kind := ""
 	if field == &"visual" or field == &"empowered_visual": kind = "visuals"
 	elif field == &"profession": kind = "professions"
@@ -324,12 +346,15 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 	for i in values.size():
 		var item: Variant = values[i]
 		var line := row()
-		var sub := key + str(i)
+		var sub := key + "[%d]" % i
+		if _matches(sub):
+			expanded[sub] = true
+			if requested == sub: mark(line)
 		if item is Resource:
 			button(line, "%s %d" % [title, i + 1], _toggle.bind(sub))
 		else:
 			var label := Label.new()
-			label.text = TriggeredReaction.Condition.keys()[item].capitalize()
+			label.text = TriggeredReaction.Condition.keys()[item].capitalize() if item in TriggeredReaction.Condition.values() else "Unknown filter"
 			line.add_child(label)
 		button(line, "Remove", func():
 			var copy := values.duplicate()

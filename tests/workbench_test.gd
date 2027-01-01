@@ -110,6 +110,47 @@ func _invalid(t) -> void:
 	ring.key = &"repeat"
 	phase.components = [ring,ring]
 	t.check(Diagnostics.inspect_root(phase)[0].code == "duplicate", "Duplicate component key")
+	var skill := SkillDefinition.new()
+	skill.id = &"review"
+	skill.title = "Review"
+	var branch := HitEffect.new()
+	branch.hit = DamageEffect.new()
+	branch.hit.key = &"repeat"
+	branch.key = &"repeat"
+	skill.effects = [branch]
+	issues = Diagnostics.inspect_root(skill)
+	t.check(issues[0].paths == ["$.effects[0].key","$.effects[0].hit.key"],"Both effect keys include the producer without a synthetic index")
+	branch.hit.key = &""
+	var condition := CombatCondition.new()
+	condition.test = CombatCondition.Test.ALL
+	condition.children.append(CombatCondition.new())
+	skill.activation_requirement = condition
+	issues = Diagnostics.inspect_root(skill)
+	t.check(issues[0].path == "$.activation_requirement.children[0].value","Nested activation condition identifies missing value")
+	var status := StatusDefinition.new()
+	status.id = &"review"
+	status.title = "Review"
+	var rule := TriggeredReaction.new()
+	rule.trigger = CombatReaction.Hook.AFTER_HIT
+	rule.key = &"same"
+	rule.effects = [HealEffect.new()]
+	status.reactions = [rule,rule.duplicate(true)]
+	issues = Diagnostics.inspect_root(status)
+	t.check(issues.any(func(issue): return issue.paths == ["$.reactions[0].key","$.reactions[1].key"]),"Both reaction keys linked")
+	status.reactions.pop_back()
+	rule.effects[0].amount_parameter.formula = EffectFormula.new()
+	issues = Diagnostics.inspect_root(status)
+	t.check(issues.any(func(issue): return issue.path == "$.reactions[0].effects[0].amount_parameter.formula.terms"),"Nested status reaction formula")
+	var ai := SkillRule.new()
+	ai.skill = skill
+	var rank := TargetRanking.new()
+	rank.kind = TargetRanking.Kind.HIGHEST_QUERY
+	rank.query = StatusQuery.new()
+	rank.query.minimum_seconds = 5
+	rank.query.maximum_seconds = 1
+	ai.rankings = [rank]
+	issues = Diagnostics.inspect_root(ai)
+	t.check(issues[0].paths == ["$.rankings[0].query.minimum_seconds","$.rankings[0].query.maximum_seconds"],"Both invalid query bounds linked")
 
 func _files(t) -> void:
 	var prefix := "res://.godot/workbench-%s-" % Time.get_ticks_usec()

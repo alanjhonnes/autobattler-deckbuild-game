@@ -20,13 +20,14 @@ static func save(documents: Array, catalog_path := "") -> PackedStringArray:
 		else:
 			pending[path] = doc
 			for issue in doc.problems():
-				errors.append(path + " " + issue.path + " " + issue.message)
+				errors.append(path + " " + ", ".join(issue.paths) + " " + issue.message)
 	if errors or pending.is_empty(): return errors
 
 	if catalog_path:
 		var source := ResourceLoader.load(catalog_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ContentCatalog
 		if not source: return PackedStringArray(["Invalid catalog " + catalog_path])
-		errors.append_array(validate_catalog(source, pending))
+		for error in validate_catalog(source,pending):
+			errors.append("Catalog %s with %s: %s. Review the affected references." % [catalog_path,", ".join(pending.keys()),error])
 		if errors: return errors
 
 	var staged := {}
@@ -71,8 +72,9 @@ static func save(documents: Array, catalog_path := "") -> PackedStringArray:
 			var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 			if not loaded or Graph.structure(loaded) != Graph.structure(pending[path].draft):
 				errors.append("Resource links changed on reload: " + path)
-			elif Diagnostics.inspect_root(loaded):
-				errors.append("Validation failed after reload: " + path)
+			else:
+				for issue in Diagnostics.inspect_root(loaded):
+					errors.append("Validation failed after reload: %s %s %s" % [path,", ".join(issue.paths),issue.message])
 
 	if errors:
 		for path in installed:

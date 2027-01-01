@@ -110,13 +110,25 @@ func _screen(t) -> void:
 	impact.get_child(2).select(0)
 	t.check(ui.focus == Phase.CONTACT and ui.index == 2 and not ui.form.current,"Shared component starts read-only")
 	var linked := screen.session.open_visual(Fireball.visual.impact)
+	linked.edit(linked.draft,&"seconds",-1.0)
+	screen._render()
+	var revision := linked.revision
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(ui.phase == linked.draft and ui.form.highlighted.get_child(0).text == "Seconds" and linked.revision == revision and not screen.session.skill.dirty(),"Shared phase link uses explicitly opened draft without editing parent")
+	ui.index = 2
 	linked.edit(linked.draft,&"seconds",.8)
 	screen._render()
 	ui._local()
 	screen._render()
 	t.check(ui.phase.seconds == .8 and screen.session.detached_edits() == [linked],"Local copy includes unsaved shared phase timing")
+	linked.edit(linked.draft,&"seconds",-1.0)
+	screen._render()
 	screen._save_dialog()
 	var review := screen.get_child(-1) as ConfirmationDialog
+	t.check(review and review.dialog_text.contains("$.seconds") and review.get_ok_button().disabled and screen.summary.get_parsed_text().contains("Detached"),"Detached problems keep paths and block only save all")
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(screen.session.detached_edits() == [linked] and ui.phase != linked.draft,"Detached link cannot reattach a file")
+	linked.undo()
 	t.check(review and review.dialog_text.contains(linked.path) and review.dialog_text.contains(screen.session.skill.path),"Review names linked and detached files")
 	if review: review.free()
 	var phase := ui.phase

@@ -51,6 +51,7 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 	_enum(cue,&"source","Source",Cue.Anchor)
 	_choice(cue,&"audio_family","Audio family",SkillVisual.AUDIO)
 	var delay := row("Visual delay (s)")
+	if requested == "delay": mark(delay)
 	_text(delay,cue.delay,func(value): _write(cue,&"delay",value))
 	var replace := CheckBox.new()
 	replace.text = "Replace default visual"
@@ -61,6 +62,7 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 	heading("Conditions   /   All must match")
 	var chips := HFlowContainer.new()
 	add_child(chips)
+	if requested.begins_with("conditions"): mark(chips)
 	for id in Cue.Condition.values():
 		var chip := button(chips,String(Cue.Condition.find_key(id)).capitalize(),_condition.bind(cue,id))
 		chip.toggle_mode = true
@@ -76,11 +78,15 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 
 func _choice(cue: Cue, property: StringName, label: String, values: Array) -> void:
 	var labels := values.map(func(id): return String(id).capitalize() if id else "None")
-	picker(row(label),labels,values.find(cue.get(property)),func(i): _write(cue,property,values[i]))
+	var box := row(label)
+	if requested == property: mark(box)
+	picker(box,labels,values.find(cue.get(property)),func(i): _write(cue,property,values[i]))
 
 func _enum(cue: Cue, property: StringName, label: String, options: Dictionary) -> void:
 	var labels := options.keys().map(func(id): return String(id).capitalize())
-	picker(row(label),labels,options.values().find(cue.get(property)),func(i): _write(cue,property,options.values()[i]))
+	var box := row(label)
+	if requested == property: mark(box)
+	picker(box,labels,options.values().find(cue.get(property)),func(i): _write(cue,property,options.values()[i]))
 
 func _condition(cue: Cue, id: int) -> void:
 	var values := cue.conditions.duplicate()
@@ -100,6 +106,7 @@ func _visual(cue: Cue) -> void:
 			paths.append(base+file)
 			labels.append(folder + "   /   " + file.get_basename().capitalize())
 	var box := row()
+	if requested == "visual": mark(box)
 	button(box,"New impact",_new_impact.bind(cue))
 	picker(box,labels,0,func(i):
 		if i: _write(cue,&"visual",load(paths[i-1]))

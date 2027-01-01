@@ -38,6 +38,7 @@ var tree := Tree.new()
 var preview := Preview.new()
 var scroll := ScrollContainer.new()
 var form: Fields
+var requested := ""
 
 func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
@@ -214,6 +215,8 @@ func _inspect(keep_scroll: bool) -> void:
 		scroll.remove_child(form)
 		form.queue_free()
 	form = CueFields.new() if focus == CUES else Fields.new()
+	form.requested = requested
+	requested = ""
 	form.scale_factor = scale_factor
 	form.size_flags_horizontal = SIZE_EXPAND_FILL
 	form.refresh.connect(refresh.emit)
@@ -269,8 +272,10 @@ func _read_only(data: Resource) -> void:
 	var controls := Fields.new()
 	controls.scale_factor = scale_factor
 	controls.read_only = true
+	controls.requested = form.requested
 	form.add_child(controls)
 	controls.show_node(target,data,{})
+	form.highlighted = controls.highlighted
 	for child in controls.find_children("*","BaseButton",true,false): child.disabled = true
 	for child in controls.find_children("*","LineEdit",true,false): child.editable = false
 

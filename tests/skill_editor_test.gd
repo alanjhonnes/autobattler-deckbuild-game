@@ -194,4 +194,83 @@ func _screen(t) -> void:
 	screen._remove(screen.records[screen.chosen])
 	screen._render()
 	t.check(doc.draft.effects == parts and doc.undo() and doc.draft.effects[1] == null and doc.redo() and doc.draft.effects == parts,"Remove missing entry and restore with undo")
+	_review_links(t,screen)
 	screen.free()
+
+func _review_links(t, screen: Screen) -> void:
+	screen.start_draft("test_power_strike","Power Strike",SkillTypeRegistry.bit(&"attack"),false)
+	var doc := screen.session.skill
+	var hit: HitEffect = doc.draft.effects[0]
+	var amount: ScalableParameter = hit.hit.amount_parameter
+	var formula := EffectFormula.new()
+	doc.edit(amount,&"formula",formula)
+	screen._render()
+	var path := "$.effects[0].hit.amount_parameter.formula.terms"
+	var review := screen.summary.get_parsed_text()
+	t.check(review.contains(path) and review.contains("Weapon damage (%) → Scaling → Formula → Terms") and review.contains("base amount"),"Actionable formula path " + review)
+	var link: Dictionary = screen.review_links[0]
+	var revision := doc.revision
+	screen.summary.meta_clicked.emit(link)
+	t.check(screen.chosen == "Skill.effects[0].hit.value" and screen.form.highlighted and screen.form.highlighted.get_child(0).text == "Terms" and revision == doc.revision,"Navigate into producer and expand formula without edits")
+	var term := FormulaTerm.new()
+	formula.terms.append(term)
+	screen._render()
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(screen.form.highlighted.get_child(0).text == "Value" and screen.review_links[0].path == path+"[0].value","Expand through indexed term to missing Value")
+	formula.terms.clear()
+	var moved: Array[SkillEffect] = [HealEffect.new(),hit]
+	doc.edit(doc.draft,&"effects",moved)
+	screen.summary.meta_clicked.emit(link)
+	t.check(screen.review_links[0].path == path.replace("[0]","[1]"),"Stale link refreshes after reorder")
+	doc.undo()
+	screen._render()
+	t.check(screen.review_links[0].path == path,"Undo restores original occurrence")
+	doc.redo()
+	screen._render()
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(screen.chosen == "Skill.effects[1].hit.value","Redo follows moved occurrence")
+	doc.edit(amount,&"formula",null)
+	var phase := VisualPhase.new()
+	var ring := RingEffect.new()
+	ring.key = &"same"
+	phase.components = [ring,ring.duplicate()]
+	doc.edit(doc.draft.visual,&"impact",phase)
+	screen._render()
+	t.check(screen.review_links.size() == 2,"Both component keys have links")
+	for i in 2:
+		var selected: Dictionary = screen.review_links[i]
+		screen.summary.meta_clicked.emit(selected)
+		t.check(screen.visuals.visible and screen.visuals.index == i and screen.visuals.form.highlighted.get_child(0).text == "Key","Focus component key %d" % i)
+	var stale: Dictionary = screen.review_links[1]
+	doc.edit(phase,&"components",[ring] as Array[VisualComponent])
+	screen.summary.meta_clicked.emit(stale)
+	t.check(screen.review_links.is_empty(),"Removed duplicate invalidates links")
+	var cue := SkillVisual.Cue.new()
+	doc.draft.visual.cues.append(cue)
+	screen._render()
+	t.check(screen.review_links.size() == 2,"Incomplete cue links both response choices")
+	screen.summary.meta_clicked.emit(screen.review_links[1])
+	t.check(screen.visuals.focus == screen.visuals.CUES and screen.visuals.form.highlighted.get_child(0).text == "Audio family","Focus cue audio")
+	cue.visual = SkillVisual.new()
+	cue.visual.impact = phase
+	ring.radius = -2.0
+	doc.draft.visual.impact = null
+	screen._render()
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(screen.visuals.response == 0 and screen.visuals.form.highlighted.get_child(0).text == "Radius","Open local response component")
+	ring.radius = 10.0
+	var ranking: TargetRanking = screen.session.rule.draft.rankings[0]
+	ranking.kind = TargetRanking.Kind.MISSING_STATUS
+	screen._render()
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(not screen.visuals.visible and screen.chosen == "AI.rankings[0]" and screen.form.highlighted.get_child(0).text == "Status","Switch back to AI ranking")
+	ranking.kind = TargetRanking.Kind.FASTEST_WEAPON
+	screen._toggle_visuals()
+	var conflict := "res://.godot/workbench-conflict-%s.tres" % Time.get_ticks_usec()
+	doc.path = conflict
+	var file := FileAccess.open(conflict, FileAccess.WRITE)
+	file.store_string("changed")
+	file.close()
+	screen._save([conflict])
+	t.check(screen.summary.visible and screen.summary.get_parsed_text().contains(conflict) and screen.summary.get_parsed_text().contains("compare") and FileAccess.get_file_as_string(conflict) == "changed","Conflict visible in Visuals and file untouched")
+	DirAccess.remove_absolute(conflict)
