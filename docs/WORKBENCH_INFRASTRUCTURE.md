@@ -2,6 +2,8 @@
 
 Phase 2 provides a headless editing API for the planned [skill and visual workbenches](SKILL_WORKBENCH.md). All scripts under [tools/workbench](../tools/workbench) run in Godot 4.8 editor and runtime. No editor plugin or UI is required. The game still loads ordinary resources and uses its existing validators and resolver.
 
+Changes to shared resources, slots, diagnostics or serialization can affect both editors. Use the [workbench maintenance checklist](SKILL_WORKBENCH.md#keeping-the-workbenches-in-sync) to verify the Skills and Visuals workflows in the same change.
+
 ## Editing contract
 
 Open one [document](../tools/workbench/document.gd) per file. Use `Document.open(path)` for an existing asset, or `Document.new(source, destination)` for a new file. The destination must be unused and its directory must exist. Give a duplicated skill or status a new gameplay ID explicitly. The document owns a local copy, including aliased parameters. Its path is available for serialization without claiming the source's cache entry.

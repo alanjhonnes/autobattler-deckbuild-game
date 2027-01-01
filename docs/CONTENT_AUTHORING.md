@@ -2,6 +2,10 @@
 
 The game composes typed Godot Resources. Add content to [the catalog](../content/catalog.tres), then run validation and the relevant tests. Existing visual phases, effects, AI conditions, and status behaviors can be reused without adding skill/enemy ID cases.
 
+When adding or changing a mechanic, check what authors see in the Skill and VFX editors. Update [field and dropdown hints](SKILL_WORKBENCH.md#maintaining-editor-hints) alongside the behavior, including changes to units, limits and when an option applies. For example, if a duration changes from seconds to ticks, update the field label, tooltip and any option examples that use that duration.
+
+Treat [workbench support](SKILL_WORKBENCH.md#keeping-the-workbenches-in-sync) as part of implementing a mechanic. Verify the complete authoring workflow in each affected editor. For example, a new battle event may need both a skill reaction option and a VFX cue with matching sample data and playback.
+
 ## Authoring skill types
 
 1. Duplicate an example from [app/dev/examples](../app/dev/examples) and give the skill and its embedded status unique IDs. The templates stay outside the playable catalog.

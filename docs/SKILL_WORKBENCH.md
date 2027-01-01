@@ -142,6 +142,24 @@ Build one parameter editor around [ScalableParameter](../combat/definitions/scal
 
 **Interactions** pivots on a status. For Mark, show Mark as producer, Keen Strike as exploiter and Execute as consumer. Clicking a skill jumps to its contributing occurrence. Index each occurrence's links() with its slot path. Show formula dependencies, condition reads and triggered payloads separately from declared relationships. Lock external statuses by default. Show a path, list of users and explicit choices to create, fork or edit a shared definition. A dependency alone cannot predict execution order.
 
+## Keeping the workbenches in sync
+
+When authoring mechanics change, check both the Skills and Visuals screens. Complete the applicable updates in the same change, including [editor hints](#maintaining-editor-hints).
+
+1. **Shared editing.** Check resource creation, defaults, allowed child types, ordering, shared references and validation paths. Reuse runtime rules and shared workbench infrastructure. Remove obsolete choices while preserving existing authored data or providing a tested migration.
+2. **Skills.** Check type-driven starters and conversions, execution branches, nested forms, field visibility, AI conditions and rankings. Confirm each invalid configuration links to the correct editable field.
+3. **Visuals.** Check component palettes, phase restrictions, timeline timing, event cues, sample events and live preview. Compare affected behavior with battle playback or the VFX Lab. Document any preview limitations.
+4. **Regression tests.** Exercise creation and editing through the affected controls, including undo and redo. Save and reopen a representative draft, verify its behavior and check existing content for regressions. Run the [editor compatibility checks](WORKBENCH_INFRASTRUCTURE.md#verification) when shared authoring resources or editor scripts change.
+
+## Maintaining editor hints
+
+Keep field and dropdown explanations accurate in the same change that adds, modifies, renames or removes a field, option or underlying rule. Check the runtime implementation and validator even when the field names and available choices stay the same.
+
+1. Update [field help](../addons/skill_workbench/field_help.gd). Use `COMMON` for shared meanings, `SPECIFIC` for resource-specific meanings and `FIELD_HINTS` for combat values. Explain units, special values, prerequisites and exceptions where relevant.
+2. Update [option help](../addons/skill_workbench/option_help.gd) for every affected choice and [Session.hint](../addons/skill_workbench/session.gd) for skill type guidance. Check generated menus, including linked resources, component palettes, cues and preview controls. Remove obsolete entries and preserve the mapping between choices and saved values.
+3. Check the field label, input, open menu and selected option in each affected context. Verify that changing the selection or undoing an edit shows the right explanation. For example, weapon damage uses a percentage of Attack while flat damage uses points.
+4. Add or update regression tests for the affected meanings and option mappings. Run the relevant [skill editor](../tests/skill_editor_test.gd), [VFX editor](../tests/vfx_editor_test.gd) and [timeline](../tests/vfx_timeline_test.gd) suites alongside the tests for the changed behavior. Coverage checks can detect missing text, but a populated tooltip can still describe an outdated rule.
+
 ## Implementation boundaries
 
 1. Prototype an EditorPlugin main screen using split containers, a Tree or custom Control rows, and reusable form scenes. Keep document operations independent of the screen and layout outside .tres files.
