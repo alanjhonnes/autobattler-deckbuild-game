@@ -181,6 +181,12 @@ func _controls(t) -> bool:
 	ui._local()
 	screen._render()
 	var cue := ui.style.cues[0]
+	for menu: OptionButton in ui.find_children("*","OptionButton",true,false):
+		for i in menu.item_count:
+			var hint := menu.get_popup().get_item_tooltip(i)
+			t.check(hint.length() > 12, "Cue and preview dropdown help for " + menu.get_item_text(i))
+		if menu.selected >= 0:
+			t.check(menu.tooltip_text == menu.get_popup().get_item_tooltip(menu.selected),"Selected cue help matches popup")
 	var labels := ui.form.find_children("*","Label",true,false)
 	t.check(labels.any(func(label): return label.text.begins_with("Fires")),"Inspector matches projected acceptance")
 	_drag(line,0,12)

@@ -85,6 +85,7 @@ func _option(label: String, doc: Doc, property: StringName) -> void:
 	var i := picker.item_count
 	picker.add_item(label)
 	picker.set_item_metadata(i,[doc,property])
+	picker.get_popup().set_item_tooltip(i,"Inspect " + label + " in the visual editor.\n" + doc.path)
 	if target == doc and property == field: picker.select(i)
 
 func render(active: Session, components: Array) -> void:
@@ -105,6 +106,7 @@ func render(active: Session, components: Array) -> void:
 		if not doc.draft is StatusDefinition: continue
 		_option(doc.draft.title + " • Status",doc,&"visual")
 		if doc.draft is EmpowermentDefinition: _option(doc.draft.title + " • Empowered",doc,&"empowered_visual")
+	Fields.Options.update(picker)
 	root_style = _resolve(target.draft.get(field))
 	style = root_style
 	if response >= 0:
@@ -327,7 +329,7 @@ func _link_options(doc: Doc, node: Resource, property: StringName, folder: Strin
 		if file.ends_with(".tres"):
 			paths.append(base+file)
 			options.append(file.get_basename().capitalize())
-	Fields.picker(box,options,0,func(i):
+	Fields.picker(box,options,0,Fields.Options.links(paths),func(i):
 		if i:
 			var data := ResourceLoader.load(paths[i-1],"",ResourceLoader.CACHE_MODE_IGNORE)
 			if data: _replace(doc,node,property,data)
@@ -361,10 +363,12 @@ func _palette() -> void:
 		if slot.accepts(phase,script.new()):
 			choices.append(script)
 			names.append(_name(script))
-	Fields.picker(form,names,0,func(i):
+	var hints := ["Add a visual component compatible with the selected phase."]
+	for script: Script in choices:
+		hints.append(Fields.Options.lookup("component",script.resource_path.get_file().get_basename().trim_suffix("_effect")))
+	Fields.picker(form,names,0,hints,func(i):
 		if i: _add(choices[i-1].new())
 	)
-	form.get_child(-1).tooltip_text = "Add a visual component compatible with the selected phase."
 
 func _component(file: Doc) -> void:
 	var part := phase.components[index]

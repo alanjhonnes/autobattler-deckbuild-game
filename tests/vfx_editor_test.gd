@@ -165,13 +165,17 @@ func _screen(t) -> void:
 		for child in ui.form.get_children():
 			if child is OptionButton: palette = child
 		var labels := []
-		for j in palette.item_count: labels.append(palette.get_item_text(j))
+		for j in palette.item_count:
+			labels.append(palette.get_item_text(j))
+			t.check(palette.get_popup().get_item_tooltip(j).length() > 12, "Component option help for " + labels[j])
 		t.check(("Trail" in labels) == (i == Phase.FLIGHT) and "Spark" in labels,"Phase-specific component palette")
 		palette.item_selected.emit(labels.find("Spark"))
 		screen._render()
 		t.check(ui.form.current is SparkEffect and ui.phase.valid(),"Add valid spark from palette")
 	var sparkle := ui.form.current as SparkEffect
 	for option in ui.form.find_children("*","OptionButton",true,false):
+		for index in option.item_count:
+			t.check(option.get_popup().get_item_tooltip(index).length() > 12, "Component and ramp help for " + option.get_item_text(index))
 		if option.item_count > 1 and option.get_item_text(1) == "Fade out": option.item_selected.emit(1)
 		if option.item_count > 1 and option.get_item_text(1) == "Linear": option.item_selected.emit(4)
 	screen._render()

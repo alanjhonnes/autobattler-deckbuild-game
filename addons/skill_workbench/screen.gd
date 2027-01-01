@@ -656,8 +656,9 @@ func _new_dialog(copy: bool) -> void:
 	for kind in Types.IDS: types.append(String(kind).capitalize())
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var picker := Fields.picker(body, types, 0, func(i): hint.text = Session.hint(Types.IDS[i-1] if i else &""))
-	picker.tooltip_text = "Choose a starting skill type to populate compatible settings and effects."
+	var hints := [Session.hint(&"")]
+	for kind in Types.IDS: hints.append(Session.hint(kind))
+	var picker := Fields.picker(body, types, 0, hints, func(i): hint.text = Session.hint(Types.IDS[i-1] if i else &""))
 	picker.visible = not copy
 	hint.text = "Copies mechanics and AI. External assets stay linked." if copy else Session.hint(&"")
 	body.add_child(hint)

@@ -235,8 +235,30 @@ func _field_help(t, screen: Screen) -> void:
 		var node: Resource = script.new()
 		for info in node.get_property_list():
 			if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
+			if info.hint == PROPERTY_HINT_ENUM:
+				var names := []
+				var ids := []
+				for entry in info.hint_string.split(","):
+					names.append(entry.get_slice(":",0).capitalize())
+					ids.append(int(entry.get_slice(":",1)) if ":" in entry else ids.size())
+				var hints := Screen.Fields.Options.property(node,info.name,names,ids)
+				for i in names.size():
+					t.check(hints[i].length() > 12, "Missing choice help %s %s %s" % [script.resource_path,info.name,names[i]])
 			var hint := Screen.Fields.Help.describe(node,info.name)
 			t.check(hint.length() > 12, "Missing field help for %s.%s" % [script.resource_path,info.name])
+	for filter in TriggeredReaction.Condition.keys():
+		t.check(Screen.Fields.Options.lookup("conditions",filter).length() > 12,"Event filter help for " + filter)
+	var value := StatusQuery.new()
+	var filter_doc := Session.Document.new(value)
+	var filter_form := Screen.Fields.new()
+	filter_form.show_node(filter_doc,filter_doc.draft,{"statuses":[]})
+	for box in filter_form.find_children("*","HBoxContainer",true,false):
+		if box.get_child(0) is Label and box.get_child(0).text == "Category":
+			var menu: OptionButton = box.get_child(1)
+			t.check(menu.selected == 0 and menu.tooltip_text.contains("every status category"),"Any maps to category -1")
+			menu.item_selected.emit(1)
+			t.check(filter_doc.draft.category == 0 and menu.tooltip_text.contains("marker") and filter_doc.undo() and filter_doc.draft.category == -1,"Category help preserves explicit enum values and undo")
+	filter_form.free()
 	var damage := DamageEffect.new()
 	var flat := Screen.Fields.Help.describe(damage,&"amount_parameter")
 	damage.weapon_mode = true
@@ -270,7 +292,10 @@ func _condition_visibility(t) -> void:
 		var label: Label = ui.rows[title].get_child(0)
 		var input: Control = ui.rows[title].get_child(1)
 		t.check(label.mouse_filter != Control.MOUSE_FILTER_IGNORE and label.tooltip_text.length() > 12 and label.tooltip_text == input.tooltip_text,"Hover label and control for " + title)
+	var test_menu: OptionButton = ui.rows.Test.get_child(1)
+	t.check(test_menu.get_popup().get_item_tooltip(CombatCondition.Test.ALL).contains("every child"), "Test menu explains All")
 	ui.rows.Field.get_child(1).item_selected.emit(CombatValue.Field.QUERY)
+	t.check(ui.rows.Field.get_child(1).tooltip_text.contains("Measure"), "Selected option help updates before rebuild")
 	ui.form.free()
 	ui = _condition_rows(doc)
 	t.check("Query" in ui.names and "Measure" in ui.names and "Status" not in ui.names and ui.names.find("Field") < ui.names.find("Query"), "Query selector reveals query and measure below it")

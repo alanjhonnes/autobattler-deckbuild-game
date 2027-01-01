@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const Options = preload("option_help.gd")
 const Help = preload("field_help.gd")
 const Session = preload("session.gd")
 const Document = Session.Document
@@ -112,15 +113,16 @@ static func button(parent: Control, title: String, callback: Callable) -> Button
 	parent.add_child(item)
 	return item
 
-static func picker(parent: Control, names: Array, selected: int, callback: Callable) -> OptionButton:
+static func picker(parent: Control, names: Array, selected: int, hints: Array, callback: Callable) -> OptionButton:
 	var options := OptionButton.new()
 	options.fit_to_longest_item = false
 	options.size_flags_horizontal = SIZE_EXPAND_FILL
 	options.custom_minimum_size.x = 92
 	for title in names: options.add_item(title)
 	options.select(selected)
-	options.item_selected.connect(callback)
 	parent.add_child(options)
+	Options.install(options,hints)
+	options.item_selected.connect(callback)
 	return options
 
 func _write(owner: Resource, field: StringName, value: Variant) -> void:
@@ -263,7 +265,7 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 			if field == &"icon": options = SkillVisual.ICONS + symbols
 			if field == &"audio_family": options = SkillVisual.AUDIO
 			var labels := options.map(func(id): return String(id).capitalize() if id else "None")
-			picker(row(title), labels, options.find(value), func(i): _write(node, field, options[i]))
+			picker(row(title), labels, options.find(value), Options.property(node,field,labels,options), func(i): _write(node, field, options[i]))
 		elif info.type == TYPE_OBJECT and info.hint_string in ["Curve", "Gradient"]:
 			_ramp(node, field, title, value, info.hint_string == "Gradient")
 		elif info.type == TYPE_OBJECT:
@@ -293,10 +295,7 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 		for entry in info.hint_string.split(","):
 			names.append(entry.get_slice(":", 0).capitalize())
 			values.append(int(entry.get_slice(":", 1)) if ":" in entry else values.size())
-		var options := picker(box, names, values.find(value), func(i): _write(node, field, values[i]))
-		if node is CombatValue and field == &"field":
-			for i in values.size():
-				options.get_popup().set_item_tooltip(i, Help.FIELD_HINTS.get(values[i], ""))
+		picker(box, names, values.find(value), Options.property(node,field,names,values), func(i): _write(node, field, values[i]))
 	elif info.hint == PROPERTY_HINT_FLAGS:
 		var flags := HFlowContainer.new()
 		flags.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -323,7 +322,7 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 func _ramp(node: Resource, field: StringName, title: String, value: Resource, gradient: bool) -> void:
 	var choices := ["None", "Fade out", "Fade in", "Pulse"] if gradient else ["None", "Linear", "Ease in", "Ease out", "Arc"]
 	if value: choices.append("Current")
-	picker(row(title), choices, choices.size()-1 if value else 0, func(i):
+	picker(row(title), choices, choices.size()-1 if value else 0, Options.choices("ramp",choices), func(i):
 		if not i: _write(node, field, null)
 		elif value and i == choices.size()-1: return
 		elif gradient:
@@ -370,7 +369,9 @@ func _object_controls(box: HBoxContainer, node: Resource, field: StringName, tit
 			if value and asset.resource_path == value.resource_path: continue
 			choices.append(asset)
 			labels.append(_asset_name(asset))
-		picker(box, labels, 1 if value else 0, func(i): _write(node, field, choices[i]))
+		var hints := []
+		for i in choices.size(): hints.append(Options.asset(choices[i],labels[i],field))
+		picker(box, labels, 1 if value else 0, hints, func(i): _write(node, field, choices[i]))
 		if node is ApplyStatusEffect and field == &"status":
 			button(box, "Fork" if value else "New", fork_status.emit.bind(node))
 			if value and Graph.external(value): button(box, "Edit", edit_status.emit.bind(node))
@@ -415,7 +416,8 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 	if node is TriggeredReaction and field == &"conditions":
 		var labels := ["+ Event filter"]
 		for entry in TriggeredReaction.Condition.keys(): labels.append(entry.capitalize())
-		picker(box, labels, 0, func(i):
+		var hints := ["Add another requirement to this reaction."] + Options.choices("conditions",labels.slice(1))
+		picker(box, labels, 0, hints, func(i):
 			if i > 0 and not values.has(i-1): _append(node, field, values, i-1)
 		)
 	elif node is CombatCondition and field == &"children" and node.test < CombatCondition.Test.ALL:
@@ -425,7 +427,9 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 	elif field in ARRAYS:
 		button(box, "+ Add", func(): _append(node, field, values, ARRAYS[field].new()))
 	elif field == &"behaviors":
-		picker(box, ["+ Behavior", "Periodic damage", "Mitigation", "Regeneration"], 0, func(i):
+		var labels := ["+ Behavior", "Periodic damage", "Mitigation", "Regeneration"]
+		var hints := ["Add an ongoing status behavior."] + Options.choices("behavior",labels.slice(1))
+		picker(box, labels, 0, hints, func(i):
 			if i: _append(node, field, values, [null, PeriodicDamageBehavior, MitigationBehavior, preload("res://combat/effects/regeneration_behavior.gd")][i].new())
 		)
 	else:
@@ -465,7 +469,10 @@ func _dictionary(node: Resource, field: StringName, title: String, values: Dicti
 	if field == &"weights": options = assets.attributes
 	elif field == &"modifiers": options = CombatStat.Type.keys()
 	else: return
-	picker(row(title), ["+ Add"] + options, 0, func(i):
+	var hints := ["Choose a new entry for " + title + "."]
+	for option in options:
+		hints.append("Add %s as a weighted source of attribute ranks." % option if field == &"weights" else Options.lookup("stat",option))
+	picker(row(title), ["+ Add"] + options, 0, hints, func(i):
 		if not i: return
 		var key: Variant = StringName(options[i-1]) if field == &"weights" else i-1
 		if not values.has(key): _set_entry(node, field, values, key, 1.0)

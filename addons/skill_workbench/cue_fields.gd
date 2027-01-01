@@ -30,7 +30,7 @@ func display(document: Document, style: SkillVisual, index: int, probe: Probe, v
 		button(actions,"+ Add",_add.bind(null))
 	if not cue: return
 	var sample := row("Sample")
-	picker(sample,Probe.CASES,variant,sample_case.emit)
+	picker(sample,Probe.CASES,variant,Options.choices("sample",Probe.CASES),sample_case.emit)
 	explain(sample,"Preview this event scenario without changing the cue or gameplay.")
 	if probe and probe.sample:
 		# The dispatcher runs on a detached projection. Match by occurrence.
@@ -85,14 +85,14 @@ func _choice(cue: Cue, property: StringName, label: String, values: Array) -> vo
 	var labels := values.map(func(id): return String(id).capitalize() if id else "None")
 	var box := row(label)
 	if requested == property: mark(box)
-	picker(box,labels,values.find(cue.get(property)),func(i): _write(cue,property,values[i]))
+	picker(box,labels,values.find(cue.get(property)),Options.property(cue,property,labels,values),func(i): _write(cue,property,values[i]))
 	explain(box,Help.describe(cue,property))
 
 func _enum(cue: Cue, property: StringName, label: String, options: Dictionary) -> void:
 	var labels := options.keys().map(func(id): return String(id).capitalize())
 	var box := row(label)
 	if requested == property: mark(box)
-	picker(box,labels,options.values().find(cue.get(property)),func(i): _write(cue,property,options.values()[i]))
+	picker(box,labels,options.values().find(cue.get(property)),Options.property(cue,property,labels,options.values()),func(i): _write(cue,property,options.values()[i]))
 	explain(box,Help.describe(cue,property))
 
 func _condition(cue: Cue, id: int) -> void:
@@ -115,7 +115,7 @@ func _visual(cue: Cue) -> void:
 	var box := row()
 	if requested == "visual": mark(box)
 	button(box,"New impact",_new_impact.bind(cue))
-	picker(box,labels,0,func(i):
+	picker(box,labels,0,Options.links(paths),func(i):
 		if i: _write(cue,&"visual",load(paths[i-1]))
 	)
 	explain(box,Help.describe(cue,&"visual"))
