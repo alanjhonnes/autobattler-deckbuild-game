@@ -28,8 +28,8 @@ func validate() -> PackedStringArray:
 
 func referenced_statuses() -> Array[StatusDefinition]:
 	var refs: Array[StatusDefinition] = []
-	if condition: refs.append_array(condition.statuses())
-	if any_match: refs.append_array(any_match.statuses())
+	if condition: refs.append_array(preload("res://combat/definitions/status_usage.gd").condition_statuses(condition))
+	if any_match: refs.append_array(preload("res://combat/definitions/status_usage.gd").condition_statuses(any_match))
 	return refs
 
 func describe() -> String:

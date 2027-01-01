@@ -92,7 +92,7 @@ func render(active: Session, components: Array) -> void:
 	var docs := active.documents()
 	if session != active or target not in docs:
 		session = active
-		target = session.skill
+		target = session.primary()
 		field = &"visual"
 		focus = -1
 		index = -1
@@ -101,7 +101,7 @@ func render(active: Session, components: Array) -> void:
 		response = -1
 	scripts = components
 	picker.clear()
-	_option("Skill visual",session.skill,&"visual")
+	if session.skill: _option("Skill visual",session.skill,&"visual")
 	for doc in docs:
 		if not doc.draft is StatusDefinition: continue
 		_option(doc.draft.title + " • Status",doc,&"visual")
@@ -236,7 +236,8 @@ func _inspect(keep_scroll: bool) -> void:
 	current = file if file else profile_doc if profile_doc else target
 	selected.emit(current)
 	var snapshot: SkillVisual = Session.Store.project(style,session.documents()) if style else null
-	preview.bind(snapshot,session.skill.draft,focus,index,file != null)
+	preview.bind(snapshot,session.skill.draft if session.skill else SkillDefinition.new(),focus,index,file != null)
+	preview.lab.visible = session.skill != null
 	if focus == CUES:
 		form.heading("Event cues" if index < 0 else "Cue %d" % (index+1))
 		_locked(style,profile_doc)

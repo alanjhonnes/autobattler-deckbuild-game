@@ -6,6 +6,7 @@ const Route = preload("issue_route.gd")
 const Visuals = preload("visuals.gd")
 const Fields = preload("fields.gd")
 const Doc = Session.Document
+const Registration = Session.Store.Registration
 const Slots = Doc.Slots
 const Types = Session.Types
 const Graph = Session.Graph
@@ -17,6 +18,10 @@ var catalog: ContentCatalog
 var assets := {}
 var library: Array[Dictionary] = []
 var registered := {}
+var status_library: Array[Dictionary] = []
+var references := {}
+var library_mode: OptionButton
+var create_button: Button
 var commands := HBoxContainer.new()
 var search := LineEdit.new()
 var list := ItemList.new()
@@ -46,7 +51,7 @@ func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 7)
 	add_child(commands)
-	Fields.button(commands, "+ New skill", _new_dialog.bind(false))
+	create_button = Fields.button(commands, "+ New skill", _new_dialog.bind(false))
 	Fields.button(commands, "Duplicate", _new_dialog.bind(true))
 	switch_view = Fields.button(commands,"Visuals",_toggle_visuals)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -57,11 +62,13 @@ func _ready() -> void:
 	Fields.button(commands, "Undo", _history.bind(false))
 	Fields.button(commands, "Redo", _history.bind(true))
 	Fields.button(commands, "Discard", _discard)
+	Fields.button(commands,"Register statuses…",_register_dialog).tooltip_text = "Review unregistered statuses used by this document. Save linked edits and add only the selected statuses to the catalog."
 	var save := Fields.button(commands, "Review & save", _save_dialog)
 	save.modulate = ACCENT
 	add_child(split)
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	var left := _column(split, "LIBRARY", 216)
+	library_mode = Fields.picker(left,["Skills","Statuses"],0,["Browse skills and their AI rules.","Browse standalone statuses, including passive grants."],_library_mode)
 	search.tooltip_text = "Filter the library by name, gameplay tag or related status."
 	search.placeholder_text = "Find skill, tag, status…"
 	search.clear_button_enabled = true
@@ -106,6 +113,17 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
+func _status_visual(property: StringName) -> void:
+	visuals.session = session
+	visuals.target = current_doc
+	visuals.field = property
+	visuals.focus = -1
+	visuals.index = -1
+	visuals.response = -1
+	visuals.preview.variant = 0
+	visuals.preview.tick = 0
+	_toggle_visuals()
+
 func _toggle_visuals() -> void:
 	visuals.visible = not visuals.visible
 	split.visible = not visuals.visible
@@ -121,6 +139,7 @@ func _set_commands_enabled(enabled: bool) -> void:
 	for child in commands.get_children():
 		if child is Button: child.disabled = not enabled
 	search.editable = enabled
+	library_mode.disabled = not enabled
 
 func ensure_library() -> void:
 	if session: return
@@ -143,8 +162,12 @@ func _column(parent: Control, caption: String, width: int) -> VBoxContainer:
 func _index() -> void:
 	catalog = ResourceLoader.load(Session.CATALOG, "", ResourceLoader.CACHE_MODE_IGNORE)
 	library.clear()
+	status_library.clear()
+	references.clear()
 	registered.clear()
 	if not catalog: return
+	for status in catalog.statuses:
+		if status: registered[status.resource_path] = true
 	for skill in catalog.skills:
 		if skill: registered[skill.resource_path] = true
 	assets = {"statuses":[], "visuals":[], "attributes":[], "weapons":catalog.weapons, "professions":catalog.professions}
@@ -152,19 +175,53 @@ func _index() -> void:
 		for attribute in job.attributes:
 			if not assets.attributes.has(attribute): assets.attributes.append(attribute)
 	var indexed := {}
-	for folder in ["statuses","visuals","skills"]:
+	for folder in ["statuses","visuals","skills","ai","passives"]:
 		var base: String = "res://content/" + folder + "/"
 		for file in DirAccess.get_files_at(base):
 			if not file.ends_with(".tres"): continue
 			var value := ResourceLoader.load(base + file, "", ResourceLoader.CACHE_MODE_IGNORE)
+			if not value: continue
+			if folder != "visuals": _index_references(value)
 			if value is SkillDefinition:
 				_index_skill(value)
 				indexed[value.resource_path] = true
-			elif value is StatusDefinition or value is SkillVisual: assets[folder].append(value)
+			elif value is StatusDefinition:
+				assets.statuses.append(value)
+				indexed[value.resource_path] = true
+			elif value is SkillVisual: assets.visuals.append(value)
 	for skill in catalog.skills:
-		if skill and not indexed.has(skill.resource_path): _index_skill(skill)
+		if skill and not indexed.has(skill.resource_path):
+			_index_skill(skill)
+			_index_references(skill)
+	for status in catalog.statuses:
+		if status and not indexed.has(status.resource_path):
+			assets.statuses.append(status)
+			_index_references(status)
+	for status: StatusDefinition in assets.statuses:
+		var terms := [status.title,status.id,Session.Category.find_key(status.category),status.resource_path]
+		terms.append_array(references.get(status.resource_path,[]))
+		status_library.append({"title":status.title,"id":status.id,"path":status.resource_path,"terms":" ".join(terms).to_lower()})
+	status_library.sort_custom(func(a,b): return a.title.naturalnocasecmp_to(b.title) < 0)
 	library.sort_custom(func(a,b): return a.title.naturalnocasecmp_to(b.title) < 0)
 	_filter(search.text)
+
+func _index_references(source: Resource) -> void:
+	var inactive := {}
+	var links := Session.Links.scan(source,inactive)
+	for path in links:
+		var ref: Resource = links[path]
+		if not ref is StatusDefinition: continue
+		var file := ref.resource_path
+		if not references.has(file): references[file] = []
+		references[file].append(("Inactive" if inactive.has(path) else "Active") + "   " + source.resource_path.trim_prefix("res://content/") + "  " + path)
+
+func _library_mode(index: int) -> void:
+	library_mode.select(index)
+	Fields.Options.update(library_mode)
+	create_button.text = "+ New status" if index else "+ New skill"
+	search.placeholder_text = "Find status, category, user…" if index else "Find skill, tag, status…"
+	search.clear()
+	_filter("")
 
 func _index_skill(skill: SkillDefinition) -> void:
 	var terms := [skill.title, skill.id, Types.labels(skill.type_flags)]
@@ -180,27 +237,27 @@ func _index_skill(skill: SkillDefinition) -> void:
 
 func _filter(query: String) -> void:
 	list.clear()
-	for item in library:
+	for item in (status_library if library_mode.selected == 1 else library):
 		if query.strip_edges() and not query.strip_edges().to_lower() in item.terms: continue
 		var i := list.add_item(item.title + ("" if registered.has(item.path) else "  • draft"))
 		list.set_item_metadata(i, item.path)
 		list.set_item_tooltip(i, item.path)
-		if session and session.skill.path == item.path: list.select(i)
+		if session and session.primary().path == item.path: list.select(i)
 	if list.is_anything_selected(): list.ensure_current_is_visible()
 
 func open_skill(path: String) -> void:
 	if not catalog: ensure_library()
 	if not catalog: return
-	if session and session.skill.path == path: return
+	if session and session.primary().path == path: return
 	if session and session.dirty():
 		_filter(search.text)
-		_confirm("Leave skill?", "Discard unsaved edits and open " + path.get_file() + "?", _load.bind(path), "Discard & open")
+		_confirm("Leave current draft?", "Discard unsaved edits and open " + path.get_file() + "?", _load.bind(path), "Discard & open")
 	else: _load(path)
 
 func _load(path: String) -> void:
 	var next := Session.new()
 	next.open_file(path, catalog)
-	if not next.skill:
+	if not next.primary():
 		_message("Could not open " + path)
 		return
 	session = next
@@ -208,9 +265,11 @@ func _load(path: String) -> void:
 
 func _activate() -> void:
 	_set_commands_enabled(true)
-	chosen = "Skill"
+	chosen = session.root_selection()
 	open_fields.clear()
-	current_doc = session.skill
+	current_doc = session.primary()
+	var mode := 1 if session.primary_status else 0
+	if mode != library_mode.selected: _library_mode(mode)
 	_filter(search.text)
 	_message(TIMELINE_HINT if visuals.visible else "Select a branch to add effects. Changes stay in drafts until you save.")
 	_render()
@@ -230,21 +289,23 @@ func _render() -> void:
 	records.clear()
 	outline.clear()
 	var root := outline.create_item()
-	var skill: SkillDefinition = session.skill.draft
-	title.text = ("*  " if session.dirty() else "") + skill.title + ("    /    Unregistered" if not registered.has(session.skill.path) else "")
-	title.tooltip_text = session.skill.path
+	var skill := session.primary().draft
+	title.text = ("*  " if session.dirty() else "") + skill.title + ("    /    Unregistered" if not registered.has(session.primary().path) else "")
+	title.tooltip_text = session.primary().path
 	if visuals.visible:
 		visuals.render(session,_scripts("view/vfx",VisualComponent))
 		rebuilding = false
 		_preview()
 		return
-	_branch(root, "Skill", session.skill, skill, "Skill  /  " + (Types.labels(skill.type_flags) if skill.type_flags else "Untyped"))
+	if session.skill: _branch(root, "Skill", session.skill, skill, "Skill  /  " + (Types.labels(skill.type_flags) if skill.type_flags else "Untyped"))
 	for doc in session.documents():
-		if doc.draft is StatusDefinition: _branch(root, "Status " + String(doc.draft.id), doc, doc.draft, "Status  /  " + doc.draft.title)
+		if doc.draft is StatusDefinition:
+			_branch(root, Session.status_key(doc), doc, doc.draft, "Status  /  " + doc.draft.title)
+			records[Session.status_key(doc)].item.set_tooltip_text(0,doc.path)
 	if session.rule: _branch(root, "AI", session.rule, session.rule.draft, "AI  /  Automatic use")
-	else: _item(root, "AI", "AI  /  No rule", {"doc":session.skill})
+	elif session.skill: _item(root, "AI", "AI  /  No rule", {"doc":session.skill})
 	while not records.has(chosen) and "." in chosen: chosen = chosen.get_slice(".",0)
-	if not records.has(chosen): chosen = "Skill"
+	if not records.has(chosen): chosen = session.root_selection()
 	records[chosen].item.select(0)
 	rebuilding = false
 	_inspect(true)
@@ -265,6 +326,10 @@ func _branch(parent: TreeItem, path: String, doc: Doc, node: Resource, label: St
 	var item := _item(parent, path, label, data)
 	if node == doc.draft: item.set_custom_color(0, ACCENT)
 	if node != doc.draft and Graph.external(node): return
+	if node is StatusDefinition:
+		for section in Fields.StatusForms.sections(node):
+			var page := _item(item,path+"."+section,Fields.StatusForms.caption(node,section),{"doc":doc,"node":node,"section":section})
+			page.set_tooltip_text(0,Fields.StatusForms.guidance(node,section))
 	for slot: Slots in Slots.for_owner(node):
 		var sub := path + "." + slot.field
 		var group := _item(item, sub, slot.label, {"doc":doc,"owner":node,"slot":slot})
@@ -281,6 +346,7 @@ func _branch(parent: TreeItem, path: String, doc: Doc, node: Resource, label: St
 					missing.set_custom_color(0,Color("ffbf83"))
 				continue
 			var text := ("%d   " % (i+1) if slot.many else "") + _name_of(child)
+			if child is TriggeredReaction: text = "%d   %s   •   %s" % [i+1,str(CombatReaction.Hook.find_key(child.trigger)).capitalize(),child.key]
 			if child is ApplyStatusEffect and child.status: text += "  •  " + child.status.title
 			_branch(group, sub + suffix, doc, child, text, {"owner":node, "slot":slot, "index":i if slot.many else -1})
 
@@ -327,7 +393,17 @@ func _inspect(keep_scroll: bool) -> void:
 		if entry.node != current_doc.draft and Graph.external(entry.node):
 			form.note("Shared file   " + entry.node.resource_path + ". Make unique to edit locally.")
 		else:
-			form.show_node(current_doc, entry.node, assets)
+			var choices := assets.duplicate()
+			choices.statuses = session.status_choices(assets.statuses)
+			form.show_node(current_doc, entry.node, choices,entry.get("section",""))
+			if entry.get("section","") == "Presentation":
+				Fields.button(form,"Edit status visual",_status_visual.bind(&"visual")).tooltip_text = "Open this status profile in Visuals. Mechanics returns to this section."
+				if entry.node is EmpowermentDefinition:
+					Fields.button(form,"Edit empowered visual",_status_visual.bind(&"empowered_visual")).tooltip_text = "Open the profile for actions using this empowerment."
+			if entry.node is StatusDefinition and not entry.has("section"):
+				var users: Array = references.get(current_doc.path,[])
+				form.heading("Saved references  /  %d" % users.size())
+				for user in users: form.note(user)
 			for slot: Slots in Slots.for_owner(entry.node):
 				Fields.button(actions, "+ " + slot.label, _select_path.bind(chosen + "." + slot.field))
 	elif entry.has("slot"):
@@ -393,7 +469,7 @@ func _starter_status(kind: StringName, missing := -1) -> void:
 	var inserted := session.skill.fill_missing(draft,&"effects",missing,application) if missing >= 0 else session.skill.insert(draft,&"effects",application)
 	if inserted:
 		session.statuses.append(preset.statuses[0])
-		chosen = "Status " + id
+		chosen = Session.status_key(preset.statuses[0])
 		_schedule()
 
 func _leech() -> HealEffect:
@@ -522,35 +598,50 @@ func _preview() -> void:
 	summary.clear()
 	review_links.clear()
 	summary.show()
-	for doc in session.documents(): _show_problems(doc,doc.problems())
+	var docs := session.documents()
+	var view := Session.Store.DraftGraph.new(docs)
+	var issues := view.inspect(docs)
+	for doc in docs: _show_problems(doc,issues.get(doc,[]))
 	var blocked := not review_links.is_empty()
-	for doc in session.detached_edits(): _show_problems(doc,doc.problems(),true)
+	var detached := session.detached_edits()
+	if detached:
+		var all_issues := Session.Store.inspect(session.documents(true))
+		for doc in detached: _show_problems(doc,all_issues.get(doc,[]),true)
 	summary.custom_minimum_size.y = (118 if review_links else 48 if visuals.visible else 86) * scale_factor
 	if visuals.visible:
 		visuals.preview.lab.disabled = blocked or (visuals.style != null and not visuals.preview.frame.style)
 		if not review_links: summary.hide()
 		return
 	if review_links: return
-	var draft := session.preview_skill()
-	var lines := PackedStringArray()
-	for effect in draft.effects: lines.append(effect.describe())
-	summary.add_text("Effects    " + "   ·   ".join(lines) + "\n")
-	summary.add_text("Action tags    " + ", ".join(draft.gameplay_tags()) + "\n")
-	for status_doc in session.statuses:
-		if status_doc not in session.documents(): continue
-		var status: StatusDefinition = status_doc.draft
+	var draft := view.project(session.skill.draft) as SkillDefinition if session.skill else null
+	if draft:
+		var lines := PackedStringArray()
+		for effect in draft.effects: lines.append(effect.describe())
+		summary.add_text("Effects    " + "   ·   ".join(lines) + "\n")
+		summary.add_text("Action tags    " + ", ".join(draft.gameplay_tags()) + "\n")
+	else:
+		summary.add_text(session.primary_status.draft.description + "\n")
+	for status_doc in docs:
+		if not status_doc.draft is StatusDefinition: continue
+		var status := view.project(status_doc.draft) as StatusDefinition
 		var detail := status.modifier_summary()
 		if status is EmpowermentDefinition:
 			for bonus in status.bonuses: detail += " " + bonus.describe()
 		summary.add_text(status.title + "    " + detail + "\n")
+		if status.stacking_text(): summary.add_text(status.stacking_text() + "\n")
+		for behavior in status.behaviors:
+			var label := Fields.StatusForms.entry_name(behavior)
+			if behavior is PeriodicDamageBehavior: label += " every %ss" % behavior.interval
+			if behavior is MitigationBehavior: label += " on first hit" if behavior.consume else " on each hit"
+			summary.add_text(label+"\n")
 		for reaction in status.reactions:
 			var payload := PackedStringArray()
 			for part in reaction.effects: payload.append(part.describe())
 			summary.add_text("%s   •   every %d (%s)   →   %s\n" % [CombatReaction.Hook.keys()[reaction.trigger].capitalize(), reaction.every, TriggeredReaction.Scope.keys()[reaction.scope].capitalize(), ", ".join(payload)])
 	if session.rule:
-		var rule: SkillRule = session.rule.draft
+		var rule := view.project(session.rule.draft) as SkillRule
 		summary.add_text("AI    " + ("Manual only" if rule.manual_only else rule.describe() if rule.describe() else "Use when eligible"))
-	if draft.scaling_description(): summary.add_text("\nScaling    " + draft.scaling_description())
+	if draft and draft.scaling_description(): summary.add_text("\nScaling    " + draft.scaling_description())
 
 func _confirm(caption: String, text: String, callback: Callable, action := "Apply") -> void:
 	var dialog := ConfirmationDialog.new()
@@ -573,61 +664,60 @@ func _conversion(mask: int) -> void:
 		else: _message("Type change refused. Check for shared parameters.")
 	)
 
-func _edit_status(application: ApplyStatusEffect) -> void:
-	var source := application.status
+func _edit_status(source: StatusDefinition) -> void:
 	for active in session.statuses:
 		if active.path == source.resource_path:
-			chosen = "Status " + String(source.id)
+			chosen = Session.status_key(active)
 			_schedule()
 			return
-	var users := PackedStringArray()
-	for skill in catalog.skills:
-		for effect in skill.all_effects(true):
-			if effect is ApplyStatusEffect and effect.status and effect.status.resource_path == source.resource_path:
-				users.append(skill.title)
-				break
-	_confirm("Edit linked status?", source.resource_path + "\nChanges affect all users of this file.\nCatalog applications   " + ", ".join(users), func():
+	var users: Array = references.get(source.resource_path,[])
+	_confirm("Edit linked status?", source.resource_path + "\nChanges affect all users of this file.\nSaved references   " + "\n".join(users), func():
 		var linked: Doc = Doc.open(source.resource_path)
 		if not linked: return
 		session.statuses.append(linked)
-		chosen = "Status " + String(source.id)
+		chosen = Session.status_key(linked)
 		_schedule()
 	, "Open linked file")
 
 func _next_status_id() -> String:
-	var base := String(session.skill.draft.id) + "_status"
+	var base := String(session.primary().draft.id) + "_status"
 	var id := base
 	var n := 1
-	while FileAccess.file_exists(session.folder + "statuses/" + id + ".tres") or session.statuses.any(func(d): return d.draft.id == StringName(id)):
+	while FileAccess.file_exists(session.folder + "statuses/" + id + ".tres") or session.statuses.any(func(d): return d.draft.id == StringName(id)) or status_library.any(func(item): return item.id == StringName(id)):
 		n += 1
 		id = base + str(n)
 	return id
 
-func _fork(application: ApplyStatusEffect) -> void:
-	var source := application.status
-	if not source: source = EmpowermentDefinition.new() if application is GrantEmpowermentEffect else StatusDefinition.new()
+func _fork(application: Resource, field: StringName) -> void:
+	var source: StatusDefinition = application.get(field)
+	if not source: source = Session.starter_empowerment() if application is GrantEmpowermentEffect else StatusDefinition.new()
 	var id := _next_status_id()
 	var doc := current_doc
-	_confirm("Create independent status", "Create " + id + ".tres and change this application only?\nExisting AI queries and other references keep their original status.", func():
+	_confirm("Create independent status", "Create " + id + ".tres and change only this reference? Other references keep their original status.", func():
 		var created := session.status_draft(source, id)
-		if doc.edit(application, &"status", created.draft):
-			chosen = "Status " + id
+		if doc.edit(application, field, created.draft):
+			chosen = Session.status_key(created)
 			_schedule()
+		else:
+			session.statuses.erase(created)
+			_message("Could not attach the new status to this field.")
 	)
 
 func _discard() -> void:
 	if not session: return
-	var path := session.skill.path
-	if not FileAccess.file_exists(path): path = library[0].path
+	var path := session.primary().path
+	if not FileAccess.file_exists(path):
+		path = status_library[0].path if session.primary_status and status_library else library[0].path
 	_confirm("Discard drafts", "Reload from disk and discard this session's changes?", _load.bind(path), "Discard")
 
 func _new_dialog(copy: bool) -> void:
 	if copy and not session: return
 	if session and session.dirty():
-		_message("Save or discard the current drafts before creating another skill.")
+		_message("Save or discard the current drafts before creating another document.")
 		return
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Duplicate skill" if copy else "New skill"
+	var status_mode := session.primary_status != null if copy else library_mode.selected == 1
+	dialog.title = ("Duplicate " if copy else "New ") + ("status" if status_mode else "skill")
 	dialog.ok_button_text = "Create draft"
 	# Wrapped hints can report a very tall minimum before the first layout.
 	# Bound the form to the viewport and keep the dialog footer outside it.
@@ -643,11 +733,13 @@ func _new_dialog(copy: bool) -> void:
 	content.add_child(body)
 	var name_field := LineEdit.new()
 	name_field.tooltip_text = "Name shown in the skill library and in combat. Editing it also suggests a file ID."
-	name_field.placeholder_text = "Skill title"
-	if copy: name_field.text = session.skill.draft.title + " Copy"
+	name_field.placeholder_text = "Status title" if status_mode else "Skill title"
+	if status_mode: name_field.tooltip_text = "Name shown for this status in the library and in combat."
+	if copy: name_field.text = session.primary().draft.title + " Copy"
 	body.add_child(name_field)
 	var id := LineEdit.new()
 	id.tooltip_text = "Unique lowercase identifier used for the skill and AI filenames. Use underscores between words."
+	if status_mode: id.tooltip_text = "Unique lowercase ID for the status and its file. Use underscores between words."
 	id.placeholder_text = "File ID, e.g. leeching_venom"
 	id.text = name_field.text.to_snake_case()
 	body.add_child(id)
@@ -658,9 +750,12 @@ func _new_dialog(copy: bool) -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var hints := [Session.hint(&"")]
 	for kind in Types.IDS: hints.append(Session.hint(kind))
-	var picker := Fields.picker(body, types, 0, hints, func(i): hint.text = Session.hint(Types.IDS[i-1] if i else &""))
+	if status_mode:
+		types = ["Status","Empowerment"]
+		hints = ["Create a general status. Choose its category and stacking in Details.","Start with one use and 20% increased spell damage. Adjust filters and bonuses in Details."]
+	var picker := Fields.picker(body, types, 0, hints, func(i): hint.text = hints[i])
 	picker.visible = not copy
-	hint.text = "Copies mechanics and AI. External assets stay linked." if copy else Session.hint(&"")
+	hint.text = "Copy the active document. External assets stay linked." if copy else hints[0]
 	body.add_child(hint)
 	var error := Label.new()
 	error.modulate = Color("ffbf83")
@@ -669,7 +764,7 @@ func _new_dialog(copy: bool) -> void:
 	dialog.dialog_hide_on_ok = false
 	dialog.confirmed.connect(func():
 		var mask := 1 << (picker.selected-1) if picker.selected else 0
-		var reason := start_draft(id.text, name_field.text.strip_edges(), mask, copy)
+		var reason := start_status(id.text,name_field.text.strip_edges(),picker.selected == 1,copy) if status_mode else start_draft(id.text, name_field.text.strip_edges(), mask, copy)
 		if reason:
 			error.text = reason
 			content.ensure_control_visible.call_deferred(error)
@@ -679,6 +774,19 @@ func _new_dialog(copy: bool) -> void:
 	add_child(dialog)
 	dialog.popup_centered()
 	name_field.grab_focus()
+
+func start_status(id: String, caption: String, empowerment := false, copy := false) -> String:
+	if not caption or not Session.valid_id(id): return "Enter a title and a lowercase identifier."
+	for item in status_library:
+		if item.id == StringName(id): return "This status ID is already taken."
+	var fresh := Session.new()
+	var source: StatusDefinition = Session.starter_empowerment() if empowerment else StatusDefinition.new()
+	if copy: source = session.primary_status.draft
+	fresh.create_status(id,caption,source)
+	if FileAccess.file_exists(fresh.primary().path): return "This status file already exists."
+	session = fresh
+	_activate()
+	return ""
 
 func start_draft(id: String, caption: String, mask: int, copy: bool) -> String:
 	if not caption or not Session.valid_id(id): return "Enter a title and a lowercase identifier."
@@ -695,16 +803,76 @@ func start_draft(id: String, caption: String, mask: int, copy: bool) -> String:
 	_activate()
 	return ""
 
+func _register_dialog() -> void:
+	if not session: return
+	if Session.Store.inspect(session.documents()):
+		_preview()
+		_message("Resolve the linked document errors before registering statuses.")
+		return
+	var review := session.review_registration()
+	if review.errors:
+		_message("\n".join(review.errors))
+		return
+	if not review.candidates:
+		_message("All linked statuses are already registered or this document has no statuses.")
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Review status registration"
+	dialog.ok_button_text = "Save & register"
+	dialog.get_ok_button().disabled = true
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size = (Vector2(680,420)*scale_factor).min(get_viewport_rect().size*Vector2(.85,.65))
+	dialog.add_child(scroll)
+	var body := Fields.new()
+	body.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	body.heading("Append selected statuses to " + Session.CATALOG)
+	body.note("Select the statuses to register and their active dependencies. Inactive references keep their settings without requiring registration. Skill availability and progression stay unchanged.")
+	var warning := Label.new()
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warning.modulate = Color("ffbf83")
+	body.add_child(warning)
+	for path: String in review.candidates:
+		var doc: Doc = review.candidates[path]
+		var status: StatusDefinition = doc.draft
+		var check := CheckBox.new()
+		check.text = "%s   •   %s   •   %s" % [status.title,status.id,str(Session.Category.find_key(status.category)).capitalize()]
+		check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		check.tooltip_text = "Add this definition to the status catalog.\n" + path
+		if references.has(path): check.tooltip_text += "\nSaved references\n" + "\n".join(references[path])
+		body.add_child(check)
+		body.note(path + ("   (new)" if not FileAccess.file_exists(path) else ""))
+		for usage in review.users.get(path,[]): body.note(usage)
+		check.toggled.connect(func(on):
+			if on: review.selected.append(path)
+			else: review.selected.remove_at(review.selected.find(path))
+			var issues := review.selection_errors()
+			dialog.get_ok_button().disabled = not issues.is_empty()
+			warning.text = "\n".join(issues)
+		)
+	body.heading("Files to write")
+	body.note("\n".join(review.writes) + ("\n" if review.writes else "") + Session.CATALOG)
+	if review.writes: body.note("All linked edits will be saved, including unchecked drafts. Only checked statuses will be registered.")
+	if session.detached_edits(): body.note("Detached edits will remain unsaved.")
+	dialog.confirmed.connect(_save.bind(review.writes.duplicate(),false,review))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
 func _save_dialog() -> void:
 	if not session or not session.dirty():
 		_message("No unsaved changes.")
 		return
 	var paths := PackedStringArray()
-	for doc in session.documents():
-		if doc.problems():
-			_preview()
-			_message("Resolve the listed problems before saving.")
-			return
+	var docs := session.documents()
+	if Session.Store.inspect(docs):
+		_preview()
+		_message("Resolve the listed problems before saving.")
+		return
+	for doc in docs:
 		if doc.dirty(): paths.append(doc.path)
 	var detached := session.detached_edits()
 	if not detached:
@@ -712,13 +880,14 @@ func _save_dialog() -> void:
 		return
 	var extra := PackedStringArray()
 	var problems := PackedStringArray()
-	for doc in detached:
-		extra.append(doc.path)
-		for issue in doc.problems(): problems.append(doc.path + "  " + ", ".join(issue.paths) + "  " + issue.message)
+	var issues := Session.Store.inspect(session.documents(true))
+	for doc in detached: extra.append(doc.path)
+	for doc in issues:
+		for issue in issues[doc]: problems.append(doc.path + "  " + ", ".join(issue.paths) + "  " + issue.message)
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Review detached edits"
 	dialog.dialog_text = ("Linked changes\n" + "\n".join(paths) + "\n\n" if paths else "")
-	dialog.dialog_text += "No longer linked to this skill\n" + "\n".join(extra)
+	dialog.dialog_text += "No longer linked to this document\n" + "\n".join(extra)
 	dialog.dialog_text += "\n\nSaving these files affects other users. Cancel to undo or relink."
 	if problems:
 		dialog.dialog_text += "\n\nResolve before saving all\n" + "\n".join(problems)
@@ -735,22 +904,28 @@ func _save_dialog() -> void:
 	add_child(dialog)
 	dialog.popup_centered()
 
-func _save(paths: PackedStringArray, include_detached := false) -> void:
-	var errors := session.save(include_detached)
+func _save(paths: PackedStringArray, include_detached := false, registration: Registration = null) -> void:
+	var errors := session.save(include_detached,registration)
 	if errors:
 		_message(errors[0])
 		summary.clear()
 		review_links.clear()
 		summary.show()
 		summary.custom_minimum_size.y = 118 * scale_factor
-		summary.add_text("Save failed\n" + "\n".join(errors))
-		summary.add_text("\nCheck the listed files and permissions. If a file changed, compare it with your draft before reopening.")
-		for doc in session.documents(include_detached): _show_problems(doc,doc.problems(),doc in session.detached_edits())
+		summary.add_text(("Registration failed\n" if registration else "Save failed\n") + "\n".join(errors))
+		if not registration and errors[0].begins_with("Catalog "):
+			summary.add_text("\nIf you linked an unregistered status, use Register statuses… to review it with these edits.")
+		else:
+			summary.add_text("\nIf a file changed, compare it with your draft before reopening.")
+		var issues := Session.Store.inspect(session.documents(include_detached))
+		for doc in issues: _show_problems(doc,issues[doc],doc in session.detached_edits())
 		summary.scroll_to_line(0)
 		return
+	if registration: paths.append(Session.CATALOG)
 	saved.emit(paths)
 	_index()
 	_render()
 	if session.dirty():
 		_message("Linked files saved. Detached edits remain unsaved. Review & save again or Discard to drop them.")
+	elif registration: _message("Registered " + ", ".join(registration.selected))
 	else: _message("Saved " + ", ".join(paths))

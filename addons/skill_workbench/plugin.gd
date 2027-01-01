@@ -27,7 +27,7 @@ func _make_visible(show: bool) -> void:
 	if screen: screen.visible = show
 
 func _handles(object: Object) -> bool:
-	return object is SkillDefinition and not object.is_built_in()
+	return (object is SkillDefinition or object is StatusDefinition) and not object.is_built_in()
 
 func _edit(object: Object) -> void:
 	if screen and _handles(object):

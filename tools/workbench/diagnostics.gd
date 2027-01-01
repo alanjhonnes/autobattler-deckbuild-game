@@ -26,6 +26,7 @@ static func inspect_root(root: Resource) -> Array[Dictionary]:
 	if root is SkillDefinition:
 		_sequence(root.effects, "$.effects", false, false, issues)
 	elif root is StatusDefinition:
+		preload("status_links.gd").validate(root,issues)
 		for i in root.reactions.size():
 			_reaction(root.reactions[i], "$.reactions[%d]" % i, issues)
 	elif root is TriggeredReaction:

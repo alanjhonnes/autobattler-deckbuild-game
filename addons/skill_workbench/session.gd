@@ -12,14 +12,39 @@ const Category = StatusDefinition.Category
 const Pattern = TargetSelector.Pattern
 const CATALOG := "res://content/catalog.tres"
 
+const Links = preload("res://tools/workbench/status_links.gd")
+var primary_status: Document
 var skill: Document
 var rule: Document
 var statuses: Array[Document] = []
 var visuals := {} # File path → explicitly opened visual or phase document.
 var folder := "res://content/"
 
+func primary() -> Document:
+	return primary_status if primary_status else skill
+
+func root_selection() -> String:
+	return status_key(primary_status) if primary_status else "Skill"
+
+# Selection and history belong to a document, even if two gameplay IDs match.
+static func status_key(doc: Document) -> String:
+	return "Status #" + str(doc.get_instance_id())
+
+func create_status(id: String, caption: String, source: StatusDefinition = null) -> void:
+	primary_status = Document.new(source if source else StatusDefinition.new(),folder+"statuses/"+id+".tres")
+	primary_status.draft.id = id
+	primary_status.draft.title = caption
+	statuses.append(primary_status)
+
 func open_file(path: String, catalog: ContentCatalog) -> void:
-	skill = Document.open(path)
+	var opened: Document = Document.open(path)
+	if not opened: return
+	if opened.draft is StatusDefinition:
+		primary_status = opened
+		statuses.append(opened)
+		return
+	if not opened.draft is SkillDefinition: return
+	skill = opened
 	for preset in catalog.collectibles + catalog.reserve:
 		if preset.skill.resource_path == path and Graph.external(preset):
 			rule = Document.open(preset.resource_path)
@@ -30,11 +55,11 @@ func open_file(path: String, catalog: ContentCatalog) -> void:
 		if data and data.skill and data.skill.resource_path == path: rule = Document.new(data)
 
 func documents(include_detached := false) -> Array[Document]:
-	var docs: Array[Document] = [skill]
+	var docs: Array[Document] = [primary()]
 	if rule: docs.append(rule)
 	if include_detached:
 		for doc: Document in statuses + visuals.values():
-			if doc.has_pending_edits(): docs.append(doc)
+			if doc not in docs and doc.has_pending_edits(): docs.append(doc)
 	if not statuses.is_empty(): _collect_statuses(docs)
 	if visuals:
 		for doc in docs.duplicate():
@@ -84,33 +109,40 @@ func open_visual(source: Resource) -> Document:
 func _collect_statuses(docs: Array[Document]) -> void:
 	var linked := {}
 	for doc in statuses: linked[doc.path] = doc
-	var effects: Array[SkillEffect] = skill.draft.all_effects()
-	# Detached status drafts may themselves depend on newly created files.
-	for doc in docs:
-		if doc.draft is StatusDefinition:
-			for reaction in doc.draft.reactions:
-				if reaction: effects.append_array(SkillDefinition.collect_effects(reaction.effects))
-	for effect in effects:
-		if not effect is ApplyStatusEffect or not effect.status: continue
-		var doc: Document = linked.get(effect.status.resource_path)
-		if doc == null or doc in docs: continue
-		docs.append(doc)
-		for reaction in doc.draft.reactions:
-			if reaction: effects.append_array(SkillDefinition.collect_effects(reaction.effects))
+	var cursor := 0
+	while cursor < docs.size():
+		var root := docs[cursor].draft
+		cursor += 1
+		if root is VisualPhase or root is SkillVisual: continue
+		for ref in Links.scan(root).values():
+			if not ref is StatusDefinition: continue
+			var doc: Document = linked.get(ref.resource_path)
+			if doc and doc not in docs: docs.append(doc)
+
+func status_choices(saved: Array) -> Array:
+	var choices := []
+	var paths := {}
+	for doc in statuses:
+		choices.append(doc.draft)
+		paths[doc.path] = true
+	for status in saved:
+		if not paths.has(status.resource_path): choices.append(status)
+	return choices
 
 func preview_skill() -> SkillDefinition:
-	if not statuses and not visuals: return skill.draft
+	if not skill: return null
 	return Store.project(skill.draft, documents()) as SkillDefinition
 
 func snapshot(path: String) -> String:
+	if not skill: return "Open an applying skill to run the VFX Lab."
 	var docs := documents()
-	for doc in docs:
-		if doc.problems(): return "Resolve the listed problems before opening the Lab."
-	var copy := Store.project(skill.draft,docs) as SkillDefinition
+	var view := Store.DraftGraph.new(docs)
+	if view.inspect(docs): return "Resolve the listed problems before opening the Lab."
+	var copy := view.project(skill.draft) as SkillDefinition
+	if not copy: return "The combined draft is invalid."
 	# The Lab resolves caster equipment and profession by identity.
 	copy.profession = skill.draft.profession
 	copy.weapon = skill.draft.weapon
-	if Store.Diagnostics.inspect_root(copy): return "The combined draft is invalid."
 	var result := ResourceSaver.save(copy,path)
 	if result != OK: return "Could not create a Lab snapshot: " + error_string(result)
 	return ""
@@ -120,8 +152,11 @@ func dirty() -> bool:
 		if doc.dirty(): return true
 	return false
 
-func save(include_detached := false) -> PackedStringArray:
-	return Store.save(documents(include_detached), CATALOG)
+func review_registration() -> Store.Registration:
+	return Store.Registration.new(CATALOG,documents())
+
+func save(include_detached := false, registration: Store.Registration = null) -> PackedStringArray:
+	return Store.save(documents(include_detached), CATALOG, registration)
 
 static func valid_id(id: String) -> bool:
 	return id.is_valid_ascii_identifier() and id == id.to_lower() and not id.begins_with("_")
@@ -150,6 +185,14 @@ func add_rule() -> void:
 	data.skill = skill.draft
 	rule = Document.new(data, folder + "ai/" + String(skill.draft.id) + ".tres")
 
+static func starter_empowerment() -> EmpowermentDefinition:
+	var status := EmpowermentDefinition.new()
+	var bonus := EmpowermentModifier.new()
+	bonus.value = 0.2
+	status.bonuses.append(bonus)
+	status.required_tags.append(&"spell")
+	return status
+
 func _start(draft: SkillDefinition) -> void:
 	var types := Types.resolve(draft.type_flags)
 	draft.cooldown = 10
@@ -165,11 +208,7 @@ func _start(draft: SkillDefinition) -> void:
 		status.category = Category.BUFF
 		if &"sigil" in types:
 			application = GrantEmpowermentEffect.new()
-			status = EmpowermentDefinition.new()
-			var bonus := EmpowermentModifier.new()
-			bonus.value = 0.2
-			status.bonuses.append(bonus)
-			status.required_tags.append(&"spell")
+			status = starter_empowerment()
 		else:
 			if &"stance" in types:
 				application = Stance.new()
@@ -196,7 +235,7 @@ func _start(draft: SkillDefinition) -> void:
 func status_draft(source: StatusDefinition, id: String) -> Document:
 	var doc := Document.new(resolve(source), folder + "statuses/" + id + ".tres")
 	doc.draft.id = id
-	doc.draft.title = skill.draft.title
+	doc.draft.title = primary().draft.title
 	statuses.append(doc)
 	return doc
 

@@ -57,8 +57,12 @@ func resolve(session: Session, doc: Doc, location: String, active: Doc) -> void:
 	elif doc not in session.documents(): fallback = "Relink this file or undo the unlink to inspect it."
 	outline = "AI" if target == session.rule else "Skill"
 	if target.draft is StatusDefinition:
-		outline = "Status " + String(target.draft.id)
+		outline = Session.status_key(target)
 		labels.append("Status / " + target.draft.title)
+		var section := Fields.StatusForms.section_for(route.get_slice(".",0).get_slice("[",0))
+		if section in Fields.StatusForms.sections(target.draft) and route.get_slice(".",0) not in ["visual","empowered_visual"]:
+			outline += "." + section
+			labels.append(section)
 	elif target == session.rule: labels.append("AI")
 	var node: Resource = target.draft
 	var parts := route.split(".",false)
@@ -118,6 +122,9 @@ func resolve(session: Session, doc: Doc, location: String, active: Doc) -> void:
 				requested = "targeting" if node is SkillDefinition and name == &"targeting" and value else requested + "." + part
 		if value is Resource:
 			node = value
+			# An issue on the status picker belongs to its consumer. The
+			# external file is only the destination for paths inside it.
+			if node is StatusDefinition and i+1 == parts.size(): continue
 			if Session.Graph.external(node):
 				file = node.resource_path
 				if node is SkillVisual or node is VisualPhase: node = session.resolve(node)

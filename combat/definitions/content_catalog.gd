@@ -1,6 +1,7 @@
 @tool
 class_name ContentCatalog
 extends Resource
+const Usage = preload("status_usage.gd")
 @export var professions: Array[ProfessionDefinition] = []
 @export var weapons: Array[WeaponDefinition] = []
 @export var statuses: Array[StatusDefinition] = []
@@ -63,7 +64,7 @@ func validate() -> PackedStringArray:
 		if not status: continue
 		_validate_reactions(status.reactions,status.resource_path,errors)
 		if status.attack_condition:
-			for dependency in status.attack_condition.statuses():
+			for dependency in Usage.condition_statuses(status.attack_condition):
 				if dependency not in statuses: errors.append(status.resource_path + ": unknown Attack condition status")
 	var attributes := {}
 	for profession in professions:
@@ -72,7 +73,7 @@ func validate() -> PackedStringArray:
 	for skill in skills:
 		if not skill: continue
 		if skill.activation_requirement:
-			for required in skill.activation_requirement.statuses():
+			for required in Usage.condition_statuses(skill.activation_requirement):
 				if required not in statuses: errors.append("Unregistered requirement status")
 		for binding in skill.scalable_values():
 			for status in binding.parameter.dependencies():
@@ -85,7 +86,7 @@ func validate() -> PackedStringArray:
 		if skill.weapon and skill.weapon not in weapons:
 			errors.append(skill.resource_path + ": weapon not registered")
 		for effect in skill.all_effects(true):
-			for status in effect.dependencies():
+			for status in Usage.effect_statuses(effect):
 				if status not in statuses: errors.append(skill.resource_path + ": status not registered")
 	var templates := {}
 	for entry in units:
@@ -152,11 +153,11 @@ func _validate_reactions(rules: Array[TriggeredReaction], path: String, errors: 
 	for rule in rules:
 		if not rule: continue
 		if rule.condition:
-			for dependency in rule.condition.statuses():
+			for dependency in Usage.condition_statuses(rule.condition):
 				if dependency not in statuses: errors.append(path + ": trigger condition status not registered")
-		if rule.status and rule.status not in statuses: errors.append(path + ": trigger status not registered")
+		if rule.status and Usage.reads(rule,&"status") and rule.status not in statuses: errors.append(path + ": trigger status not registered")
 		var graph := SkillDefinition.new()
 		graph.effects = rule.effects
 		for effect in graph.all_effects(true):
-			for status in effect.dependencies():
+			for status in Usage.effect_statuses(effect):
 				if status not in statuses: errors.append(path + ": payload status not registered")

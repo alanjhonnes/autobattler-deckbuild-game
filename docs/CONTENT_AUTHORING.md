@@ -80,7 +80,7 @@ The complete example lives in [tests/fixtures](../tests/fixtures/). It runs thro
 
 To make this content available in a game catalog:
 
-1. Add its status, weapon, skill, unit, and encounter to the corresponding catalog arrays.
+1. Add its status, weapon, skill, unit, and encounter to the corresponding catalog arrays. For external statuses, use [Register statuses…](SKILL_WORKBENCH.md#registering-statuses) in the Skills workbench to review and append definitions with their linked edits. Other catalog arrays remain separate.
 2. Add a SkillRule preset to the reserve array if the skill should be offered in preparation.
 3. Add the weapon to a profession's permitted weapons if that profession should equip it. Keep the default weapon in the permitted list.
 4. Run the extensibility checks. The catalog does not discover folders or infer availability from a filename.

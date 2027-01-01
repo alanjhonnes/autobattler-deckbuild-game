@@ -13,7 +13,27 @@ func mod(key: CombatStat.Type, operation: Modifier.Operation, value: float, prio
 	entry.priority = priority
 	return entry
 
+func _override_preview(t) -> void:
+	var status := StatusDefinition.flag(&"override_test")
+	var entry := mod(Stat.ATTACK,Op.OVERRIDE,42,3)
+	status.stat_modifiers.append(entry)
+	var effect := StatusInstance.new(status,0,0,5.0,1)
+	var label := "Override attack to 42 (priority 3)"
+	t.check(status.modifier_summary(3) == label and status.multiplier_summary(1) == label,"Stacks do not multiply overrides")
+	var tip := Tips.status_info(effect,3,0,SkillVisual.new())
+	t.check(tip.body == label,"Override-only tooltip omits per-stack repetition")
+	status.stat_modifiers.append(mod(Stat.ARMOR,Op.FLAT,5))
+	tip = Tips.status_info(effect,3,0,SkillVisual.new())
+	t.check(tip.body.count(label) == 1 and "Per stack  ·  +5 armor" in tip.body and "+15 armor" in tip.body,"Mixed tooltip repeats only stackable amounts")
+	entry.value_parameter = ScalableParameter.new(12.5)
+	entry.priority = -2
+	t.check("Override attack to 12.5 (priority -2)" in status.modifier_summary(),"Override reads parameter and signed priority")
+	entry.stat = Stat.BLOCK_CHANCE
+	entry.value_parameter.base = 0.25
+	t.check("25%" in status.modifier_summary(),"Chance overrides use percentage units")
+
 func run(t) -> bool:
+	_override_preview(t)
 	var data := t.ENCOUNTER.party[0].duplicate() as CombatantDefinition
 	data.weapon = data.equipment.duplicate(true)
 	data.weapon.stat_modifiers.append(mod(Stat.ATTACK, Op.FLAT, 5))

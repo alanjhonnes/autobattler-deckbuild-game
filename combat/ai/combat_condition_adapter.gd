@@ -15,5 +15,5 @@ func describe() -> String:
 	return "Auto if " + condition.describe()
 
 func referenced_statuses() -> Array[StatusDefinition]:
-	if condition: return condition.statuses()
+	if condition: return preload("res://combat/definitions/status_usage.gd").condition_statuses(condition)
 	return []

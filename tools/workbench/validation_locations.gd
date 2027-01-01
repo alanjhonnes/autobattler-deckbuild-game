@@ -178,6 +178,7 @@ static func _locate(node: Resource, at: String, errors: Array, issues: Array, ke
 					_native(node.behaviors[i],at+".behaviors[%d]" % i,message,issues)
 		if node is EmpowermentDefinition:
 			for i in node.bonuses.size():
+				_locate(node.bonuses[i],at+".bonuses[%d]" % i,errors,issues,{},false)
 				if not node.bonuses[i].valid() and "Invalid empowerment modifier" in errors:
 					errors.erase("Invalid empowerment modifier")
 					fields_issue(issues,"validation",at+".bonuses[%d]" % i,"Choose a valid operation and amount for this stat.",["stat","operation","value"])
@@ -203,7 +204,7 @@ static func _locate(node: Resource, at: String, errors: Array, issues: Array, ke
 		if not formula: continue
 		var caster := node is SkillDefinition
 		var reason := "Action formulas require caster values" if caster else "Invalid effect formula"
-		if node is StatusDefinition or node is StatusDefinition.Modifier: reason = "Only conditional Attack bonuses support hit formulas"
+		if node is StatusDefinition or node is StatusDefinition.Modifier or node is EmpowermentModifier: reason = "Only conditional Attack bonuses support hit formulas"
 		if reason == "Only conditional Attack bonuses support hit formulas" and reason in errors and formula.valid(event):
 			errors.erase(reason)
 			var fields := [String(field)+".formula"]

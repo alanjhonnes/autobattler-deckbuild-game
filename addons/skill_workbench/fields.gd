@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 
+const StatusForms = preload("status_forms.gd")
 const Options = preload("option_help.gd")
 const Help = preload("field_help.gd")
 const Session = preload("session.gd")
@@ -19,8 +20,8 @@ var ARRAYS := {
 	"bonuses": EmpowermentModifier
 }
 signal refresh
-signal edit_status(application: ApplyStatusEffect)
-signal fork_status(application: ApplyStatusEffect)
+signal edit_status(source: StatusDefinition)
+signal fork_status(owner: Resource, field: StringName)
 signal review_types(mask: int)
 signal notice(message: String)
 var doc: Document
@@ -149,10 +150,16 @@ func _toggle(key: String) -> void:
 	expanded[key] = not expanded.get(key, false)
 	refresh.emit()
 
-func show_node(document: Document, node: Resource, references: Dictionary) -> void:
+func show_node(document: Document, node: Resource, references: Dictionary, section := "") -> void:
 	doc = document
 	current = node
 	assets = references
+	var path := str(node.get_instance_id())
+	if node is StatusDefinition:
+		note(StatusForms.guidance(node,section))
+		_properties(node,path,null,StatusForms.SECTIONS[section])
+		if section == "Stacking" and node.stacking_text(): note(node.stacking_text())
+		return
 	if node is SkillDefinition:
 		_types(node)
 		heading("Activation")
@@ -161,6 +168,10 @@ func show_node(document: Document, node: Resource, references: Dictionary) -> vo
 		note("On hit requires a surviving target. Caster recovery requires HP damage and still runs on a killing blow.")
 	elif node is TriggeredReaction:
 		note("The owner holds the status. Source and recipient choose who performs and receives the payload.")
+		for group in StatusForms.REACTION:
+			heading(group)
+			_properties(node,path,null,StatusForms.REACTION[group])
+		return
 	elif node is ApplyStatusEffect:
 		note("Edit this application here. Duration −1 inherits the status duration. An empty type override clears inherited types.")
 	elif node is SkillRule:
@@ -191,6 +202,10 @@ static func field_label(node: Resource, field: StringName) -> String:
 	if field == &"rotation" and node is VisualComponent: title += " (rad)"
 	if node is HealEffect and field == &"amount_parameter" and node.basis == HealEffect.HealBasis.HIT_DAMAGE_PERCENT: title = "Damage healed (%)"
 	if node is DamageEffect and field == &"amount_parameter" and node.weapon_mode: title = "Weapon damage (%)"
+	if field == &"attack_bonus_parameter": title = "Attack bonus (%)"
+	if field == &"percent_parameter": title = "Value (%)"
+	if field == &"modifiers": title = "Flat adjustments"
+	if field in [&"interval",&"max_duration"]: title += " (s)"
 	if node is SkillVisual.Cue: title = {"scope":"Repeat scope","delay":"Visual delay (s)"}.get(field,title)
 	if node is ScalableParameter and field == &"scaling": title = "Attribute"
 	return title
@@ -214,12 +229,18 @@ func _condition_fields(node: Resource, owner: Resource, skip: Array) -> void:
 		if node.subject == -1 and (not unit_field or not current is TriggeredReaction):
 			skip.append(&"subject")
 
-func _properties(node: Resource, path: String, owner: Resource = null) -> void:
+func _properties(node: Resource, path: String, owner: Resource = null, order: Array = []) -> void:
 	var skip := [&"type_flags", &"skill"]
 	_condition_fields(node, owner, skip)
 	if node is SkillDefinition and node.targeting: skip.append(&"targeting")
 	for slot in Slots.for_owner(node): skip.append(slot.field)
 	var properties := node.get_property_list()
+	if order:
+		var by_name := {}
+		for info in properties: by_name[info.name] = info
+		properties.clear()
+		for name in order:
+			if by_name.has(name): properties.append(by_name[name])
 	if node is CombatValue and owner is CombatCondition:
 		# Keep the selector above the fields it reveals.
 		var selector := properties.find_custom(func(info): return info.name == "field")
@@ -228,7 +249,12 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 		var field := StringName(info.name)
 		if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
 		if field in skip: continue
-		if node is StatusDefinition and field == &"description" and node.description_values: continue
+		if not StatusForms.visible_field(node,field) and not _matches(path+"."+field): continue
+		var parameter := StatusForms.parameter_for(node)
+		var fixed := &"attack_bonus" if node is StatusDefinition else &"value"
+		if parameter:
+			if field == parameter and not node.get(parameter): continue
+			if field == fixed and node.get(parameter): continue
 		if node is SkillDefinition:
 			if field == &"weapon_speed" and node.timing != Session.Timing.WEAPON: continue
 			if field == &"cast_time_parameter" and node.timing != Session.Timing.CAST and node.cast_time_parameter and not node.cast_time_parameter.formula: continue
@@ -239,6 +265,7 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 				note("Signet costs must be zero, with no formulas.")
 		if node is StatusDefinition and field == &"id":
 			note("Status ID   " + String(node.id), Help.describe(node,field))
+			if _matches(path+".id"): mark(_body.get_child(-1))
 			continue
 		if node is ApplyStatusEffect and field == &"status_types" and not node.override_types: continue
 		var value: Variant = node.get(field)
@@ -249,15 +276,24 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 		if node is DamageOverTimeEffect and field == &"potency_parameter" and node.status and node.status.damage_per_second:
 			note("Rate   %s/s per stack from %s" % [node.status.damage_per_second, node.status.title])
 			if value and not value.base and not value.formula and not value.scaling: continue
-		if value is ScalableParameter:
+		if parameter and field == fixed:
+			var fixed_box := row(title)
+			_text(fixed_box,value,func(v): _write(node,field,v))
+			button(fixed_box,"Use scaling",_enable_scaling.bind(node,field,parameter,key)).tooltip_text = "Keep this amount as the base and add attribute scaling."
+		elif value is ScalableParameter:
 			var box := row(title)
 			_text(box, value.base, func(v): _write(value, &"base", v))
 			button(box, "Scaling •" if value.scaling or value.formula else "Scaling", _toggle.bind(key)).tooltip_text = "Edit attribute scaling and combat formulas. A dot indicates an existing rule."
+			if parameter:
+				if not node is StatusDefinition:
+					box.get_child(-1).tooltip_text = "Edit attribute scaling. Combat formulas are unavailable for this amount."
+				button(box,"Use fixed",_use_fixed.bind(node,fixed,field)).tooltip_text = "Keep the base amount and detach scaling and formula. Review any description bindings."
 			if expanded.get(key, false):
 				_nested(func():
-					heading(title + "  /  Scaling and formula")
+					heading(title + "  /  Scaling")
 					_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
-					_object(value, &"formula", "Formula", key + ".formula", value.formula)
+					if not parameter or node is StatusDefinition or value.formula:
+						_object(value, &"formula", "Formula", key + ".formula", value.formula)
 				)
 		elif node is SkillVisual and field in [&"icon", &"audio_family"] or node is VisualComponent and field == &"symbol":
 			var symbols := preload("res://combat/view/vfx/insignia.gd").PATHS.keys()
@@ -280,7 +316,18 @@ func _properties(node: Resource, path: String, owner: Resource = null) -> void:
 		for i in range(first,_body.get_child_count()):
 			var item := _body.get_child(i)
 			if item is HBoxContainer or item is Label: explain(item,hint)
+		if parameter and field == parameter and requested in [path+"."+fixed,key+".base"]: mark(_body.get_child(first))
+		if parameter and field == fixed and _matches(path+"."+parameter): mark(_body.get_child(first))
 		if _matches(key) and not highlighted and _body.get_child_count() > first: mark(_body.get_child(first))
+
+func _enable_scaling(node: Resource, fixed: StringName, parameter: StringName, key: String) -> void:
+	var factor := 1.0 if node is StatusDefinition.Modifier else 100.0
+	expanded[key.trim_suffix(fixed)+parameter] = true
+	_write(node,parameter,ScalableParameter.new(node.get(fixed)*factor))
+
+func _use_fixed(node: Resource, fixed: StringName, parameter: StringName) -> void:
+	doc.apply_changes("Use fixed amount",[[node,parameter,null],[node,fixed,node.get(fixed),true]])
+	refresh.emit()
 
 func _scalar(node: Resource, field: StringName, title: String, value: Variant, info: Dictionary) -> void:
 	var box := row(title)
@@ -295,7 +342,15 @@ func _scalar(node: Resource, field: StringName, title: String, value: Variant, i
 		for entry in info.hint_string.split(","):
 			names.append(entry.get_slice(":", 0).capitalize())
 			values.append(int(entry.get_slice(":", 1)) if ":" in entry else values.size())
-		picker(box, names, values.find(value), Options.property(node,field,names,values), func(i): _write(node, field, values[i]))
+		var menu := picker(box, names, values.find(value), Options.property(node,field,names,values), func(i): _write(node, field, values[i]))
+		if node is StatusDefinition and field == &"category":
+			for i in values.size():
+				menu.set_item_disabled(i,(values[i] == StatusDefinition.Category.EMPOWERMENT) != (node is EmpowermentDefinition))
+		if node is StatusDefinition and field == &"stacking" and (node is EmpowermentDefinition or node.category == StatusDefinition.Category.STANCE):
+			for i in values.size(): menu.set_item_disabled(i,values[i] != StatusDefinition.Stacking.REFRESH)
+		if node is EmpowermentModifier and field == &"operation":
+			for i in values.size():
+				menu.set_item_disabled(i,values[i] == StatusDefinition.Modifier.Operation.OVERRIDE or (node.stat == EmpowermentModifier.Stat.ENERGY_REFUND and values[i] != StatusDefinition.Modifier.Operation.FLAT))
 	elif info.hint == PROPERTY_HINT_FLAGS:
 		var flags := HFlowContainer.new()
 		flags.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -372,9 +427,9 @@ func _object_controls(box: HBoxContainer, node: Resource, field: StringName, tit
 		var hints := []
 		for i in choices.size(): hints.append(Options.asset(choices[i],labels[i],field))
 		picker(box, labels, 1 if value else 0, hints, func(i): _write(node, field, choices[i]))
-		if node is ApplyStatusEffect and field == &"status":
-			button(box, "Fork" if value else "New", fork_status.emit.bind(node))
-			if value and Graph.external(value): button(box, "Edit", edit_status.emit.bind(node))
+		if kind == "statuses":
+			button(box, "Fork" if value else "New", fork_status.emit.bind(node,field))
+			if value and Graph.external(value): button(box, "Edit", edit_status.emit.bind(value))
 			if value: note("Linked   %s   •   %s s   •   %s" % [value.title, value.duration, StatusDefinition.Category.keys()[value.category].capitalize()])
 		return
 	if value:
@@ -400,9 +455,39 @@ func _asset_name(asset: Resource) -> String:
 	if asset is SkillVisual: return asset.resource_path.get_file().get_basename().capitalize() if asset.resource_path else "Local visual"
 	return asset.title
 
+func _bindings(status: StatusDefinition, key: String) -> void:
+	var options := Session.Links.parameters(status)
+	var names := ["Select parameter…"]
+	var hints := ["Choose a live parameter used by this status. Use its numbered placeholder in Description Template."]
+	for path: String in options:
+		names.append(path.trim_prefix("$.").replace(".", " → ").replace("_", " "))
+		hints.append("Use the value of %s. Current base is %s." % [path,options[path].base])
+	var values := status.description_values
+	for i in values.size() + 1:
+		var existing := i < values.size()
+		var box := row(("{%d}" if existing else "+ Bind {%d}") % i)
+		var selected := options.values().find(values[i]) + 1 if existing else 0
+		var menu := picker(box,names,selected,hints,func(choice):
+			if not choice: return
+			var after := values.duplicate()
+			if existing: after[i] = options.values()[choice-1]
+			else: after.append(options.values()[choice-1])
+			_write(status,&"description_values",after)
+		)
+		menu.set_item_disabled(0,true)
+		if requested == key + "[%d]" % i: mark(box)
+		if existing:
+			button(box,"Remove",func():
+				var after := values.duplicate()
+				after.remove_at(i)
+				_write(status,&"description_values",after)
+			).tooltip_text = "Remove this binding. Later indices shift down by one. Review the template."
+	if not options: note("Add a scalable modifier, bonus or reaction effect to bind its value here.")
+	if values: note("Preview   " + status.description)
+
 func _array(node: Resource, field: StringName, title: String, key: String, values: Array) -> void:
 	if field == &"description_values":
-		if values: note("Description uses %d linked values." % values.size())
+		_bindings(node,key)
 		return
 	if values.get_typed_builtin() == TYPE_STRING_NAME:
 		_text(row(title), ", ".join(values), func(text):
@@ -430,7 +515,7 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 		var labels := ["+ Behavior", "Periodic damage", "Mitigation", "Regeneration"]
 		var hints := ["Add an ongoing status behavior."] + Options.choices("behavior",labels.slice(1))
 		picker(box, labels, 0, hints, func(i):
-			if i: _append(node, field, values, [null, PeriodicDamageBehavior, MitigationBehavior, preload("res://combat/effects/regeneration_behavior.gd")][i].new())
+			if i: _append(node, field, values, [null, PeriodicDamageBehavior, MitigationBehavior, StatusForms.Regeneration][i].new())
 		)
 	else:
 		note("Preserved • " + str(values.size()) + " entries")
@@ -440,24 +525,48 @@ func _array(node: Resource, field: StringName, title: String, key: String, value
 func _entries(node: Resource, field: StringName, title: String, key: String, values: Array) -> void:
 	for i in values.size():
 		var item: Variant = values[i]
-		var line := row()
+		var line: Container
+		if node is StatusDefinition:
+			line = HFlowContainer.new()
+			_body.add_child(line)
+		else:
+			line = row()
 		var sub := key + "[%d]" % i
 		if _matches(sub):
 			expanded[sub] = true
 			if requested == sub: mark(line)
 		if item is Resource:
-			button(line, "%s %d" % [title, i + 1], _toggle.bind(sub))
+			if node is StatusDefinition and not expanded.has(sub): expanded[sub] = true
+			var caption := StatusForms.entry_name(item)
+			button(line, "%d   %s" % [i+1,caption] if caption else "%s %d" % [title, i + 1], _toggle.bind(sub))
+			if node is StatusDefinition:
+				for step in [-1,1]:
+					var move := button(line,"↑" if step < 0 else "↓",_move_entry.bind(node,field,values,i,step))
+					move.tooltip_text = "Move this entry earlier." if step < 0 else "Move this entry later."
+					move.disabled = i+step < 0 or i+step >= values.size()
+				button(line,"Copy",func(): _append(node,field,values,doc.copy_branch(item))).tooltip_text = "Append an independent copy of this entry."
 		else:
 			var label := Label.new()
-			label.text = TriggeredReaction.Condition.keys()[item].capitalize() if item in TriggeredReaction.Condition.values() else "Unknown filter"
+			label.text = TriggeredReaction.Condition.keys()[item].capitalize() if item in TriggeredReaction.Condition.values() else ("Missing entry" if item == null else "Unknown filter")
 			line.add_child(label)
 		button(line, "Remove", func():
 			var copy := values.duplicate()
 			copy.remove_at(i)
 			_write(node, field, copy)
 		)
+		if item is Resource and expanded.get(sub, false):
+			if Graph.external(item):
+				button(line,"Make local",func(): doc.make_unique(node,field,i); refresh.emit()).tooltip_text = "Copy the shared file into this entry for local editing."
+			elif item is StatusForms.Regeneration:
+				note("Heals each second using potency divided by the default duration.")
+			else: _nested(_properties.bind(item, sub))
 		explain(line, Help.describe(node,field))
-		if item is Resource and expanded.get(sub, false): _nested(_properties.bind(item, sub))
+
+func _move_entry(node: Resource, field: StringName, values: Array, index: int, delta: int) -> void:
+	var copy := values.duplicate()
+	var entry: Resource = copy.pop_at(index)
+	copy.insert(index+delta,entry)
+	_write(node,field,copy)
 
 func _append(node: Resource, field: StringName, values: Array, item: Variant) -> void:
 	var copy := values.duplicate()

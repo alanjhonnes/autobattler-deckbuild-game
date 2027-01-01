@@ -92,9 +92,9 @@ func stacking_text() -> String:
 	if max_duration: parts.append("Maximum duration %ss." % max_duration)
 	return " ".join(parts)
 
-func modifier_summary(stacks := 1) -> String:
+func modifier_summary(stacks := 1, include_overrides := true) -> String:
 	var parts := PackedStringArray()
-	var product := multiplier_summary(stacks)
+	var product := multiplier_summary(stacks,include_overrides)
 	if product: parts.append(product)
 	for stat in modifiers:
 		var value: float = modifiers[stat] * stacks
@@ -108,9 +108,17 @@ func modifier_summary(stacks := 1) -> String:
 			_: parts.append("%+d %s" % [value,label])
 	return ", ".join(parts)
 
-func multiplier_summary(stacks: int) -> String:
+func multiplier_summary(stacks: int, include_overrides := true) -> String:
 	var parts := PackedStringArray()
 	for modifier in stat_modifiers:
+		if modifier.operation == Modifier.Operation.OVERRIDE:
+			if include_overrides:
+				var stat := String(CombatStat.Type.keys()[modifier.stat]).replace("_"," ").to_lower()
+				var amount := str(modifier.value).trim_suffix(".0")
+				if modifier.stat in [CombatStat.Type.BLOCK_CHANCE,CombatStat.Type.ATTACK_BLOCK_CHANCE,CombatStat.Type.HIT_CHANCE]:
+					amount = str(modifier.value * 100).trim_suffix(".0") + "%"
+				parts.append("Override %s to %s (priority %d)" % [stat,amount,modifier.priority])
+			continue
 		if modifier.operation == Modifier.Operation.FLAT:
 			parts.append("%+d %s" % [modifier.value * stacks,String(CombatStat.Type.keys()[modifier.stat]).to_lower()])
 			continue

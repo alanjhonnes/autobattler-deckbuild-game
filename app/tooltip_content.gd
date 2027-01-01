@@ -23,7 +23,9 @@ static func status_info(effect: StatusInstance, count: int, potency: int, visual
 	var modifiers := data.modifier_summary(count)
 	if modifiers:
 		parts.append(modifiers)
-		if count > 1: parts.append("Per stack  ·  " + data.modifier_summary(1))
+		if count > 1:
+			var per_stack := data.modifier_summary(1,false)
+			if per_stack: parts.append("Per stack  ·  " + per_stack)
 	if data.show_synergies:
 		for skill in preload("res://content/catalog.tres").skills:
 			for link in skill.links():

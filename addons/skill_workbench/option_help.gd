@@ -94,7 +94,7 @@ const HINTS := {
 	"operation.flat": "Add a fixed amount to the affected stat.",
 	"operation.increased": "Combine percentage changes additively. A value of 0.2 adds 20%.",
 	"operation.multiply": "Apply a separate factor. A value of 1.5 multiplies the result by 1.5.",
-	"operation.override": "Set the stat to this value. Higher priority wins conflicts.",
+	"operation.override": "Set the stat before its limits apply. Extra stacks do not multiply this value. Highest priority wins, with ties going to the last entry processed.",
 	"operation.add": "Add Value times Coefficient to the base before percentage changes.",
 	"operation.increase": "Add this contribution to the shared percentage bonus. Two 10% increases give 20%.",
 	"operation.more": "Multiply separately by one plus this contribution. Two 10% bonuses give 21%.",
@@ -319,9 +319,9 @@ const HINTS := {
 	"ramp.current": "Keep the existing points and their interpolation.",
 
 	# behavior
-	"behavior.periodic_damage": "Deal damage at regular intervals while the status is active.",
+	"behavior.periodic_damage": "Deal damage at the applied potency per second, paid at the configured interval.",
 	"behavior.mitigation": "Use status potency to absorb incoming hit damage.",
-	"behavior.regeneration": "Restore health over time while the status is active.",
+	"behavior.regeneration": "Heal each second using applied potency divided by the positive default duration.",
 
 	# shape
 	"shape.orbit": "Arrange moving elements around the anchor.",

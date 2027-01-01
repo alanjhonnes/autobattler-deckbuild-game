@@ -32,5 +32,7 @@ func dependencies() -> Array[StatusDefinition]:
 	var result: Array[StatusDefinition] = []
 	if formula:
 		for term in formula.terms:
-			if term and term.value and term.value.referenced_status(): result.append(term.value.referenced_status())
+			if not term or not term.value: continue
+			var dependency := preload("status_usage.gd").value_status(term.value)
+			if dependency: result.append(dependency)
 	return result

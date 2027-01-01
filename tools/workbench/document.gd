@@ -114,7 +114,10 @@ func apply_changes(label: String, changes: Array, next_selection := selection) -
 		var after: Variant = change[2]
 		if typeof(before) != typeof(after):
 			if not ((before is Resource and after == null) or (before == null and after is Resource)): return false
-		if before == after: continue
+		# A computed getter can mask its backing value until an earlier step
+		# detaches the parameter. Explicitly write that value in the same undo.
+		var force_write: bool = change.size() > 3 and bool(change[3])
+		if before == after and not force_write: continue
 		# A subresource dragged from another cached file still belongs to
 		# that file. Require a detached copy instead of adopting its identity.
 		for child in Graph.children(after):

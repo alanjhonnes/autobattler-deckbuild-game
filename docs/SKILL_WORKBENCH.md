@@ -11,7 +11,44 @@ Open the project in Godot 4.8 and select **Skills** in the main workspace. The [
 5. **AI** exposes manual-only, automatic conditions and ordered target preferences. The screen uses the first matching external collectible or reserve rule, then checks a same-named AI file for the correct skill. Unit-specific variants remain outside this workflow. Check AI choices in the battle sandbox.
 6. **Review & save** lists dirty files and uses the [shared document store](WORKBENCH_INFRASTRUCTURE.md). Undo and redo act on the selected file. Resolve problems shown below the forms before saving. The preview is generated from resource descriptions, not a simulation. Save before leaving the editor.
 
-New files are unregistered. Publishing remains a separate [content authoring](CONTENT_AUTHORING.md) step. Existing catalog references must validate, so a registered skill cannot switch to an unregistered status without a catalog change.
+**Review & save** keeps new files unregistered. Use **Register statuses…** for a reviewed status catalog change. Skill availability remains a separate [content authoring](CONTENT_AUTHORING.md) step.
+
+### Registering statuses
+
+1. Open a standalone status or the skill using it. **Register statuses…** works both before and after saving. If a registered skill now points to a new status, use this action to save both changes together.
+2. Review the proposed additions by title, ID, category, file and usage path. The list includes unregistered statuses reached through linked skills, AI rules, reactions and nested references. Already registered files are omitted. Check the definitions to append, including their **Active** dependencies. No entries are preselected. **Inactive** paths preserve settings for other modes. For example, switching a value from Query to HP keeps the query's status on disk. Registration is optional unless another active path needs that status.
+3. Check **Files to write**. **Save & register** saves every dirty linked document, including unchecked drafts, and appends only the checked definitions to `content/catalog.tres`. Clean status files stay untouched. Detached edits remain pending. Cancel leaves the session unchanged.
+4. The workbench validates the combined catalog and checks for disk changes. Resolve duplicate IDs, missing dependencies or stale reviews before retrying. Successful registration refreshes the library. It does not add skills, AI rules, starting knowledge or collectibles. Undo edits the selected document and does not remove catalog entries.
+
+### Authoring a standalone status
+
+Switch the library from **Skills** to **Statuses**, or open a status file from Godot's FileSystem. Search by title, ID, category or referencing file. For example, searching for `stance_dancing` finds Dancing Strike through its passive. **Saved references** shows direct file and property paths from saved skills, AI rules, passives and statuses. It includes serialized references even when a condition is inactive. It does not track unsaved edits or predict combat execution.
+
+- **New status** starts a general status or an empowerment with the Sigil starter bonus. **Duplicate** copies the active document with its internal parameter links intact. Shared assets keep their existing paths.
+- On a status picker, **New** creates and attaches a draft to an empty field. **Fork** copies the current definition and changes just that field. **Edit** opens the shared definition in this session. Unsaved statuses remain selectable after unlinking. Review detached changes before saving.
+- For dynamic text, enter a **Description Template** such as `Deal {0} damage.` and choose the matching parameter under **+ Bind {0}**. The preview follows its base value. Removing a mechanic can leave a broken binding. Follow the review link to replace it or remove the binding and update the template. Without bindings, use **Description** directly.
+- Regeneration divides potency by the definition's duration. Give it a positive duration even when the applying effect supplies an override.
+- **Visuals** supports the status profile and the empowered profile where applicable. Standalone previews use default skill timing. Open the applying skill for its timing and VFX Lab playback.
+
+### Status editor
+
+Standalone and linked statuses use the same sections under **Execution**. Select the status itself for its title, category, default duration, description bindings and saved references. All sections share one undo history for that status file.
+
+Review checks linked drafts together. For example, removing Periodic Damage can invalidate an unchanged Damage Over Time effect. Follow the review link to its status picker or restore the behavior. Circular references block preview and saving. If two open status files share an ID, each link selects its own file. Hover over the status heading in Execution to check its path, then fork or relink the conflicting definition.
+
+| Section | What to edit |
+| --- | --- |
+| Stacking | Choose the reapplication policy. Independent stacks expose a capacity and, for positive capacities, an overflow rule. Merge policies expose potency and duration caps. Changing policy keeps incompatible values visible until you clear them. Stances and empowerments require Refresh. |
+| Behaviors | Configure stun, potency-based blocking, the damage rate for Damage Over Time applications and the ordered list of periodic damage, regeneration and mitigation behaviors. Setting a rate alone does not create a tick. |
+| Stat modifiers | Choose the stat, operation and amount. Override sets a value once regardless of stack count. The preview and combat tooltip show its value and priority. Higher priority wins, with ties going to the last processed override. Flat adjustments from the original dictionary still apply alongside these entries. |
+| Attack bonus | Set the hit condition and bonus for direct Attack skills. Basic attacks do not qualify. A conditional bonus can use a hit formula. |
+| Empowerment | On an empowerment, set eligible actions, tag filters, uses and bonuses. Use **New status → Empowerment** to create this resource type. |
+| Presentation | Configure display options and combat events. **Edit status visual** and **Edit empowered visual** open the corresponding profile directly. **Mechanics** returns to this section. |
+| Reactions | Select a reaction to edit the event, payload roles, requirements and frequency. The selected hook and event filters determine which controls appear. Add payloads under the existing effects branch. |
+
+**Use scaling** starts from the fixed amount. For attack and empowerment bonuses, a fixed fraction of 0.2 becomes 20 percentage points. Stat modifiers keep their original units. **Use fixed** keeps the current base amount and detaches the parameter, including its scaling and formula. Undo restores the original parameter. Review any description bindings that pointed to it.
+
+When changing status fields, update [the section definitions and visibility rules](../addons/skill_workbench/status_forms.gd), field and option hints, validation links and the status coverage in [the skill editor tests](../tests/skill_editor_test.gd). Keep gameplay validation in the existing resource and workbench validators.
 
 Forks copy the latest open draft, including unsaved changes. A fork still gets its own ID and the skill's title. Other external resources remain linked.
 
@@ -60,7 +97,7 @@ This exercise is the first usability test. Without opening the Inspector, can an
 
 ## Workspace design and future extensions
 
-The remaining sections describe the design target. See the [readiness assessment](SKILL_WORKBENCH_ASSESSMENT.md) for background. Drag and drop, a rank scrubber, branching simulations and registration review remain proposals.
+The remaining sections describe the design target. See the [readiness assessment](SKILL_WORKBENCH_ASSESSMENT.md) for background. Drag and drop, a rank scrubber, branching simulations and skill registration review remain proposals.
 
 Use a main screen named **Skills** with resizable panes. In an embedded editor, opening a SkillDefinition from the FileSystem selects its document. Preserve the selected occurrence, scroll and expansion state per document. Keep the selected field visible while the preview updates.
 
