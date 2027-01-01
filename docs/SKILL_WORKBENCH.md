@@ -13,6 +13,10 @@ Open the project in Godot 4.8 and select **Skills** in the main workspace. The [
 
 New files are unregistered. Publishing remains a separate [content authoring](CONTENT_AUTHORING.md) step. Existing catalog references must validate, so a registered skill cannot switch to an unregistered status without a catalog change.
 
+Forks copy the latest open draft, including unsaved changes. A fork still gets its own ID and the skill's title. Other external resources remain linked.
+
+If removing or replacing a link leaves an edited status, visual or phase outside the skill, **Review & save** lists those files separately. **Save all listed files** writes the detached edits too. **Save linked only** keeps them pending in this session. You can then relink, review them again, or use **Discard** to abandon all remaining unsaved changes. Undoing the creation of an untouched draft leaves no extra file to save.
+
 ## Editing visuals
 
 Select a skill and click **Visuals**. Use **Mechanics** to return to the library. Both views use the same drafts, undo histories and save review. The selector above the tree includes the skill, status documents opened or created in Mechanics, and empowered visuals when available.

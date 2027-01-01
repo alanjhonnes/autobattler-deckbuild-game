@@ -29,17 +29,33 @@ func open_file(path: String, catalog: ContentCatalog) -> void:
 		var data := ResourceLoader.load(candidate, "", ResourceLoader.CACHE_MODE_IGNORE) as SkillRule
 		if data and data.skill and data.skill.resource_path == path: rule = Document.new(data)
 
-func documents() -> Array[Document]:
+func documents(include_detached := false) -> Array[Document]:
 	var docs: Array[Document] = [skill]
 	if rule: docs.append(rule)
-	# Undoing a fork also removes that file from the save set.
+	if include_detached:
+		for doc: Document in statuses + visuals.values():
+			if doc.has_pending_edits(): docs.append(doc)
 	if not statuses.is_empty(): _collect_statuses(docs)
 	if visuals:
 		for doc in docs.duplicate():
-			if doc == rule: continue
+			if doc != skill and not doc.draft is StatusDefinition: continue
 			_collect_visual(doc.draft.visual, docs)
 			if doc.draft is EmpowermentDefinition: _collect_visual(doc.draft.empowered_visual, docs)
 	return docs
+
+func detached_edits() -> Array[Document]:
+	var linked := documents()
+	var result: Array[Document] = []
+	for doc in documents(true):
+		if doc not in linked and doc.dirty(): result.append(doc)
+	return result
+
+func resolve(source: Resource) -> Resource:
+	if not source or not Graph.external(source): return source
+	if visuals.has(source.resource_path): return visuals[source.resource_path].draft
+	for doc in statuses:
+		if doc.path == source.resource_path: return doc.draft
+	return source
 
 func _collect_visual(style: SkillVisual, docs: Array[Document], seen := {}) -> void:
 	if not style: return
@@ -69,6 +85,11 @@ func _collect_statuses(docs: Array[Document]) -> void:
 	var linked := {}
 	for doc in statuses: linked[doc.path] = doc
 	var effects: Array[SkillEffect] = skill.draft.all_effects()
+	# Detached status drafts may themselves depend on newly created files.
+	for doc in docs:
+		if doc.draft is StatusDefinition:
+			for reaction in doc.draft.reactions:
+				if reaction: effects.append_array(SkillDefinition.collect_effects(reaction.effects))
 	for effect in effects:
 		if not effect is ApplyStatusEffect or not effect.status: continue
 		var doc: Document = linked.get(effect.status.resource_path)
@@ -95,12 +116,12 @@ func snapshot(path: String) -> String:
 	return ""
 
 func dirty() -> bool:
-	for doc in documents():
+	for doc in documents(true):
 		if doc.dirty(): return true
 	return false
 
-func save() -> PackedStringArray:
-	return Store.save(documents(), CATALOG)
+func save(include_detached := false) -> PackedStringArray:
+	return Store.save(documents(include_detached), CATALOG)
 
 static func valid_id(id: String) -> bool:
 	return id.is_valid_ascii_identifier() and id == id.to_lower() and not id.begins_with("_")
@@ -173,7 +194,7 @@ func _start(draft: SkillDefinition) -> void:
 		draft.effects.append(DamageEffect.new())
 
 func status_draft(source: StatusDefinition, id: String) -> Document:
-	var doc := Document.new(source, folder + "statuses/" + id + ".tres")
+	var doc := Document.new(resolve(source), folder + "statuses/" + id + ".tres")
 	doc.draft.id = id
 	doc.draft.title = skill.draft.title
 	statuses.append(doc)

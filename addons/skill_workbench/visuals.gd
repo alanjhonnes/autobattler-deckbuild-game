@@ -202,8 +202,7 @@ func _back() -> void:
 	refresh.emit()
 
 func _resolve(data: Resource) -> Resource:
-	if data and session.visuals.has(data.resource_path): return session.visuals[data.resource_path].draft
-	return data
+	return session.resolve(data)
 
 func _document(data: Resource, parent: Doc) -> Doc:
 	if data and Graph.external(data): return session.visuals.get(data.resource_path)
@@ -232,6 +231,7 @@ func _inspect(keep_scroll: bool) -> void:
 		form.heading("Event cues" if index < 0 else "Cue %d" % (index+1))
 		_locked(style,profile_doc)
 		var cues := form as CueFields
+		cues.session = session
 		cues.choose.connect(_cue_selected)
 		cues.inspect_response.connect(_inspect_response)
 		cues.sample_case.connect(func(i): preview.variant = i; refresh.emit())

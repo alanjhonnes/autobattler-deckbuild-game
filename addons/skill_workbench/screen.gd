@@ -268,8 +268,12 @@ func _branch(parent: TreeItem, path: String, doc: Doc, node: Resource, label: St
 		var children: Array = value if slot.many else [value]
 		for i in children.size():
 			var child: Resource = children[i]
-			if not child: continue
 			var suffix := "[%d]" % i if slot.many else ".value"
+			if not child:
+				if slot.many:
+					var missing := _item(group,sub+suffix,"%d   Missing entry" % (i+1),{"doc":doc,"owner":node,"slot":slot,"index":i,"missing":true})
+					missing.set_custom_color(0,Color("ffbf83"))
+				continue
 			var text := ("%d   " % (i+1) if slot.many else "") + _name_of(child)
 			if child is ApplyStatusEffect and child.status: text += "  •  " + child.status.title
 			_branch(group, sub + suffix, doc, child, text, {"owner":node, "slot":slot, "index":i if slot.many else -1})
@@ -319,6 +323,9 @@ func _inspect(keep_scroll: bool) -> void:
 			for slot: Slots in Slots.for_owner(entry.node):
 				Fields.button(actions, "+ " + slot.label, _select_path.bind(chosen + "." + slot.field))
 	elif entry.has("slot"):
+		if entry.has("missing"):
+			Fields.button(actions,"Remove",_remove.bind(entry))
+			form.note("Choose a replacement for this position or remove the missing entry.")
 		_palette(entry)
 	else:
 		Fields.button(form, "+ Create AI rule", func(): session.add_rule(); _schedule())
@@ -339,7 +346,7 @@ func _palette(entry: Dictionary) -> void:
 	if entry.owner is SkillDefinition:
 		for kind in Types.selected(entry.owner.type_flags):
 			if kind in [&"stance", &"curse", &"buff", &"sigil", &"enhancement", &"imbuement", &"enchantment", &"flash_enchantment"]:
-				Fields.button(form, "+ New " + String(kind).capitalize() + " status", _starter_status.bind(kind))
+				Fields.button(form, "+ New " + String(kind).capitalize() + " status", _starter_status.bind(kind,entry.get("index",-1)))
 	var scripts := []
 	match slot.field:
 		&"reactions": scripts.append(TriggeredReaction)
@@ -368,14 +375,15 @@ func _scripts(folder: String, base: Script) -> Array:
 	available[folder] = scripts
 	return scripts
 
-func _starter_status(kind: StringName) -> void:
+func _starter_status(kind: StringName, missing := -1) -> void:
 	var draft: SkillDefinition = session.skill.draft
 	var preset := Session.new()
 	var id := _next_status_id()
 	preset.folder = session.folder
 	preset.create(id, draft.title, Types.bit(kind))
 	var application: ApplyStatusEffect = preset.skill.draft.effects[0]
-	if session.skill.insert(draft, &"effects", application):
+	var inserted := session.skill.fill_missing(draft,&"effects",missing,application) if missing >= 0 else session.skill.insert(draft,&"effects",application)
+	if inserted:
 		session.statuses.append(preset.statuses[0])
 		chosen = "Status " + id
 		_schedule()
@@ -403,9 +411,11 @@ func _insert(entry: Dictionary, factory: Callable) -> void:
 	var child: Resource = factory.call()
 	if child is TriggeredReaction:
 		var number := 1
-		while entry.owner.reactions.any(func(r): return r.key == StringName("trigger_%d" % number)): number += 1
+		while entry.owner.reactions.any(func(r): return r and r.key == StringName("trigger_%d" % number)): number += 1
 		child.key = StringName("trigger_%d" % number)
-	if current_doc.insert(entry.owner, entry.slot.field, child):
+	if entry.has("missing"):
+		if current_doc.fill_missing(entry.owner,entry.slot.field,entry.index,child): _schedule()
+	elif current_doc.insert(entry.owner, entry.slot.field, child):
 		chosen += "[%d]" % (entry.owner.get(entry.slot.field).size()-1) if entry.slot.many else ".value"
 		_schedule()
 
@@ -431,7 +441,7 @@ func _move(entry: Dictionary, delta: int) -> void:
 		_schedule()
 
 func _copy(entry: Dictionary) -> void:
-	var copy: Resource = entry.node.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+	var copy := current_doc.copy_branch(entry.node)
 	if current_doc.insert(entry.owner, entry.slot.field, copy, entry.index+1): _schedule()
 
 func _history(forward: bool) -> void:
@@ -560,9 +570,18 @@ func _new_dialog(copy: bool) -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Duplicate skill" if copy else "New skill"
 	dialog.ok_button_text = "Create draft"
+	# Wrapped hints can report a very tall minimum before the first layout.
+	# Bound the form to the viewport and keep the dialog footer outside it.
+	var viewport_size := get_viewport_rect().size
+	var content := ScrollContainer.new()
+	content.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.follow_focus = true
+	content.custom_minimum_size = Vector2(420,220) * scale_factor
+	content.custom_minimum_size = content.custom_minimum_size.min(viewport_size * Vector2(.85,.55))
+	dialog.add_child(content)
 	var body := VBoxContainer.new()
-	body.custom_minimum_size.x = 400 * scale_factor
-	dialog.add_child(body)
+	body.size_flags_horizontal = SIZE_EXPAND_FILL
+	content.add_child(body)
 	var name_field := LineEdit.new()
 	name_field.placeholder_text = "Skill title"
 	if copy: name_field.text = session.skill.draft.title + " Copy"
@@ -582,12 +601,15 @@ func _new_dialog(copy: bool) -> void:
 	body.add_child(hint)
 	var error := Label.new()
 	error.modulate = Color("ffbf83")
+	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(error)
 	dialog.dialog_hide_on_ok = false
 	dialog.confirmed.connect(func():
 		var mask := 1 << (picker.selected-1) if picker.selected else 0
 		var reason := start_draft(id.text, name_field.text.strip_edges(), mask, copy)
-		if reason: error.text = reason
+		if reason:
+			error.text = reason
+			content.ensure_control_visible.call_deferred(error)
 		else: dialog.queue_free()
 	)
 	dialog.canceled.connect(dialog.queue_free)
@@ -620,10 +642,37 @@ func _save_dialog() -> void:
 			_message("Resolve the listed problems before saving.")
 			return
 		if doc.dirty(): paths.append(doc.path)
-	_confirm("Review files", "\n".join(paths) + "\n\nCatalog registration and starting availability stay unchanged.", _save.bind(paths), "Save files")
+	var detached := session.detached_edits()
+	if not detached:
+		_confirm("Review files", "\n".join(paths) + "\n\nCatalog registration and starting availability stay unchanged.", _save.bind(paths), "Save files")
+		return
+	var extra := PackedStringArray()
+	var problems := PackedStringArray()
+	for doc in detached:
+		extra.append(doc.path)
+		for issue in doc.problems(): problems.append(doc.path.get_file() + "  " + issue.message)
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Review detached edits"
+	dialog.dialog_text = ("Linked changes\n" + "\n".join(paths) + "\n\n" if paths else "")
+	dialog.dialog_text += "No longer linked to this skill\n" + "\n".join(extra)
+	dialog.dialog_text += "\n\nSaving these files affects other users. Cancel to undo or relink."
+	if problems:
+		dialog.dialog_text += "\n\nResolve before saving all\n" + "\n".join(problems)
+		dialog.get_ok_button().disabled = true
+	dialog.ok_button_text = "Save all listed files"
+	dialog.confirmed.connect(_save.bind(paths + extra,true))
+	if paths:
+		var linked := dialog.add_button("Save linked only")
+		linked.tooltip_text = "Keep detached changes pending in this session."
+		linked.pressed.connect(_save.bind(paths,false))
+		linked.pressed.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
 
-func _save(paths: PackedStringArray) -> void:
-	var errors := session.save()
+func _save(paths: PackedStringArray, include_detached := false) -> void:
+	var errors := session.save(include_detached)
 	if errors:
 		_message(errors[0])
 		summary.clear()
@@ -632,4 +681,6 @@ func _save(paths: PackedStringArray) -> void:
 	saved.emit(paths)
 	_index()
 	_render()
-	_message("Saved " + ", ".join(paths))
+	if session.dirty():
+		_message("Linked files saved. Detached edits remain unsaved. Review & save again or Discard to drop them.")
+	else: _message("Saved " + ", ".join(paths))

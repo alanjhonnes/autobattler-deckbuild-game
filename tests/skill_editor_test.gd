@@ -28,6 +28,25 @@ func run(t, exercise_controls := true) -> bool:
 	t.check(not shared.dirty(), "Opening a linked file does not dirty a skill")
 	linked.edit(linked.draft, &"duration", poison.duration + 3.0)
 	t.check(shared.preview_skill().effects[0].on_hit[0].status.duration == poison.duration + 3.0 and not shared.skill.dirty(), "Preview linked draft without changing skill")
+	var fork := shared.status_draft(poison,"review_copy")
+	t.check(fork.draft.duration == linked.draft.duration and fork.draft != linked.draft,"Fork from open status edits")
+	var application: ApplyStatusEffect = shared.skill.draft.effects[0].on_hit[0]
+	shared.skill.edit(application,&"status",fork.draft)
+	t.check(shared.detached_edits() == [linked] and linked not in shared.documents(),"Detached edit listed separately")
+	shared.skill.undo()
+	t.check(shared.detached_edits().is_empty(),"Undo reconnects original and excludes untouched fork")
+	var branch := Session.weapon_hit()
+	branch.key = &"branch"
+	branch.hit.key = &"impact"
+	var payload := HealEffect.new()
+	payload.key = &"impact_2"
+	branch.on_hit = [payload,payload]
+	var sample := SkillDefinition.new()
+	sample.effects = [branch]
+	var document := Session.Document.new(sample)
+	var clone := document.copy_branch(document.draft.effects[0]) as HitEffect
+	t.check(clone.key == &"branch_2" and clone.hit.key == &"impact_3" and clone.on_hit[0].key == &"impact_2_2","Nested copy avoids reserved suffixes")
+	t.check(clone.on_hit[0] == clone.on_hit[1] and clone.hit != document.draft.effects[0].hit,"Copy preserves internal aliases")
 	_convert(t)
 	_round_trip(t)
 	if exercise_controls: _screen(t)
@@ -72,6 +91,16 @@ func _round_trip(t) -> void:
 		reopened.open_file(session.skill.path, Catalog)
 		t.check(reopened.skill.draft.effects[0].status.reactions[0].every == 3, "Reaction survived reload")
 		t.check(reopened.rule != null and reopened.rule.draft.skill.resource_path == session.skill.path, "Unregistered AI companion")
+		reopened.statuses.append(Session.Document.open(status.path))
+		var edited := reopened.statuses[0]
+		edited.edit(edited.draft,&"duration",17.0)
+		var effects: Array[SkillEffect] = [DamageEffect.new()]
+		reopened.skill.edit(reopened.skill.draft,&"type_flags",0)
+		reopened.skill.edit(reopened.skill.draft,&"effects",effects)
+		var original := FileAccess.get_sha256(status.path)
+		t.check(reopened.save().is_empty() and not reopened.skill.dirty() and reopened.dirty(),"Linked-only save retains detached edits")
+		t.check(FileAccess.get_sha256(status.path) == original and reopened.detached_edits() == [edited],"No detached write without explicit inclusion")
+		t.check(reopened.save(true).is_empty() and not reopened.dirty() and Session.Document.open(status.path).draft.duration == 17.0,"Save detached edits explicitly")
 		for doc in session.documents(): DirAccess.remove_absolute(doc.path)
 		for dir in ["skills","statuses","ai"]: DirAccess.remove_absolute(folder + dir)
 		DirAccess.remove_absolute(folder)
@@ -87,6 +116,12 @@ func _screen(t) -> void:
 	if not screen.session:
 		screen.free()
 		return
+	for copy in [false,true]:
+		screen._new_dialog(copy)
+		var dialog := screen.get_child(-1) as ConfirmationDialog
+		t.check(dialog.size.y <= screen.get_viewport_rect().size.y and dialog.size.y <= 400, "Wrapped hints keep creation dialog compact")
+		t.check(dialog.get_ok_button().text == "Create draft" and dialog.get_cancel_button().visible, "Creation actions available")
+		dialog.free()
 	t.check(screen.list.item_count >= Catalog.skills.size(), "All skills visible without search")
 	screen._filter("poison")
 	t.check(screen.list.item_count > 0 and screen.list.item_count < screen.library.size(), "Relationship search")
@@ -134,4 +169,29 @@ func _screen(t) -> void:
 	t.check(screen.session.documents().size() == 4, "A type-guided addition creates an independent status")
 	screen.session.skill.undo()
 	t.check(screen.session.documents().size() == 3, "Undo removes unused sidecar from save set")
+	screen._render()
+	screen._select_path("Status demo_weapon.reactions[0]")
+	screen._copy(screen.records[screen.chosen])
+	t.check(status.reactions.size() == 2 and status.reactions[1].key != status.reactions[0].key,"Copied reactions have independent keys")
+	screen._load("res://content/skills/charged_attack.tres")
+	screen._select_path("Skill.effects[0]")
+	screen._copy(screen.records[screen.chosen])
+	var doc := screen.session.skill
+	var parts: Array = doc.draft.effects
+	t.check(parts[0].key == &"impact" and parts[1].key == &"impact_2" and not doc.problems(),"Charged Attack copy validates")
+	t.check(doc.undo() and doc.draft.effects.size() == 1 and doc.redo() and doc.draft.effects[1].key == &"impact_2","Copy undo and redo")
+	var broken := parts.duplicate()
+	broken.insert(1,null)
+	doc.edit(doc.draft,&"effects",broken)
+	screen._render()
+	screen._select_path("Skill.effects[1]")
+	t.check(screen.records[screen.chosen].missing and not doc.problems().is_empty(),"Missing row can be selected")
+	screen._insert(screen.records[screen.chosen],HealEffect.new)
+	screen._render()
+	t.check(doc.draft.effects.size() == 3 and doc.draft.effects[1] is HealEffect and doc.draft.effects[2] == parts[1] and not doc.problems(),"Replace in place")
+	screen._history(false)
+	screen._render()
+	screen._remove(screen.records[screen.chosen])
+	screen._render()
+	t.check(doc.draft.effects == parts and doc.undo() and doc.draft.effects[1] == null and doc.redo() and doc.draft.effects == parts,"Remove missing entry and restore with undo")
 	screen.free()

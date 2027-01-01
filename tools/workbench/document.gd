@@ -37,6 +37,10 @@ static func open(file: String):
 func dirty() -> bool:
 	return _cursor != _saved
 
+func has_pending_edits() -> bool:
+	# A fresh, untouched sidecar disappears when its creation is undone.
+	return dirty() and (_disk_hash != "" or _cursor > 0)
+
 func conflicts() -> bool:
 	if not FileAccess.file_exists(path): return _disk_hash != ""
 	return _disk_hash == "" or _disk_hash != FileAccess.get_sha256(path)
@@ -60,6 +64,39 @@ func insert(owner: Resource, field: StringName, child: Resource, index := -1) ->
 		items.insert(items.size() if index == -1 else index, child)
 		return edit(owner, field, items)
 	return false
+
+func fill_missing(owner: Resource, field: StringName, index: int, child: Resource) -> bool:
+	for slot: Slots in Slots.for_owner(owner):
+		if slot.field != field or not slot.many or not slot.accepts(owner,child): continue
+		var items: Array = owner.get(field).duplicate()
+		if index < 0 or index >= items.size() or items[index] != null: return false
+		items[index] = child
+		return edit(owner,field,items)
+	return false
+
+func copy_branch(source: Resource) -> Resource:
+	var copy := source.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)
+	if not (copy is SkillEffect or copy is TriggeredReaction): return copy
+	var used := {}
+	_collect_keys(draft,used,{})
+	# Walk each detached object once. External dependencies stay linked.
+	for node in Graph.owned(copy):
+		if not (node is SkillEffect or node is TriggeredReaction): continue
+		if not node.key: continue
+		var base := String(node.key)
+		var suffix := 2
+		while used.has(node.key):
+			node.key = StringName("%s_%d" % [base,suffix])
+			suffix += 1
+		used[node.key] = true
+	return copy
+
+static func _collect_keys(node: Resource, used: Dictionary, seen: Dictionary) -> void:
+	if not node or seen.has(node): return
+	seen[node] = true
+	if node is SkillEffect or node is TriggeredReaction: used[node.key] = true
+	for slot: Slots in Slots.for_owner(node):
+		for child in Graph.children(node.get(slot.field)): _collect_keys(child,used,seen)
 
 func edit(owner: Resource, field: StringName, value: Variant) -> bool:
 	return apply_changes(String(field), [[owner, field, value]])

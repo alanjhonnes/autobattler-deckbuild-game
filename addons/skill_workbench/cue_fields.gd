@@ -6,6 +6,7 @@ const Probe = preload("event_preview.gd")
 signal choose(index: int)
 signal inspect_response
 signal sample_case(variant: int)
+var session: Session
 var profile: SkillVisual
 var selected := -1
 
@@ -108,7 +109,8 @@ func _visual(cue: Cue) -> void:
 	if Graph.external(cue.visual):
 		note(cue.visual.resource_path)
 		button(self,"Copy response locally",func():
-			if doc.make_unique(cue,&"visual"): refresh.emit()
+			var source := session.resolve(cue.visual)
+			if doc.edit(cue,&"visual",source.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)): refresh.emit()
 		)
 	else:
 		var shade := row("Impact tint")

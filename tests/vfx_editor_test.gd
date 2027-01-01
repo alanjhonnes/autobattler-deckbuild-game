@@ -71,6 +71,7 @@ func _shared(t) -> void:
 	DirAccess.remove_absolute(path)
 	session.skill.edit(session.skill.draft,&"visual",SkillVisual.new())
 	t.check(linked not in session.documents(),"Dropped links leave the save set")
+	t.check(session.detached_edits() == [linked] and session.resolve(Fireball.visual.impact) == linked.draft,"Detached phase stays available for review and copy")
 	session.skill.undo()
 	t.check(linked in session.documents() and linked.undo() and not session.dirty(),"Undo restores linked document with its own history")
 	var empty: Array[VisualComponent] = []
@@ -108,8 +109,16 @@ func _screen(t) -> void:
 	var impact := ui.tree.get_root().get_child(3)
 	impact.get_child(2).select(0)
 	t.check(ui.focus == Phase.CONTACT and ui.index == 2 and not ui.form.current,"Shared component starts read-only")
+	var linked := screen.session.open_visual(Fireball.visual.impact)
+	linked.edit(linked.draft,&"seconds",.8)
+	screen._render()
 	ui._local()
 	screen._render()
+	t.check(ui.phase.seconds == .8 and screen.session.detached_edits() == [linked],"Local copy includes unsaved shared phase timing")
+	screen._save_dialog()
+	var review := screen.get_child(-1) as ConfirmationDialog
+	t.check(review and review.dialog_text.contains(linked.path) and review.dialog_text.contains(screen.session.skill.path),"Review names linked and detached files")
+	if review: review.free()
 	var phase := ui.phase
 	t.check(phase != Fireball.visual.impact and ui.style.projectile == Fireball.visual.projectile and ui.form.current == phase.components[2],"Localize just the selected phase")
 	preview._pause(true)
