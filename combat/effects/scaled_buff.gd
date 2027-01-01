@@ -1,3 +1,4 @@
+@tool
 extends ApplyStatusEffect
 
 @export var percent := false

@@ -1,3 +1,4 @@
+@tool
 @abstract
 class_name VisualComponent
 extends Resource

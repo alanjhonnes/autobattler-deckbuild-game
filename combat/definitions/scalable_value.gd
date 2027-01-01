@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 ## Owner-supplied metadata for preparation, validation and build previews.

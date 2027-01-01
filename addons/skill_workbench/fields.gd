@@ -1,0 +1,325 @@
+@tool
+extends VBoxContainer
+
+const Session = preload("session.gd")
+const Document = Session.Document
+const Slots = Document.Slots
+const Graph = Session.Graph
+const Types = Session.Types
+var FACTORIES := {
+	"targeting": TargetSelector, "activation_requirement": CombatCondition, "condition": CombatCondition,
+	"attack_condition": CombatCondition, "bonus_condition": CombatCondition, "any_match": CombatCondition,
+	"any_equipped": EquippedSkillCondition, "scaling": AttributeScaling, "formula": EffectFormula,
+	"query": StatusQuery, "value": CombatValue
+}
+var ARRAYS := {
+	"terms": FormulaTerm, "children": CombatCondition, "stat_modifiers": StatusDefinition.Modifier,
+	"bonuses": EmpowermentModifier
+}
+signal refresh
+signal edit_status(application: ApplyStatusEffect)
+signal fork_status(application: ApplyStatusEffect)
+signal review_types(mask: int)
+signal notice(message: String)
+var doc: Document
+var assets: Dictionary
+var expanded := {}
+var current: Resource
+var scale_factor := 1.0
+
+func heading(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", Color("7ad6ce"))
+	add_child(label)
+
+func note(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.modulate.a = 0.84
+	add_child(label)
+
+func row(title := "") -> HBoxContainer:
+	var box := HBoxContainer.new()
+	add_child(box)
+	if title:
+		var label := Label.new()
+		label.text = title
+		label.custom_minimum_size.x = 126 * scale_factor
+		label.tooltip_text = title
+		box.add_child(label)
+	return box
+
+static func button(parent: Control, title: String, callback: Callable) -> Button:
+	var item := Button.new()
+	item.text = title
+	item.pressed.connect(callback)
+	parent.add_child(item)
+	return item
+
+static func picker(parent: Control, names: Array, selected: int, callback: Callable) -> OptionButton:
+	var options := OptionButton.new()
+	options.fit_to_longest_item = false
+	options.size_flags_horizontal = SIZE_EXPAND_FILL
+	options.custom_minimum_size.x = 92
+	for title in names: options.add_item(title)
+	options.select(selected)
+	options.item_selected.connect(callback)
+	parent.add_child(options)
+	return options
+
+func _write(owner: Resource, field: StringName, value: Variant) -> void:
+	if not doc.edit(owner, field, value) and owner.get(field) != value:
+		notice.emit("Could not edit " + String(field).capitalize() + ". Check the value or shared reference.")
+	refresh.emit()
+
+func _text(box: Control, value: Variant, callback: Callable) -> void:
+	var input := LineEdit.new()
+	input.text = str(value)
+	input.size_flags_horizontal = SIZE_EXPAND_FILL
+	input.text_submitted.connect(func(_s): input.release_focus())
+	input.focus_exited.connect(func():
+		if not input.is_inside_tree() or input.text == str(value): return
+		if typeof(value) in [TYPE_FLOAT, TYPE_INT] and not input.text.is_valid_float():
+			input.text = str(value)
+			notice.emit("Enter a number.")
+			return
+		callback.call(type_convert(input.text, typeof(value)))
+	)
+	box.add_child(input)
+
+func _toggle(key: String) -> void:
+	expanded[key] = not expanded.get(key, false)
+	refresh.emit()
+
+func show_node(document: Document, node: Resource, references: Dictionary) -> void:
+	doc = document
+	current = node
+	assets = references
+	if node is SkillDefinition:
+		_types(node)
+		heading("Activation")
+		if node.targeting: _properties(node.targeting, "targeting")
+	elif node is HitEffect:
+		note("On hit requires a surviving target. Caster recovery requires HP damage and still runs on a killing blow.")
+	elif node is TriggeredReaction:
+		note("The owner holds the status. Source and recipient choose who performs and receives the payload.")
+	elif node is ApplyStatusEffect:
+		note("Edit this application here. Duration −1 inherits the status duration. An empty type override clears inherited types.")
+	elif node is SkillRule:
+		note("Conditions gate automatic use. Rankings break ties in order. Manual activation follows the skill's own requirements.")
+	_properties(node, str(node.get_instance_id()))
+
+func _types(skill: SkillDefinition) -> void:
+	heading("Skill types")
+	var chips := HFlowContainer.new()
+	add_child(chips)
+	for kind in Types.IDS:
+		var bit := Types.bit(kind)
+		var item := button(chips, String(kind).capitalize(), review_types.emit.bind(skill.type_flags ^ bit))
+		item.toggle_mode = true
+		item.button_pressed = bool(skill.type_flags & bit)
+		if item.button_pressed: item.modulate = Color("76d7c8")
+		item.toggled.connect(func(_on): item.set_pressed_no_signal(bool(skill.type_flags & bit)))
+		item.tooltip_text = Session.hint(kind)
+	var inherited := Types.labels(skill.type_flags, true)
+	if inherited: note("Inherited   " + inherited)
+	for kind in Types.selected(skill.type_flags): note(Session.hint(kind))
+	if not skill.type_flags: note(Session.hint(&""))
+
+func _properties(node: Resource, path: String) -> void:
+	var skip := [&"type_flags", &"skill"]
+	if node is SkillDefinition and node.targeting: skip.append(&"targeting")
+	for slot in Slots.for_owner(node): skip.append(slot.field)
+	for info in node.get_property_list():
+		var field := StringName(info.name)
+		if not (info.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and info.usage & PROPERTY_USAGE_STORAGE): continue
+		if field in skip: continue
+		if node is StatusDefinition and field == &"description" and node.description_values: continue
+		if node is SkillDefinition:
+			if field == &"weapon_speed" and node.timing != Session.Timing.WEAPON: continue
+			if field == &"cast_time_parameter" and node.timing != Session.Timing.CAST and node.cast_time_parameter and not node.cast_time_parameter.formula: continue
+			if field == &"id":
+				note("ID   " + String(node.id))
+				continue
+			if field == &"energy_cost_parameter" and node.type_flags & Types.bit(&"signet"):
+				note("Signet costs must be zero, with no formulas.")
+		if node is StatusDefinition and field == &"id":
+			note("Status ID   " + String(node.id))
+			continue
+		if node is ApplyStatusEffect and field == &"status_types" and not node.override_types: continue
+		var value: Variant = node.get(field)
+		var key := path + "." + field
+		var title := String(field).trim_suffix("_parameter").capitalize()
+		if field in [&"cooldown_parameter", &"cast_time_parameter", &"duration_parameter", &"duration", &"cooldown", &"aftercast"]: title += " (s)"
+		if node is HealEffect and field == &"amount_parameter" and node.basis == HealEffect.HealBasis.HIT_DAMAGE_PERCENT: title = "Damage healed (%)"
+		if node is DamageEffect and field == &"amount_parameter" and node.weapon_mode: title = "Weapon damage (%)"
+		if node is DamageOverTimeEffect and field == &"potency_parameter" and node.status and node.status.damage_per_second:
+			note("Rate   %s/s per stack from %s" % [node.status.damage_per_second, node.status.title])
+			if value and not value.base and not value.formula and not value.scaling: continue
+		if value is ScalableParameter:
+			var box := row(title)
+			_text(box, value.base, func(v): _write(value, &"base", v))
+			button(box, "Scaling •" if value.scaling or value.formula else "Scaling", _toggle.bind(key))
+			if expanded.get(key, false):
+				heading(title + "  /  Scaling and formula")
+				_object(value, &"scaling", "Attribute", key + ".scaling", value.scaling)
+				_object(value, &"formula", "Formula", key + ".formula", value.formula)
+		elif info.type == TYPE_OBJECT:
+			_object(node, field, title, key, value)
+		elif value is Array:
+			_array(node, field, title, key, value)
+		elif value is Dictionary:
+			_dictionary(node, field, title, value)
+		else:
+			_scalar(node, field, title, value, info)
+
+func _scalar(node: Resource, field: StringName, title: String, value: Variant, info: Dictionary) -> void:
+	var box := row(title)
+	if value is bool:
+		var check := CheckBox.new()
+		check.button_pressed = value
+		check.toggled.connect(func(v): _write(node, field, v))
+		box.add_child(check)
+	elif info.hint == PROPERTY_HINT_ENUM:
+		var names := []
+		var values := []
+		for entry in info.hint_string.split(","):
+			names.append(entry.get_slice(":", 0).capitalize())
+			values.append(int(entry.get_slice(":", 1)) if ":" in entry else values.size())
+		picker(box, names, values.find(value), func(i): _write(node, field, values[i]))
+	elif info.hint == PROPERTY_HINT_FLAGS:
+		var flags := HFlowContainer.new()
+		flags.size_flags_horizontal = SIZE_EXPAND_FILL
+		box.add_child(flags)
+		var index := 0
+		for option in info.hint_string.split(","):
+			var bit := 1 << index
+			var toggle := button(flags, option, _write.bind(node, field, value ^ bit))
+			toggle.toggle_mode = true
+			toggle.button_pressed = bool(value & bit)
+			index += 1
+	elif value is Color:
+		var color := ColorPickerButton.new()
+		color.custom_minimum_size.x = 90
+		color.color = value
+		color.popup_closed.connect(func(): _write(node, field, color.color))
+		box.add_child(color)
+	else:
+		_text(box, value, func(v): _write(node, field, v))
+
+func _object(node: Resource, field: StringName, title: String, key: String, value: Resource) -> void:
+	var box := row(title)
+	var kind := ""
+	if field == &"visual" or field == &"empowered_visual": kind = "visuals"
+	elif field == &"profession": kind = "professions"
+	elif field == &"weapon": kind = "weapons"
+	elif field in [&"status", &"ailment", &"bonus_status"] or value is StatusDefinition: kind = "statuses"
+	if kind:
+		var choices := [null]
+		var labels := ["None"]
+		if value:
+			choices.append(value)
+			labels.append(_asset_name(value))
+		for asset in assets[kind]:
+			if value and asset.resource_path == value.resource_path: continue
+			choices.append(asset)
+			labels.append(_asset_name(asset))
+		picker(box, labels, 1 if value else 0, func(i): _write(node, field, choices[i]))
+		if node is ApplyStatusEffect and field == &"status":
+			button(box, "Fork" if value else "New", fork_status.emit.bind(node))
+			if value and Graph.external(value): button(box, "Edit", edit_status.emit.bind(node))
+			if value: note("Linked   %s   •   %s s   •   %s" % [value.title, value.duration, StatusDefinition.Category.keys()[value.category].capitalize()])
+		return
+	if value:
+		if Graph.external(value):
+			button(box, "Make local", func(): doc.make_unique(node, field); refresh.emit())
+		else:
+			button(box, "Close" if expanded.get(key, false) else "Edit", _toggle.bind(key))
+		button(box, "Remove", _write.bind(node, field, null))
+		if expanded.get(key, false) and not Graph.external(value):
+			heading(title)
+			_properties(value, key)
+	elif field in FACTORIES or String(field).ends_with("_parameter"):
+		button(box, "+ Add", func():
+			expanded[key] = true
+			_write(node, field, FACTORIES.get(field, ScalableParameter).new())
+		)
+	else:
+		note("No linked resource")
+
+func _asset_name(asset: Resource) -> String:
+	if asset is SkillVisual: return asset.resource_path.get_file().get_basename().capitalize() if asset.resource_path else "Local visual"
+	return asset.title
+
+func _array(node: Resource, field: StringName, title: String, key: String, values: Array) -> void:
+	if field == &"description_values":
+		if values: note("Description uses %d linked values." % values.size())
+		return
+	if values.get_typed_builtin() == TYPE_STRING_NAME:
+		_text(row(title), ", ".join(values), func(text):
+			var tags: Array[StringName] = []
+			for tag in text.split(",", false):
+				if tag.strip_edges(): tags.append(StringName(tag.strip_edges()))
+			_write(node, field, tags)
+		)
+		return
+	var box := row(title)
+	if node is TriggeredReaction and field == &"conditions":
+		var labels := ["+ Event filter"]
+		for entry in TriggeredReaction.Condition.keys(): labels.append(entry.capitalize())
+		picker(box, labels, 0, func(i):
+			if i > 0 and not values.has(i-1): _append(node, field, values, i-1)
+		)
+	elif field in ARRAYS:
+		button(box, "+ Add", func(): _append(node, field, values, ARRAYS[field].new()))
+	elif field == &"behaviors":
+		picker(box, ["+ Behavior", "Periodic damage", "Mitigation", "Regeneration"], 0, func(i):
+			if i: _append(node, field, values, [null, PeriodicDamageBehavior, MitigationBehavior, preload("res://combat/effects/regeneration_behavior.gd")][i].new())
+		)
+	else:
+		note("Preserved • " + str(values.size()) + " entries")
+		return
+	for i in values.size():
+		var item: Variant = values[i]
+		var line := row()
+		var sub := key + str(i)
+		if item is Resource:
+			button(line, "%s %d" % [title, i + 1], _toggle.bind(sub))
+		else:
+			var label := Label.new()
+			label.text = TriggeredReaction.Condition.keys()[item].capitalize()
+			line.add_child(label)
+		button(line, "Remove", func():
+			var copy := values.duplicate()
+			copy.remove_at(i)
+			_write(node, field, copy)
+		)
+		if item is Resource and expanded.get(sub, false): _properties(item, sub)
+
+func _append(node: Resource, field: StringName, values: Array, item: Variant) -> void:
+	var copy := values.duplicate()
+	copy.append(item)
+	_write(node, field, copy)
+
+func _dictionary(node: Resource, field: StringName, title: String, values: Dictionary) -> void:
+	var options := []
+	if field == &"weights": options = assets.attributes
+	elif field == &"modifiers": options = CombatStat.Type.keys()
+	else: return
+	picker(row(title), ["+ Add"] + options, 0, func(i):
+		if not i: return
+		var key: Variant = StringName(options[i-1]) if field == &"weights" else i-1
+		if not values.has(key): _set_entry(node, field, values, key, 1.0)
+	)
+	for key in values:
+		var box := row(String(key) if field == &"weights" else options[key].capitalize())
+		_text(box, values[key], func(v): _set_entry(node, field, values, key, v))
+		button(box, "Remove", _set_entry.bind(node, field, values, key, null))
+
+func _set_entry(node: Resource, field: StringName, values: Dictionary, key: Variant, amount: Variant) -> void:
+	var copy := values.duplicate()
+	if amount == null: copy.erase(key)
+	else: copy[key] = amount
+	_write(node, field, copy)

@@ -1,3 +1,4 @@
+@tool
 @abstract
 extends VisualComponent
 

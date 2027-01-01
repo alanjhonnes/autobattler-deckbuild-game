@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/impact_shape.gd"
 
 enum Shape { BLOOM, MANE, PULSE, CLEANSE, HELIX, RETURN, RENEW }

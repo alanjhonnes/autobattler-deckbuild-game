@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/impact_shape.gd"
 
 enum Shape { NOVA, FLARE, DART, LOCK, BREAK, SEAL, ECLIPSE, TORCH, LANCE, ICE, CURSE, SIPHON, ORB }

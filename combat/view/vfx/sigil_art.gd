@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/emblem_component.gd"
 
 ## Use a common clock and fixed lanes so simultaneous and staggered grants stay apart.

@@ -1,3 +1,4 @@
+@tool
 extends AICondition
 
 ## Check living party members even for skills that must target the caster.

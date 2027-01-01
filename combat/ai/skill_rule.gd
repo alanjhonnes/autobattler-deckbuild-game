@@ -1,3 +1,4 @@
+@tool
 class_name SkillRule
 extends Resource
 @export var manual_only := false

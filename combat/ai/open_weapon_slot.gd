@@ -1,3 +1,4 @@
+@tool
 extends AICondition
 
 @export var slot: StringName

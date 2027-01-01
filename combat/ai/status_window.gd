@@ -1,3 +1,4 @@
+@tool
 extends AICondition
 
 ## Predict timer expiry without paying costs, consuming charges or simulating attacks.

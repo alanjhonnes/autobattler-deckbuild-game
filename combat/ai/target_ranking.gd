@@ -1,3 +1,4 @@
+@tool
 class_name TargetRanking
 extends Resource
 enum Kind { FOCUS, LOWEST_HEALTH, MISSING_STATUS, HIGHEST_QUERY, LOWEST_QUERY, FASTEST_WEAPON }

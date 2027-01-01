@@ -1,3 +1,4 @@
+@tool
 extends AICondition
 
 ## Read the actual effect filters and project recharge through the cast.

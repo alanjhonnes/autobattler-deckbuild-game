@@ -1,3 +1,4 @@
+@tool
 extends Resource
 
 enum Anchor { TARGET, CASTER, ORIGINAL_TARGET, GRANTER, REACTION_OWNER }

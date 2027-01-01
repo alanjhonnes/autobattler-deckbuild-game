@@ -1,3 +1,4 @@
+@tool
 extends SkillEffect
 
 ## Count living units once at resolution. The injured filter includes the caster.

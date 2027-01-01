@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/impact_shape.gd"
 
 enum Shape { CONTACT, NEEDLE, FLANK, VERDICT, MAUL, FRACTURE, FANG, HOOK, FAN, PIERCE }

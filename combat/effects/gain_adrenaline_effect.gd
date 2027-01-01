@@ -1,3 +1,4 @@
+@tool
 extends SkillEffect
 
 @export var amount := 1

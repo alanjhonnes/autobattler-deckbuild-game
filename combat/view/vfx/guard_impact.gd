@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/impact_shape.gd"
 
 enum Shape { PLATES, FACETS, SUN, GUARD, WINGS, BANDS, FURY, FOCUS, AIM, HASTE }

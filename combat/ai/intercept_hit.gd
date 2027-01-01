@@ -1,3 +1,4 @@
+@tool
 extends AICondition
 
 ## Hold protection for a hit that will land during the effect, or an injured ally.

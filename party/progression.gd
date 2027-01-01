@@ -1,3 +1,4 @@
+@tool
 extends Resource
 
 @export var thresholds: PackedInt32Array

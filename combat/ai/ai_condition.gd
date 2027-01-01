@@ -1,3 +1,4 @@
+@tool
 class_name AICondition
 extends Resource
 func matches_slot(actor: CombatantState, target: CombatantState, state: BattleState, _slot: SkillSlotState) -> bool:

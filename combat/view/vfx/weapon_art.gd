@@ -1,3 +1,4 @@
+@tool
 extends "res://combat/view/vfx/emblem_component.gd"
 
 func paint(canvas, ctx: VisualEffectContext, t: float, c: Color) -> void:

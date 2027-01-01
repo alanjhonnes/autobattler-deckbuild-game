@@ -1,3 +1,4 @@
+@tool
 extends StatusBehavior
 
 func listens_to(_hook: CombatReaction.Hook) -> bool:

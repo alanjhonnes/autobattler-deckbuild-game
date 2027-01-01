@@ -1,3 +1,4 @@
+@tool
 extends HealEffect
 
 @export var stacks := 3

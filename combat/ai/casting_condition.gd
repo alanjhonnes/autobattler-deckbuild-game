@@ -1,3 +1,4 @@
+@tool
 class_name CastingCondition
 extends AICondition
 func matches(_actor: CombatantState, target: CombatantState, _state: BattleState) -> bool:

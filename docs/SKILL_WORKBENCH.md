@@ -1,21 +1,34 @@
 # Skill Workbench
 
-Design proposal for a Godot editor main screen. No changes to game rules or saved content are assumed. [Content authoring](CONTENT_AUTHORING.md) remains the reference for current behavior.
+## Using the Skills screen
 
-## First authoring session
+Open the project in Godot 4.8 and select **Skills** in the main workspace. The [plugin](../addons/skill_workbench/plugin.gd) is enabled in project.godot. If disabled locally, enable **Skill Workbench** in Project Settings → Plugins. Open a skill from the FileSystem or use the library to search by title, ID, type, profession, weapon, effect or related status.
 
-Find [Venom Strike](../content/skills/venom_strike.tres) by searching for Poison. Choose **Duplicate**, name the draft Leeching Venom, and confirm a new ID and file path. The canvas shows a weapon hit with Poison nested under **On hit • target survives**.
+1. **New skill** offers every registered type and an untyped start. **Duplicate** copies the selected skill and its associated AI rule into drafts. Choose a unique lowercase file ID. Save or discard unsaved work before switching. New resources use the existing content/skills, content/ai and content/statuses directories.
+2. **Skill** opens the type buttons and activation fields. Selected types are highlighted. Inherited types appear below. Review a change before applying it. The type change keeps existing branches and scaling. Use the relevant branch's palette to add missing effects. A type recipe supplies editable initial numbers, with no balance guarantees.
+3. **Execution** shows the ordered graph. Select a branch heading to insert a compatible effect, or a numbered effect to edit, copy, unlink, reorder or remove it. Choosing a new single producer replaces the current one. Use **Scaling** beside a number for attribute weights and formula terms. Press Enter or leave a text field to commit. Enter tags separated by commas.
+4. **Status** links to an existing definition. **Fork** gives the application its own status file and leaves other references alone. **Edit** opens the linked file after showing the catalog users. Its changes apply to all users. Review each status section in the outline, including modifiers and reaction payloads. For example, create an Imbuement and select **Reactions → Every third attack → Blind**. Adjust the hit count, scope, filters and duration. Remove the starter armor modifier if you only want the reaction.
+5. **AI** exposes manual-only, automatic conditions and ordered target preferences. The screen uses the first matching external collectible or reserve rule, then checks a same-named AI file for the correct skill. Unit-specific variants remain outside this workflow. Check AI choices in the battle sandbox.
+6. **Review & save** lists dirty files and uses the [shared document store](WORKBENCH_INFRASTRUCTURE.md). Undo and redo act on the selected file. Resolve problems shown below the forms before saving. The preview is generated from resource descriptions, not a simulation. Save before leaving the editor.
+
+New files are unregistered. Publishing remains a separate [content authoring](CONTENT_AUTHORING.md) step. Existing catalog references must validate, so a registered skill cannot switch to an unregistered status without a catalog change. Visuals can be linked in this screen. Visual component editing and rendered preview belong to the VFX phase.
+
+## Try a two-branch skill
+
+Find [Venom Strike](../content/skills/venom_strike.tres) by searching for Poison. Choose **Duplicate**, name the draft Leeching Venom and confirm its ID. The outline shows a weapon hit with Poison under **Landed hit on surviving target**.
 
 1. Select Poison. Change stacks from one to two. Read the inherited duration and damage rate beside the input. The linked [Poison definition](../content/statuses/poison.tres) stays untouched.
-2. Under **On HP damage • caster**, choose **+ Heal → % of hit damage** and enter 25%. Offer **Copy from Life Drain** as a shortcut to the same effect, initially at 50%.
+2. Under **HP lost, recover on caster**, choose **+ Recover 25% of hit damage**.
 3. Inspect the two sibling branches. A lethal hit can still heal the caster. A landed hit that removes no HP can apply Poison to a survivor. A miss triggers neither. Putting Heal after the hit group at the root would lose the hit context.
-4. Compare the tooltip with the execution outline. Save the draft as a new skill file. The library shows **Unregistered** until the author explicitly adds it to a catalog.
+4. Compare the preview with the execution outline. Review and save the new skill and AI rule. The header shows **Unregistered** until the author explicitly adds it to a catalog.
 
 This exercise is the first usability test. Without opening the Inspector, can an author build the skill, explain what happens on a killing blow, and identify which changes would affect other skills?
 
-## Workspace
+## Workspace design and future extensions
 
-Use a main screen named **Skills** with resizable panes. Opening a SkillDefinition from the FileSystem selects its document. Preserve the selected occurrence, scroll and expansion state per document. Keep the selected field visible while the preview updates.
+The remaining sections describe the design target. See the [readiness assessment](SKILL_WORKBENCH_ASSESSMENT.md) for background. Drag and drop, a rank scrubber, branching simulations and registration review remain proposals.
+
+Use a main screen named **Skills** with resizable panes. In an embedded editor, opening a SkillDefinition from the FileSystem selects its document. Preserve the selected occurrence, scroll and expansion state per document. Keep the selected field visible while the preview updates.
 
 **Library, left.** Index the selected [catalog](../content/catalog.tres) plus loose SkillDefinition files in content/skills. Merge by resource path, flag duplicate IDs and show registration separately from file existence. Include enemy and basic skills. Search title, ID, status, effect type, tags, profession, weapon and scaling attributes. Reuse [SkillLibrary](../party/skill_library.gd) for shared search and relationship filters. Offer New, Duplicate, recent documents and back/forward navigation.
 
@@ -23,13 +36,16 @@ Use a main screen named **Skills** with resizable panes. Opening a SkillDefiniti
 
 | Actual slot | Editor behavior |
 | --- | --- |
-| SkillDefinition.effects | Ordered independent steps while the recipient lives |
+| SkillDefinition.effects | Ordered steps per primary recipient. A later top-level TargetedEffect can reach living recipients after a kill |
 | HitEffect.hit | One required producer. Only offer effects that produce a hit |
 | HitEffect.on_hit | Ordered consequences on the surviving target after a landed hit |
 | HitEffect.on_damage_self | Caster consequences after positive HP loss, including lethal hits |
 | ConditionalEffect.effects | Indent under the gate. Show prior stacks, prior absence, empowerment or condition. Distinguish prior counts from current counts |
 | MultiHitEffect.strike | One repeated subtree. Show the count expression and runtime cap of 64 |
 | InterruptActivationEffect.on_interrupt | Run only on a successful interrupt |
+| TargetedEffect.effects | Show secondary recipients, filter, optionality, snapshot source and repetition per primary recipient |
+| AilmentOperationEffect.destination | One application of a different timed ailment for conversion only |
+| ApplyStatusEffect.status → StatusDefinition.reactions → TriggeredReaction.effects | Open a separate event section with roles, filters, counters and payloads |
 
 An insertion button belongs to a specific slot. Search by intent such as “heal” or “repeat”. Offer **Wrap in hit group** on a damage producer, preserving its identity. Support drag, keyboard move, copy, paste, unlink and undo. Preview a move's new trigger and recipient. Reject cycles and incompatible slots before committing. Distinguish **Remove this occurrence** from editing a shared object. Show references and **Make unique** before a shared edit.
 
@@ -86,24 +102,24 @@ Build one parameter editor around [ScalableParameter](../combat/definitions/scal
 - **Scaling** exposes attribute weights, gain, floor and integer behavior. Show a rank scrubber with authored and prepared values side by side. Changing preview ranks never edits the resource.
 - **Formula** groups term rows by Add, Increase and More. Each has a subject, field, optional status, coefficient, and optional fixed or relative coefficient scaling. Show percentages for ratios and store fractions. Group additive increases together and multiply More terms individually. Expose minimum and optional maximum. Keep the stored order unless explicitly reordered.
 - **Example** starts with Life Drain at zero Hexes ranks. Adding 0.1 × target missing HP to 24 with 60 missing HP yields 30 before mitigation. The heal depends on actual HP lost. Never display 15 as guaranteed healing.
-- Filter the picker by use site. Action costs and timing use caster values only. Event amount requires event context. DamageEffect's conditional bonus rejects formulas. Poison owns its rate, so edit stack count. Show a field-specific reason for an unavailable option.
+- Filter the picker by use site. Action costs and timing use caster values only. Event amount requires event context. DamageEffect's conditional bonus rejects formulas. Venom Strike's DamageOverTimeEffect uses Poison's rate, while Apply Poison's reaction supplies its own potency through ApplyStatusEffect. Show a field-specific reason for an unavailable option.
 
 **Description** uses the same [tooltip functions](../app/tooltip_content.gd), effect descriptions, scaling text and glossary as the game, with a selectable hero and rule. Separate authored title, catalog discovery hint and generated rules. Clicking a generated clause selects its source where identifiable. For ambiguous composite text use adjacent labeled source rows. Keep the literal game output visible even if it omits a condition. Improve shared wording at the effect source. A per-skill prose override would require a separate runtime decision.
 
-**Interactions** pivots on a status. For Mark, show Mark as producer, Keen Strike as exploiter and Execute as consumer. Clicking a skill jumps to its contributing occurrence. Index each occurrence's links() with its slot path. Show formula dependencies, condition reads and triggered payloads separately from declared relationships. Keep status definitions read-only with a path and list of users. A relationship is evidence of a dependency, not proof two actions will occur in sequence.
+**Interactions** pivots on a status. For Mark, show Mark as producer, Keen Strike as exploiter and Execute as consumer. Clicking a skill jumps to its contributing occurrence. Index each occurrence's links() with its slot path. Show formula dependencies, condition reads and triggered payloads separately from declared relationships. Lock external statuses by default. Show a path, list of users and explicit choices to create, fork or edit a shared definition. A dependency alone cannot predict execution order.
 
 ## Implementation boundaries
 
-1. Build an editor-only plugin under addons/skill_workbench using EditorPlugin, split containers, a Tree or custom Control rows, and reusable form scenes. Keep layout and selection outside .tres files. Avoid a second gameplay schema.
-2. First prove editor execution on one file. SkillDefinition and SkillTypeRegistry use @tool, but nested scripts such as HitEffect and EffectFormula do not. Test reading exports and round-tripping nested resources inside the editor. Do not assume runtime methods or default constructors run there. If necessary, use a separate headless project process on a temporary draft for validation, descriptions and previews. Pass back plain results keyed by draft revision, discard stale results and surface failures. Verify serialized types, defaults and references before enabling writes. Avoid converting the entire simulator to @tool.
+1. Prototype an EditorPlugin main screen using split containers, a Tree or custom Control rows, and reusable form scenes. Keep document operations independent of the screen and layout outside .tres files.
+2. Use the [phase 1 compatibility audit](EDITOR_COMPATIBILITY.md) to choose which scripts execute in the editor. Test validation, descriptions and visual sampling in the editor. Keep full simulation and playback in the runtime. Verify serialized defaults and references before enabling writes.
 3. Use a small registry of slot descriptors for compound effects. Each maps an exported property to cardinality, label, recipient, context and accepted child types. children() flattens away slot meanings. Use exported property metadata for generic leaf forms, with specialized controls where useful. Preserve unknown fields and show unsupported types read-only if safe editing cannot be guaranteed.
 4. Keep each draft isolated from cached resources. Clone owned subresources with a memo table to preserve aliases. Keep external dependencies linked and locked. Offer an explicit local copy for external effects. [SkillDefinition.private_copy()](../combat/definitions/skill_definition.gd) deep-copies external resources for simulation and is unsuitable as the default save graph. Use occurrence paths for selection, object identity for sharing and stable keys for scouting. Warn on key changes with encounter references.
 5. Record each structural operation as one undoable command, including selection and sharing. Track the saved revision, prompt on close, and detect external file changes before writing. Preserve existing IDs and UIDs on edits. New files get fresh identities. Validate the draft with SkillDefinition.validate() and check affected references in a staged ContentCatalog. Guard malformed graphs before generating text. Link errors to fields when known and keep unlocalized errors at document level.
-6. Save only the chosen skill through ResourceSaver after a successful temporary round trip. Check for external path changes, accidental embedding, lost aliases and unintended writes. Refresh the editor's resource view. Registration is a separate reviewed change listing affected files, catalog skills, playable source, reserve, canonical collectible rule and discovery settings as applicable. Never infer availability from a filename.
+6. Review and save only the approved skill, status and rule changes through ResourceSaver after a successful staged round trip. Check for external path changes, accidental embedding, lost aliases and unintended writes. Refresh the editor's resource view. Registration is a separate reviewed change listing affected files, catalog skills, playable source, reserve, canonical collectible rule and discovery settings as applicable. Never infer availability from a filename.
 
 ## Build order and acceptance checks
 
 1. **Read and round-trip.** Browse all skill files. Inspect Venom Strike, Life Drain and the Mark family. Test an external effect and a shared child referenced twice. Opening and closing leaves the working tree unchanged.
-2. **Author a complete skill.** Implement New, Duplicate, header, damage, hit, status, heal, branch operations, undo, validation, description and save. Complete the first session above, reopen, and verify the original skill and Poison file are unchanged.
+2. **Author a complete skill.** Implement New, Duplicate, header, damage, hit, status, heal, branch operations, undo, validation, description and save. Complete the first session above, reopen, and verify the original skill and Poison file are unchanged. Then recreate [Weapon of Justice](SKILL_WORKBENCH_ASSESSMENT.md#what-a-complete-form-should-feel-like) with its linked status, trigger and AI rule. Verify the shared Blind status stays untouched.
 3. **Extend coverage.** Add the remaining slots, formula editor, scaling previews, interaction index and registration review. Compare calculated results against existing dynamic skill and inspection tests. Test invalid contexts, duplicate keys, cycles and canceled saves.
 4. **Playtest a draft.** Run an isolated scenario through the shipping resolver. Choose actor, target, ranks, statuses and seed. Show observed HP changes and statuses beside the authored steps. Add diagnostic hooks for skipped branches only if required. Keep hypothetical outcomes visibly separate from recorded events. Never write profile or progression state.

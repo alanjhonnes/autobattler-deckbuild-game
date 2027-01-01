@@ -1,3 +1,4 @@
+@tool
 extends Resource
 
 enum Operation { FLAT, INCREASED, MULTIPLY, OVERRIDE }

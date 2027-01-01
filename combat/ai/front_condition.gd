@@ -1,3 +1,4 @@
+@tool
 class_name FrontCondition
 extends AICondition
 func matches(actor: CombatantState, target: CombatantState, state: BattleState) -> bool:

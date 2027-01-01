@@ -1,3 +1,4 @@
+@tool
 class_name ConsumeStatusEffect
 extends SkillEffect
 
