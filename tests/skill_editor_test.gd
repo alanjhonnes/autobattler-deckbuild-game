@@ -217,6 +217,21 @@ func _review_links(t, screen: Screen) -> void:
 	screen._render()
 	screen.summary.meta_clicked.emit(screen.review_links[0])
 	t.check(screen.form.highlighted.get_child(0).text == "Value" and screen.review_links[0].path == path+"[0].value","Expand through indexed term to missing Value")
+	t.check(screen.review_links.size() == 1 and screen.session.rule.problems().is_empty(),"Rule does not repeat the skill's missing term Value")
+	# A direct Damage effect and a genuine AI issue must route independently.
+	doc.draft.effects[0] = hit.hit
+	var preference: TargetRanking = screen.session.rule.draft.rankings[0]
+	var original_kind := preference.kind
+	preference.kind = TargetRanking.Kind.MISSING_STATUS
+	screen._render()
+	var review_text := screen.summary.get_parsed_text()
+	t.check(screen.review_links.size() == 2 and not review_text.contains("$.skill.effects") and not review_text.contains("Shared file"),"Review contains only the owning skill and ranking paths")
+	screen.summary.meta_clicked.emit(screen.review_links[0])
+	t.check(screen.chosen == "Skill.effects[0]" and screen.form.highlighted.get_child(0).text == "Value","Direct weapon damage link opens the missing Value")
+	screen.summary.meta_clicked.emit(screen.review_links[1])
+	t.check(screen.chosen == "AI.rankings[0]" and screen.form.highlighted and screen.form.highlighted.get_child(0).text == "Status","Skill error does not mask an independent ranking problem")
+	preference.kind = original_kind
+	doc.draft.effects[0] = hit
 	formula.terms.clear()
 	var moved: Array[SkillEffect] = [HealEffect.new(),hit]
 	doc.edit(doc.draft,&"effects",moved)

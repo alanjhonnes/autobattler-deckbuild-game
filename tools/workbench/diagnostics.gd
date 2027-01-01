@@ -15,7 +15,10 @@ static func inspect_root(root: Resource) -> Array[Dictionary]:
 	if not root:
 		_problem(issues, "missing", "$", "Choose a resource")
 		return issues
-	_structure(root, "$", {}, {}, issues)
+	# The skill has its own document. Following the AI rule's backlink here
+	# duplicates skill errors and short-circuits validation of the rule itself.
+	# Keep has_cycle() below independent so edits still check the full graph.
+	_structure(root, "$", {}, {}, issues, root is SkillRule)
 	if issues: return issues
 	if root is SkillDefinition or root is StatusDefinition:
 		if root.id.is_empty(): _problem(issues, "identity", "$.id", "Choose an ID")
@@ -180,7 +183,7 @@ static func has_cycle(root: Resource) -> bool:
 	return issues.any(func(issue): return issue.code == "cycle")
 
 ## Guard accessors and recursive gameplay validators against incomplete drafts.
-static func _structure(node: Resource, path: String, active: Dictionary, seen: Dictionary, issues: Array) -> void:
+static func _structure(node: Resource, path: String, active: Dictionary, seen: Dictionary, issues: Array, skip_skill_link := false) -> void:
 	if active.has(node):
 		_problem(issues, "cycle", path, "Circular reference to " + active[node])
 		return
@@ -188,6 +191,7 @@ static func _structure(node: Resource, path: String, active: Dictionary, seen: D
 	seen[node] = true
 	active[node] = path
 	for field in Graph.fields(node):
+		if skip_skill_link and field == &"skill": continue
 		var at := path + "." + String(field)
 		var value: Variant = node.get(field)
 		if value is Resource:
