@@ -136,20 +136,21 @@ static func _value_fields(value: CombatValue, prefix: String) -> Array:
 
 static func _condition(rule: CombatCondition, prefix: String, action: bool, event: bool, roles: bool) -> Array:
 	var fields := []
-	if rule.test not in CombatCondition.Test.values(): return [prefix+".test"]
-	if rule.test < CombatCondition.Test.ALL:
+	if rule.test not in CombatCondition.Test.values(): fields.append(prefix+".test")
+	elif rule.test < CombatCondition.Test.ALL:
 		if rule.children: fields.append_array([prefix+".test",prefix+".children"])
 		if not is_finite(rule.threshold): fields.append(prefix+".threshold")
 		if not rule.value: fields.append(prefix+".value")
 		elif not rule.value.valid(action,event,roles): fields.append_array(_value_fields(rule.value,prefix+".value"))
 	elif not rule.children or (rule.test == CombatCondition.Test.NOT and rule.children.size() != 1):
 		fields.append_array([prefix+".test",prefix+".children"])
-	else:
-		for i in rule.children.size():
-			var child := rule.children[i]
-			var path := prefix+".children[%d]" % i
-			if not child is CombatCondition: fields.append(path)
-			elif not child.valid(action,event,[],roles): fields.append_array(_condition(child,path,action,event,roles))
+	# A malformed parent still has editable children. Structure validation
+	# already rejected cycles, so collect all descendant errors in one pass.
+	for i in rule.children.size():
+		var child := rule.children[i]
+		var path := prefix+".children[%d]" % i
+		if not child is CombatCondition: fields.append(path)
+		else: fields.append_array(_condition(child,path,action,event,roles))
 	return fields
 
 static func _locate(node: Resource, at: String, errors: Array, issues: Array, keys: Dictionary, event: bool) -> void:

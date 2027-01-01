@@ -238,6 +238,30 @@ func _nested_fields(t, screen: Screen) -> void:
 	entries.get_child(0).get_child(0).pressed.emit()
 	screen._render()
 	t.check(_guides(screen.form).size() == 2, "Collapsing a child removes its guide only")
+	# A comparison cannot own children, but each child can still be checked.
+	var parent := adapter.condition
+	var child: CombatCondition = parent.children[0]
+	parent.children.resize(1)
+	parent.test = CombatCondition.Test.AT_LEAST
+	child.value = CombatValue.new()
+	var prefix := "$.conditions[0].condition"
+	t.check(child.valid() and not parent.valid() and rule.problems()[0].paths == [prefix+".test",prefix+".children",prefix+".value"], "HP >= 1 needs neither Query nor Status. Only the parent is invalid")
+	child.value.field = CombatValue.Field.STACKS
+	screen._render()
+	var status_path := prefix+".children[0].value.status"
+	var links := screen.review_links.filter(func(link): return link.path == status_path)
+	t.check(links.size() == 1, "Invalid comparison parent does not hide a child's missing Status")
+	if links:
+		screen.summary.meta_clicked.emit(links[0])
+		t.check(screen.form.highlighted and screen.form.highlighted.get_child(0).text == "Status", "Nested status link opens the affected field")
+	parent.test = CombatCondition.Test.NOT
+	parent.children.append(CombatCondition.new())
+	var paths: Array = rule.problems()[0].paths
+	t.check(paths.has(prefix+".children") and paths.has(status_path) and paths.has(prefix+".children[1].value"), "Invalid NOT count still reports both invalid children")
+	parent.test = CombatCondition.Test.ALL
+	parent.children.resize(1)
+	child.value.field = CombatValue.Field.HP
+	t.check(rule.problems().is_empty(), "Grouping a valid HP check clears all AI errors")
 
 func _review_links(t, screen: Screen) -> void:
 	screen.start_draft("test_power_strike","Power Strike",SkillTypeRegistry.bit(&"attack"),false)
