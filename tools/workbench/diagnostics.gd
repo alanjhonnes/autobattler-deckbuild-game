@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const EnemyVariant = preload("res://combat/definitions/enemy_variant.gd")
 const Graph = preload("graph.gd")
 const Slots = preload("slots.gd")
 const Locations = preload("validation_locations.gd")
@@ -31,6 +32,24 @@ static func inspect_root(root: Resource) -> Array[Dictionary]:
 			_reaction(root.reactions[i], "$.reactions[%d]" % i, issues)
 	elif root is TriggeredReaction:
 		_reaction(root, "$", issues)
+	elif root is CombatantDefinition or root is EnemyVariant:
+		var unit: CombatantDefinition = root if root is CombatantDefinition else root.resolve()
+		if not unit or unit.primary:
+			_problem(issues,"parent","$","Choose a non-playable enemy base.")
+			return issues
+		if not unit.id or unit.title.strip_edges().is_empty(): _problem(issues,"identity","$.title","Provide an ID and name.")
+		for field in ["weapon","appearance","basic_attack"]:
+			if not unit.get(field): _problem(issues,"missing","$."+field,"Choose "+field.capitalize())
+		if unit.weapon and (unit.attack <= 0 or unit.weapon.attack_time <= 0 or not is_finite(unit.weapon.attack_time)):
+			_problem(issues,"weapon","$.weapon","Use positive damage and attack time.")
+		for field in EnemyVariant.STATS:
+			var value := float(unit.get(field))
+			if not is_finite(value) or value < 0 or (value == 0 and field in ["max_health","attack_speed","cast_speed"]):
+				_problem(issues,"range","$."+field,"Invalid "+field.capitalize())
+		for i in unit.priorities.size():
+			for issue in inspect_root(unit.priorities[i]):
+				_problem(issues,"rule","$.priorities[%d]" % i,"Priority %d: %s" % [i+1,issue.message])
+		return issues
 	elif root is SkillRule:
 		if not root.skill: _problem(issues, "missing", "$.skill", "Choose a skill")
 		for i in root.conditions.size():

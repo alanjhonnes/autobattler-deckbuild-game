@@ -23,6 +23,16 @@ var equipment: WeaponDefinition:
 var copy_ids: Array[StringName] = []
 var ranks: Dictionary = {}
 @export var title: String
+@export_group("Enemy authoring")
+@export var family := ""
+@export var role := ""
+@export var classification := ""
+@export var tags := ""
+@export_multiline var description := ""
+@export_multiline var scouting := ""
+@export var archived := false
+@export_storage var slot_keys := PackedStringArray()
+@export_group("")
 var attack: int:
 	get: return equipment.attack_damage
 const ARMOR_K := 100.0

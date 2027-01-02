@@ -29,6 +29,8 @@ func _initialize() -> void:
 	var complete := round_trip() and sample_visuals() and check_boundaries()
 	complete = preload("res://tests/workbench_test.gd").new().run(self) == true and complete and checks > 0
 	print("AUDIT workbench checks=", checks)
+	complete = preload("res://tests/enemy_editor_test.gd").new().run(self,false) == true and complete
+	print("AUDIT including enemy editor=", checks)
 	complete = preload("res://tests/skill_editor_test.gd").new().run(self, false) == true and complete
 	print("AUDIT including skill editor models=", checks)
 	complete = preload("res://tests/vfx_editor_test.gd").new().run(self, false) == true and complete
